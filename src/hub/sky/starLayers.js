@@ -53,6 +53,8 @@ void main() {
   if (uWrap > 0.5) {
     p.z += uTravel;
     p = mod(p - uCamPos + 0.5 * uBox, uBox) - 0.5 * uBox + uCamPos;
+  } else {
+    p = position + uCamPos;
   }
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   float d = max(0.001, -mv.z);
