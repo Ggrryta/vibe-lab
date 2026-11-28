@@ -21,6 +21,8 @@ uniform mat3 uToLocal;
 uniform float uTime;
 uniform float uReveal;
 uniform float uSteps;
+uniform float uIntensity;
+uniform float uDim;
 varying vec3 vWorld;
 
 #define BOUND 16.0
@@ -77,17 +79,18 @@ vec4 disk(vec3 hit, vec3 v) {
   float t = clamp((r - 3.0) / 9.0, 0.0, 1.0);
   float temp = pow(1.0 - t, 1.6);
 
-  vec3 base = mix(vec3(1.0, 0.35, 0.08), vec3(1.0, 0.85, 0.6), temp);
-  base = mix(base, vec3(1.0), pow(temp, 4.0) * 0.6);
+  vec3 base = mix(vec3(1.0, 0.35, 0.08), vec3(1.0, 0.78, 0.5), temp);
+  base = mix(base, vec3(1.0), pow(temp, 4.0) * 0.25);
 
   vec3 vel = normalize(vec3(-hit.z, 0.0, hit.x)) * sqrt(0.5 / r);
-  float dop = max(1.0 + 2.2 * dot(vel, -normalize(v)), 0.15);
-  float I = (0.4 + 0.9 * n) * (0.6 + 0.6 * streak) * temp * 2.2 * pow(dop, 3.0);
+  float dop = max(1.0 + 1.4 * dot(vel, -normalize(v)), 0.25);
+  float I = (0.4 + 0.9 * n) * (0.6 + 0.6 * streak) * temp * 0.9 * pow(dop, 2.0);
+  I = min(I, 1.4);
 
   vec3 c = base * I;
   c = mix(c, c * vec3(0.7, 0.85, 1.3), clamp(dop - 1.0, 0.0, 1.0) * 0.4);
   float edge = smoothstep(3.0, 3.4, r) * smoothstep(12.0, 9.5, r);
-  return vec4(c * edge, clamp(I * 0.9, 0.0, 0.95) * edge);
+  return vec4(c * edge, clamp(I * 1.4, 0.0, 0.85) * edge);
 }
 
 void main() {
@@ -146,6 +149,8 @@ void main() {
     alpha += cov * (1.0 - alpha);
   }
 
+  col = col / (1.0 + col * 0.9);
+  col *= uIntensity * mix(1.0, 0.5, uDim);
   gl_FragColor = vec4(col * uReveal, alpha * uReveal);
 }
 `;
@@ -159,6 +164,8 @@ export function createBlackHole({ coarse = false } = {}) {
     uTime: { value: 0 },
     uReveal: { value: 0 },
     uSteps: { value: coarse ? 70 : 120 },
+    uIntensity: { value: 0.45 },
+    uDim: { value: 0 },
   };
 
   const geo = new THREE.PlaneGeometry(1, 1);
@@ -195,7 +202,7 @@ export function createBlackHole({ coarse = false } = {}) {
     const portrait = aspect < 0.8;
     const nx = portrait ? 0.12 : 0.18;
     const ny = portrait ? -0.4 : 0.56;
-    const rs = portrait ? 45 * 0.55 : 45;
+    const rs = portrait ? 38 * 0.6 : 38;
 
     const center = uniforms.uCenter.value;
     center.set(nx * halfW * 0.88, ny * halfH * 0.88, -D);

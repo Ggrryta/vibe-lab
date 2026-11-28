@@ -605,6 +605,7 @@ if (sky) {
     nebulaLayers.uniforms.uTime.value = staticMode ? 0 : elapsed;
     blackHole.uniforms.uTime.value = staticMode ? 0 : elapsed;
     blackHole.uniforms.uReveal.value = nebulaLayers.uniforms.uReveal.value;
+    blackHole.uniforms.uDim.value = starLayers.uniforms.uDim.value;
     finalPass.uniforms.uTime.value = staticMode ? 0 : elapsed;
     meteors.update(dt);
     planet.update(dt, staticMode);
