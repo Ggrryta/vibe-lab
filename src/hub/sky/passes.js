@@ -73,3 +73,43 @@ export const ZoomBlurShader = {
     }
   `,
 };
+
+export const FinalShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uTime: { value: 0 },
+    uResolution: { value: new THREE.Vector2(1440, 900) },
+    uGrain: { value: 0.025 },
+    uVignette: { value: 0.35 },
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform float uTime;
+    uniform vec2 uResolution;
+    uniform float uGrain;
+    uniform float uVignette;
+    varying vec2 vUv;
+
+    float hash(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+
+    void main() {
+      vec4 col = texture2D(tDiffuse, vUv);
+      float vig = mix(1.0, smoothstep(1.15, 0.35, length(vUv - 0.5) * 1.4), uVignette);
+      col.rgb *= vig;
+      float g = (hash(vUv * uResolution + fract(uTime) * 100.0) - 0.5) * uGrain;
+      col.rgb += g;
+      gl_FragColor = vec4(max(col.rgb, 0.0), col.a);
+    }
+  `,
+};

@@ -1,5 +1,5 @@
 :root {
-  --bg: #03040a;
+  --bg: #020205;
   --ink: #eef1f8;
   --muted: rgba(220, 228, 245, 0.55);
   --line: rgba(220, 228, 245, 0.16);
@@ -91,7 +91,8 @@ body.is-ui-ready .bar {
 #sound-toggle .icon-on {
   display: none;
 }
-#sound-toggle.is-on {
+#sound-toggle.is-on,
+#motion-toggle.is-on {
   color: var(--ink);
 }
 #sound-toggle.is-on .icon-off {

@@ -4,12 +4,14 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { LensShader, ZoomBlurShader } from './passes.js';
-import { createStarfield } from './starfield.js';
-import { createNebula } from './nebula.js';
+import { LensShader, ZoomBlurShader, FinalShader } from './passes.js';
+import { createStarLayers } from './starLayers.js';
+import { createNebulaLayers } from './nebulaLayers.js';
 import { createWorkStars } from './workStars.js';
 import { createConstellation } from './constellation.js';
+import { createPlanet } from './planet.js';
 import { createMeteors } from './meteors.js';
+import { createCameraRig } from './cameraRig.js';
 
 export function createSkyScene(canvas, works, { coarse = false, still = false } = {}) {
   const gl =
@@ -26,28 +28,29 @@ export function createSkyScene(canvas, works, { coarse = false, still = false } 
   const pixelRatio = Math.min(devicePixelRatio || 1, coarse ? 1.25 : 1.75);
   renderer.setPixelRatio(pixelRatio);
   renderer.setSize(innerWidth, innerHeight);
-  renderer.setClearColor(0x03040a, 1);
+  renderer.setClearColor(0x020205, 1);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
-  camera.position.set(0, 0, 0);
+  const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 4000);
+  const rig = createCameraRig(camera);
+  rig.homePosition(camera.position);
 
-  const skyGroup = new THREE.Group();
-  scene.add(skyGroup);
+  const starLayers = createStarLayers({ coarse, pixelRatio });
+  for (const layer of starLayers.layers) scene.add(layer);
 
-  const nebula = createNebula();
-  scene.add(nebula.mesh);
+  const nebulaLayers = createNebulaLayers();
+  scene.add(nebulaLayers.group);
 
-  const starfield = createStarfield({ coarse, pixelRatio });
-  skyGroup.add(starfield.points);
-
-  const workStars = createWorkStars(works);
-  skyGroup.add(workStars.group);
+  const workStars = createWorkStars(works, { coarse, pixelRatio });
+  scene.add(workStars.group);
 
   const constellation = createConstellation(workStars.stars);
-  skyGroup.add(constellation.lines);
+  scene.add(constellation.lines);
+
+  const planet = createPlanet({ coarse });
+  scene.add(planet.group);
 
   const meteors = createMeteors({ disabled: still });
   scene.add(meteors.group);
@@ -64,15 +67,19 @@ export function createSkyScene(canvas, works, { coarse = false, still = false } 
   zoomBlurPass.enabled = false;
   composer.addPass(zoomBlurPass);
 
-  const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.6, 0.5, 0.2);
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.5, 0.25);
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
 
-  function resize() {
+  const finalPass = new ShaderPass(FinalShader);
+  finalPass.uniforms.uResolution.value.set(innerWidth * pixelRatio, innerHeight * pixelRatio);
+  composer.addPass(finalPass);
+
+  function resize(overridePR) {
     const w = innerWidth;
     const h = innerHeight;
     const aspect = w / Math.max(1, h);
-    const pr = Math.min(devicePixelRatio || 1, coarse ? 1.25 : 1.75);
+    const pr = overridePR ?? Math.min(devicePixelRatio || 1, coarse ? 1.25 : 1.75);
 
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
@@ -82,15 +89,16 @@ export function createSkyScene(canvas, works, { coarse = false, still = false } 
     bloomPass.setSize(w, h);
 
     lensPass.uniforms.uAspect.value = aspect;
-    starfield.uniforms.uPixelRatio.value = pr;
+    starLayers.uniforms.uPixelRatio.value = pr;
+    finalPass.uniforms.uResolution.value.set(w * pr, h * pr);
 
-    workStars.layout(camera.fov, aspect);
+    planet.layout(camera.fov, aspect);
+    workStars.layout(camera.fov, aspect, pr);
     constellation.syncPositions();
   }
   resize();
 
   function render() {
-    nebula.mesh.rotation.set(skyGroup.rotation.x * 0.6, skyGroup.rotation.y * 0.6, 0);
     lensPass.enabled = lensPass.uniforms.uStrength.value > 0.001;
     zoomBlurPass.enabled = zoomBlurPass.uniforms.uStrength.value > 0.001;
     composer.render();
@@ -98,13 +106,17 @@ export function createSkyScene(canvas, works, { coarse = false, still = false } 
 
   return {
     renderer,
+    composer,
+    bloomPass,
+    finalPass,
     scene,
     camera,
-    skyGroup,
-    starfield,
-    nebula,
+    rig,
+    starLayers,
+    nebulaLayers,
     workStars,
     constellation,
+    planet,
     meteors,
     lensPass,
     zoomBlurPass,

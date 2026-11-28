@@ -17,9 +17,11 @@ const esc = (s) =>
 
 const params = new URLSearchParams(location.search);
 const isStill = params.has('still');
+const isHq = params.has('hq');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isCoarse = matchMedia('(pointer: coarse)').matches;
 const staticMode = isStill || reduceMotion;
+
 let lastInputType = isCoarse ? 'touch' : 'mouse';
 addEventListener(
   'pointerdown',
@@ -90,6 +92,44 @@ listClose.addEventListener('click', closePanel);
 // 声音
 const sound = createSound($('#sound-toggle'));
 
+// 陀螺仪体感按钮（移动端）
+const motionBtn = $('#motion-toggle');
+const gyro = { enabled: false, nx: 0, ny: 0, baseBeta: null };
+if (isCoarse && motionBtn) motionBtn.hidden = false;
+
+function onDeviceOrientation(e) {
+  if (e.gamma == null || e.beta == null) return;
+  if (gyro.baseBeta === null) gyro.baseBeta = e.beta;
+  gyro.nx = THREE.MathUtils.clamp(e.gamma / 25, -1, 1);
+  gyro.ny = THREE.MathUtils.clamp((e.beta - gyro.baseBeta) / 25, -1, 1);
+}
+
+if (motionBtn) {
+  motionBtn.addEventListener('click', async () => {
+    if (gyro.enabled) {
+      gyro.enabled = false;
+      gyro.baseBeta = null;
+      removeEventListener('deviceorientation', onDeviceOrientation);
+      motionBtn.classList.remove('is-on');
+      motionBtn.setAttribute('aria-pressed', 'false');
+      return;
+    }
+    try {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        const res = await DeviceOrientationEvent.requestPermission();
+        if (res !== 'granted') return;
+      }
+      gyro.enabled = true;
+      gyro.baseBeta = null;
+      addEventListener('deviceorientation', onDeviceOrientation);
+      motionBtn.classList.add('is-on');
+      motionBtn.setAttribute('aria-pressed', 'true');
+    } catch {
+      // ignore permission errors
+    }
+  });
+}
+
 // 星空场景
 const canvas = $('#sky');
 let sky = null;
@@ -101,8 +141,22 @@ try {
 }
 
 if (sky) {
-  const { camera, skyGroup, starfield, nebula, workStars, constellation, meteors, lensPass, zoomBlurPass, resize, render } =
-    sky;
+  const {
+    bloomPass,
+    finalPass,
+    camera,
+    rig,
+    starLayers,
+    nebulaLayers,
+    workStars,
+    constellation,
+    planet,
+    meteors,
+    lensPass,
+    zoomBlurPass,
+    resize,
+    render,
+  } = sky;
 
   const labelsLayer = $('#labels');
   const card = $('#star-card');
@@ -160,7 +214,7 @@ if (sky) {
   let lastCardPos = { x: 0, y: 0 };
   const prefetched = new Set();
 
-  // 指针视差与拖拽旋转
+  // 指针视差与拖拽环绕
   const pointer = { x: innerWidth / 2, y: innerHeight / 2, active: false };
   const drag = {
     down: false,
@@ -175,18 +229,30 @@ if (sky) {
     startRy: 0,
   };
 
-  // 潜入 / 返回状态
+  // 巡航、潜入、返回、性能降级
+  let cruise = 0;
+  let introZ = 0;
   let diveStar = null;
   let diveStart = 0;
   const diveFrom = new THREE.Vector3();
   const diveTo = new THREE.Vector3();
+  const diveStarWorld = new THREE.Vector3();
+  const diveLook = new THREE.Vector3();
   let returnStart = 0;
   const returnFrom = new THREE.Vector3();
+  const homePos = rig.homePosition(new THREE.Vector3());
+
+  let perfLevel = 0;
+  let perfFrames = 0;
+  let perfSum = 0;
+  let lastAvgMs = 0;
+  let lensDisabled = false;
 
   function finishIntroInstant() {
     mode = 'idle';
-    starfield.uniforms.uTravel.value = 0;
-    nebula.uniforms.uReveal.value = 1;
+    introZ = 0;
+    starLayers.uniforms.uTravel.value = cruise;
+    nebulaLayers.uniforms.uReveal.value = 1;
     constellation.uniforms.uDraw.value = 1;
     zoomBlurPass.uniforms.uStrength.value = 0;
     for (const s of workStars.stars) {
@@ -194,10 +260,10 @@ if (sky) {
       s.popScale = 1;
       s.uniforms.uIgnite.value = 1;
     }
+    rig.update({ time: 0, nx: 0, ny: 0, yaw: drag.ry, pitch: drag.rx, still: staticMode, introZ: 0 });
     document.body.classList.add('is-title-in', 'is-ui-ready');
   }
 
-  // 检查是否从作品页返回
   function checkReturn() {
     let raw;
     try {
@@ -220,8 +286,10 @@ if (sky) {
     finishIntroInstant();
     mode = 'returning';
     returnStart = performance.now();
-    returnFrom.copy(star.mesh.position).multiplyScalar(0.93);
+    star.group.getWorldPosition(diveStarWorld);
+    returnFrom.copy(homePos).lerp(diveStarWorld, 0.94);
     camera.position.copy(returnFrom);
+    camera.lookAt(rig.pivot);
     flash.style.background = `radial-gradient(circle at 50% 50%, #fff 0%, ${star.work.accent || '#7fb2ff'} 30%, #000 80%)`;
     flash.style.opacity = '1';
     return true;
@@ -232,20 +300,22 @@ if (sky) {
   } else if (!checkReturn()) {
     mode = 'intro';
     introStart = performance.now();
-    starfield.uniforms.uTravel.value = 2400;
+    introZ = 60;
+    starLayers.uniforms.uTravel.value = 2400;
   }
 
-  // 投影到屏幕坐标
   const tmpVec = new THREE.Vector3();
   const screenPos = workStars.stars.map(() => ({ x: 0, y: 0, uvx: 0.5, uvy: 0.5, sizePx: 0, visible: false }));
 
   function projectStars() {
+    camera.updateMatrixWorld();
     const w = innerWidth;
     const h = innerHeight;
     const halfH = Math.tan((camera.fov * Math.PI) / 360);
     for (let i = 0; i < workStars.stars.length; i++) {
       const s = workStars.stars[i];
       s.mesh.getWorldPosition(tmpVec);
+      const dist = Math.max(1, camera.position.distanceTo(tmpVec));
       tmpVec.project(camera);
       const out = screenPos[i];
       out.visible = tmpVec.z < 1;
@@ -253,7 +323,6 @@ if (sky) {
       out.y = (-tmpVec.y * 0.5 + 0.5) * h;
       out.uvx = tmpVec.x * 0.5 + 0.5;
       out.uvy = tmpVec.y * 0.5 + 0.5;
-      const dist = Math.max(1, camera.position.distanceTo(s.mesh.getWorldPosition(tmpVec)));
       out.sizePx = (s.uniforms.uSize.value / (2 * dist * halfH)) * h;
     }
   }
@@ -392,7 +461,8 @@ if (sky) {
     }
 
     diveFrom.copy(camera.position);
-    star.mesh.getWorldPosition(diveTo).multiplyScalar(0.93);
+    star.group.getWorldPosition(diveStarWorld);
+    diveTo.copy(diveFrom).lerp(diveStarWorld, 0.94);
   }
 
   // 事件绑定
@@ -410,8 +480,8 @@ if (sky) {
         const dx = e.clientX - drag.sx;
         const dy = e.clientY - drag.sy;
         if (Math.hypot(dx, dy) > 6) drag.moved = true;
-        drag.ry = THREE.MathUtils.clamp(drag.startRy + dx * 0.0022, -Math.PI / 3, Math.PI / 3);
-        drag.rx = THREE.MathUtils.clamp(drag.startRx + dy * 0.0022, (-25 * Math.PI) / 180, (25 * Math.PI) / 180);
+        drag.ry = THREE.MathUtils.clamp(drag.startRy - dx * 0.0022, (-35 * Math.PI) / 180, (35 * Math.PI) / 180);
+        drag.rx = THREE.MathUtils.clamp(drag.startRx - dy * 0.0022, (-20 * Math.PI) / 180, (20 * Math.PI) / 180);
       }
     },
     { passive: true }
@@ -485,7 +555,6 @@ if (sky) {
 
   addEventListener('pageshow', (e) => {
     if (!e.persisted) return;
-    camera.position.set(0, 0, 0);
     flash.style.opacity = '0';
     zoomBlurPass.uniforms.uStrength.value = 0;
     lensPass.uniforms.uStrength.value = 0;
@@ -500,31 +569,64 @@ if (sky) {
       lastT = now;
       return;
     }
-    const dt = Math.min((now - lastT) / 1000, 0.05);
+    const rawDt = (now - lastT) / 1000;
+    const dt = Math.min(rawDt, 0.05);
     lastT = now;
     const elapsed = now / 1000;
 
-    starfield.uniforms.uTime.value = staticMode ? 0 : elapsed;
-    nebula.uniforms.uTime.value = staticMode ? 0 : elapsed;
+    // 性能自动降级（?hq 下跳过）
+    if (!isHq && !staticMode && mode === 'idle' && perfLevel < 2) {
+      perfFrames++;
+      perfSum += rawDt * 1000;
+      if (perfFrames >= 90) {
+        lastAvgMs = perfSum / perfFrames;
+        perfFrames = 0;
+        perfSum = 0;
+        if (lastAvgMs > 25) {
+          if (perfLevel === 0) {
+            perfLevel = 1;
+            resize(1);
+            for (const l of starLayers.dofLayers) l.userData.dofUniform.value = l.userData.baseDof * 0.5;
+            finalPass.enabled = false;
+          } else if (perfLevel === 1) {
+            perfLevel = 2;
+            bloomPass.setSize(Math.max(1, Math.floor(innerWidth * 0.5)), Math.max(1, Math.floor(innerHeight * 0.5)));
+            lensDisabled = true;
+            lensPass.uniforms.uStrength.value = 0;
+          }
+        }
+      }
+    }
+
+    starLayers.uniforms.uTime.value = staticMode ? 0 : elapsed;
+    nebulaLayers.uniforms.uTime.value = staticMode ? 0 : elapsed;
+    finalPass.uniforms.uTime.value = staticMode ? 0 : elapsed;
     meteors.update(dt);
+    planet.update(dt, staticMode);
+
+    if (!staticMode) {
+      cruise += dt * (mode === 'diving' ? 48 : 1.2);
+    }
+
+    let warp = 0;
 
     // 1. 阶段状态推进
     if (mode === 'intro') {
       const t = (now - introStart) / 1000 / introScale;
 
-      // 0-2.0s 曲速冲刺
       const warpP = Math.min(1, t / 2.0);
       const warpEase = 1 - Math.pow(1 - warpP, 4);
-      starfield.uniforms.uTravel.value = 2400 * (1 - warpEase);
+      warp = 2400 * (1 - warpEase);
       const speed = warpP < 1 ? 4 * Math.pow(1 - warpP, 3) : 0;
       zoomBlurPass.uniforms.uCenter.value.set(0.5, 0.5);
       zoomBlurPass.uniforms.uStrength.value = Math.min(0.55, (speed / 4) * 0.55);
 
-      // 1.2-2.6s 星云显现
-      const nebP = THREE.MathUtils.clamp((t - 1.2) / 1.4, 0, 1);
-      nebula.uniforms.uReveal.value = nebP * nebP * (3 - 2 * nebP);
+      const camP = Math.min(1, t / 2.4);
+      introZ = 60 * Math.pow(1 - camP, 4);
 
-      // 1.8-3.0s 作品星依次点亮 + 星座连线
+      const nebP = THREE.MathUtils.clamp((t - 1.2) / 1.4, 0, 1);
+      nebulaLayers.uniforms.uReveal.value = nebP * nebP * (3 - 2 * nebP);
+
       const litFirst = [...workStars.stars].sort((a, b) => Number(b.lit) - Number(a.lit) || a.index - b.index);
       litFirst.forEach((s, order) => {
         const st = 1.8 + order * 0.12;
@@ -544,13 +646,15 @@ if (sky) {
     } else if (mode === 'returning') {
       const t = Math.min(1, (now - returnStart) / 1600);
       const ease = 1 - Math.pow(1 - t, 3);
-      camera.position.lerpVectors(returnFrom, new THREE.Vector3(0, 0, 0), ease);
+      camera.position.lerpVectors(returnFrom, homePos, ease);
+      camera.lookAt(rig.pivot);
       const flashP = Math.min(1, (now - returnStart) / 700);
       flash.style.opacity = String(1 - flashP);
       zoomBlurPass.uniforms.uCenter.value.set(0.5, 0.5);
       zoomBlurPass.uniforms.uStrength.value = 0.5 * (1 - ease);
       if (t >= 1) {
-        camera.position.set(0, 0, 0);
+        camera.position.copy(homePos);
+        camera.lookAt(rig.pivot);
         flash.style.opacity = '0';
         zoomBlurPass.uniforms.uStrength.value = 0;
         mode = 'idle';
@@ -559,12 +663,16 @@ if (sky) {
       const t = Math.min(1, (now - diveStart) / 1200);
       const ease = t * t * t;
       camera.position.lerpVectors(diveFrom, diveTo, ease);
+      diveLook.copy(rig.pivot).lerp(diveStarWorld, ease);
+      camera.lookAt(diveLook);
       diveStar.diveScale = 1 + ease * 4.0;
       const sp = screenPos[diveStar.index];
       zoomBlurPass.uniforms.uCenter.value.set(sp.uvx, sp.uvy);
       zoomBlurPass.uniforms.uStrength.value = ease * 0.65;
-      lensPass.uniforms.uCenter.value.set(sp.uvx, sp.uvy);
-      lensPass.uniforms.uStrength.value = 1 + ease * 0.6;
+      if (!lensDisabled) {
+        lensPass.uniforms.uCenter.value.set(sp.uvx, sp.uvy);
+        lensPass.uniforms.uStrength.value = 1 + ease * 0.6;
+      }
 
       if (t >= 0.55) {
         const fp = (t - 0.55) / 0.45;
@@ -577,27 +685,43 @@ if (sky) {
       }
     }
 
-    // 2. 视差与拖拽回弹
-    if (!staticMode) {
-      if (!drag.down) {
-        // 临界阻尼回弹
-        const k = 12;
-        const c = 2 * Math.sqrt(k);
-        drag.vx += (-k * drag.rx - c * drag.vx) * dt;
-        drag.vy += (-k * drag.ry - c * drag.vy) * dt;
-        drag.rx += drag.vx * dt;
-        drag.ry += drag.vy * dt;
-      }
-      skyGroup.rotation.set(drag.rx, drag.ry, 0);
+    starLayers.uniforms.uTravel.value = cruise + warp;
 
-      const nx = pointer.active ? (pointer.x / innerWidth - 0.5) * 2 : 0;
-      const ny = pointer.active ? (pointer.y / innerHeight - 0.5) * 2 : 0;
-      const maxYaw = (2.5 * Math.PI) / 180;
-      const targetYaw = -nx * maxYaw;
-      const targetPitch = -ny * maxYaw;
-      camera.rotation.y += (targetYaw - camera.rotation.y) * 0.06;
-      camera.rotation.x += (targetPitch - camera.rotation.x) * 0.06;
+    // 2. 相机平移视差与环绕（?still 下依然允许视差和拖拽环绕）
+    if (mode === 'intro' || mode === 'idle') {
+      if (!drag.down) {
+        if (staticMode) {
+          drag.rx = 0;
+          drag.ry = 0;
+          drag.vx = 0;
+          drag.vy = 0;
+        } else {
+          const k = 12;
+          const c = 2 * Math.sqrt(k);
+          drag.vx += (-k * drag.rx - c * drag.vx) * dt;
+          drag.vy += (-k * drag.ry - c * drag.vy) * dt;
+          drag.rx += drag.vx * dt;
+          drag.ry += drag.vy * dt;
+        }
+      }
+
+      const nx = gyro.enabled ? gyro.nx : pointer.active ? (pointer.x / innerWidth - 0.5) * 2 : 0;
+      const ny = gyro.enabled ? gyro.ny : pointer.active ? (pointer.y / innerHeight - 0.5) * 2 : 0;
+
+      rig.update({
+        dt,
+        time: elapsed,
+        nx,
+        ny,
+        yaw: drag.ry,
+        pitch: drag.rx,
+        still: staticMode,
+        introZ: mode === 'intro' ? introZ : 0,
+      });
     }
+
+    camera.updateMatrixWorld();
+    starLayers.uniforms.uCamPos.value.copy(camera.position);
 
     // 3. 投影与悬停拾取
     projectStars();
@@ -607,13 +731,18 @@ if (sky) {
       if (hit !== activeIndex) setActiveStar(hit);
     }
 
-    // 更新星星状态与 DOM 位置
+    // 4. 景深对焦与透镜
     const hasHover = activeIndex >= 0;
     const hoveredStar = hasHover ? workStars.stars[activeIndex] : null;
-    const lensTarget = hoveredStar ? (hoveredStar.lit ? 1.0 : 0.35) : 0;
+    const focusTarget = hoveredStar
+      ? camera.position.distanceTo(hoveredStar.group.getWorldPosition(tmpVec))
+      : camera.position.distanceTo(rig.pivot);
+    starLayers.uniforms.uFocus.value +=
+      (focusTarget - starLayers.uniforms.uFocus.value) * (staticMode ? 1.0 : 0.06);
 
-    if (mode !== 'diving') {
-      lensPass.uniforms.uStrength.value += (lensTarget - lensPass.uniforms.uStrength.value) * 0.1;
+    const lensTarget = !lensDisabled && hoveredStar ? (hoveredStar.lit ? 1.0 : 0.35) : 0;
+    if (mode !== 'diving' && !lensDisabled) {
+      lensPass.uniforms.uStrength.value += (lensTarget - lensPass.uniforms.uStrength.value) * (staticMode ? 1.0 : 0.1);
       if (hoveredStar) {
         const sp = screenPos[activeIndex];
         lensPass.uniforms.uCenter.value.set(sp.uvx, sp.uvy);
@@ -621,18 +750,23 @@ if (sky) {
     }
 
     const dimTarget = hasHover ? 1 : 0;
-    starfield.uniforms.uDim.value += (dimTarget - starfield.uniforms.uDim.value) * 0.1;
-    constellation.uniforms.uDim.value += (dimTarget - constellation.uniforms.uDim.value) * 0.1;
+    starLayers.uniforms.uDim.value += (dimTarget - starLayers.uniforms.uDim.value) * (staticMode ? 1.0 : 0.1);
+    constellation.uniforms.uDim.value += (dimTarget - constellation.uniforms.uDim.value) * (staticMode ? 1.0 : 0.1);
 
     for (let i = 0; i < workStars.stars.length; i++) {
       const s = workStars.stars[i];
       const isTarget = i === activeIndex;
-      s.hoverVal += ((isTarget ? 1 : 0) - s.hoverVal) * 0.12;
-      s.dimVal += ((hasHover && !isTarget ? 1 : 0) - s.dimVal) * 0.1;
+      const lerpK = staticMode ? 1.0 : 0.12;
+      s.hoverVal += ((isTarget ? 1 : 0) - s.hoverVal) * lerpK;
+      s.dimVal += ((hasHover && !isTarget ? 1 : 0) - s.dimVal) * lerpK;
       s.uniforms.uHover.value = s.hoverVal;
       s.uniforms.uDim.value = s.dimVal;
       s.uniforms.uTime.value = staticMode ? 0 : elapsed;
       s.uniforms.uSize.value = s.baseSize * s.popScale * s.diveScale;
+
+      if (s.ring && !staticMode) {
+        s.ring.rotation.y += dt * THREE.MathUtils.lerp(0.15, 0.5, s.hoverVal);
+      }
 
       const a = starLinks[i];
       if (a) {
@@ -660,6 +794,9 @@ if (sky) {
     },
     state() {
       return { mode, activeIndex };
+    },
+    perf() {
+      return { avgMs: Math.round(lastAvgMs * 10) / 10, level: perfLevel };
     },
   };
 }

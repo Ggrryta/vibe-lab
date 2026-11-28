@@ -85,12 +85,13 @@ export function createConstellation(stars) {
 
   const lines = new THREE.LineSegments(geo, mat);
   lines.frustumCulled = false;
+  lines.renderOrder = 4;
 
   function syncPositions() {
     let total = 0;
     const cum = [0];
     for (let i = 0; i < segCount; i++) {
-      total += stars[i].mesh.position.distanceTo(stars[i + 1].mesh.position);
+      total += stars[i].group.position.distanceTo(stars[i + 1].group.position);
       cum.push(total);
     }
     const safeTotal = total || 1;
@@ -99,8 +100,8 @@ export function createConstellation(stars) {
     const pAttr = geo.attributes.position;
     const tAttr = geo.attributes.aT;
     for (let i = 0; i < segCount; i++) {
-      const p0 = stars[i].mesh.position;
-      const p1 = stars[i + 1].mesh.position;
+      const p0 = stars[i].group.position;
+      const p1 = stars[i + 1].group.position;
       pAttr.setXYZ(i * 2, p0.x, p0.y, p0.z);
       pAttr.setXYZ(i * 2 + 1, p1.x, p1.y, p1.z);
       tAttr.setX(i * 2, cum[i] / safeTotal);
