@@ -39,10 +39,16 @@ $$('[data-site-about]').forEach((el) => (el.textContent = site.about));
 
 const slotTotal = Math.max(7, works.length);
 const unlitCount = Math.max(0, slotTotal - works.length);
-$('#site-meta').textContent = `${pad(works.length)} 件作品 · ${pad(unlitCount)} 颗待点亮`;
+$('#site-meta').textContent = `${pad(works.length)} 件作品 · 02 颗深空天体 · ${pad(unlitCount)} 颗待点亮`;
 
 const hintEl = $('#hint');
-if (isCoarse) hintEl.textContent = '轻点星星查看 · 再点一次进入';
+const defaultHintText = isCoarse
+  ? '轻点天体查看 · 再次轻点超光速跃迁'
+  : '拖动星空 · 点击星系、黑洞或行星进行超光速跃迁';
+const inspectHintText = isCoarse
+  ? '单指 360° 环绕 · 双指缩放距离 · 左上角返回星图'
+  : '拖拽 360° 环绕观测 · 滚轮缩放距离 · 按 ESC 返回星图';
+hintEl.textContent = defaultHintText;
 
 // 列表抽屉
 const panel = $('#list-panel');
@@ -125,7 +131,7 @@ if (motionBtn) {
       motionBtn.classList.add('is-on');
       motionBtn.setAttribute('aria-pressed', 'true');
     } catch {
-      // ignore permission errors
+      // ignore
     }
   });
 }
@@ -167,34 +173,160 @@ if (sky) {
   const leaderDot = $('#leader-dot');
   const flash = $('#flash');
 
-  // 为每颗已点亮的星创建可聚焦的无障碍链接 + 名称标签
-  const starLinks = workStars.stars.map((s) => {
-    if (!s.lit) return null;
+  const warpTargetName = $('#warp-target-name');
+  const warpSpeedEl = $('#warp-speed');
+  const inspectBackBtn = $('#inspect-back');
+  const inspectKicker = $('#inspect-kicker');
+  const inspectTitle = $('#inspect-title');
+  const inspectSub = $('#inspect-sub');
+  const inspectDesc = $('#inspect-desc');
+  const teleDist = $('#tele-dist');
+  const teleAngle = $('#tele-angle');
+  const teleSpec = $('#tele-spec');
+  const inspectPresets = $('#inspect-presets');
+  const inspectActions = $('#inspect-actions');
+  const inspectEnterBtn = $('#inspect-enter');
+
+  // 构建所有可交互天体实体列表：作品星 + 黑洞 + 气态巨行星
+  const targets = [];
+
+  workStars.stars.forEach((s, i) => {
+    targets.push({
+      index: targets.length,
+      id: `work-${i}`,
+      slug: s.lit ? s.work.slug : null,
+      type: s.lit ? 'work' : 'unlit',
+      lit: s.lit,
+      star: s,
+      getWorldPos: (out) => s.group.getWorldPosition(out),
+      getWorldRadius: () => s.baseSize * 0.5,
+      minHitPx: 36,
+      clampLabel: false,
+      caption: s.lit ? s.work.title : '',
+      inspectConfig: s.lit
+        ? {
+            defaultRadius: 21,
+            minRadius: 12,
+            maxRadius: 46,
+            defaultYaw: 0.28,
+            defaultPitch: -0.22,
+            kicker: `STAR SYSTEM · ${pad(i + 1)}`,
+            title: s.work.title,
+            sub: s.work.titleZh || '作品恒星系',
+            accent: s.work.accent || '#7fb2ff',
+            desc: s.work.description,
+            spec: `${s.work.tech.join(' · ')} · 双层星环`,
+            unitScale: 0.12,
+            unitName: 'AU',
+            presets: [
+              { label: '俯瞰双星环', yaw: 0.32, pitch: -0.44, radius: 21 },
+              { label: '掠过沸腾光球', yaw: -0.25, pitch: -0.06, radius: 13.5 },
+              { label: '伴星公转轨道', yaw: 0.85, pitch: 0.24, radius: 28 },
+            ],
+          }
+        : null,
+    });
+  });
+
+  const bhTarget = {
+    index: targets.length,
+    id: 'blackhole',
+    slug: null,
+    type: 'blackhole',
+    lit: true,
+    star: null,
+    getWorldPos: (out) => out.copy(blackHole.uniforms.uCenter.value),
+    getWorldRadius: () => blackHole.uniforms.uScale.value * 7.5,
+    minHitPx: 68,
+    clampLabel: false,
+    caption: 'Gargantua · 黑洞',
+    inspectConfig: {
+      defaultRadius: 620,
+      minRadius: 380,
+      maxRadius: 1120,
+      defaultYaw: 0.06,
+      defaultPitch: -0.05,
+      kicker: 'SINGULARITY · GARGANTUA',
+      title: 'Gargantua',
+      sub: '史瓦西旋转黑洞',
+      accent: '#ffb870',
+      desc: '被相对论吸积盘环绕的超大质量黑洞。光线在事件视界外围发生强引力偏折，形成光子环、多普勒蓝移亮翼与爱因斯坦环。',
+      spec: '视界 38 rs · 峰值 5200 K',
+      unitScale: 1 / 38,
+      unitName: 'rs',
+      presets: [
+        { label: '掠射吸积盘', yaw: 0.05, pitch: -0.04, radius: 600, temp: 5200, spec: '视界 38 rs · 峰值 5200 K' },
+        { label: '高轨俯瞰视界', yaw: -0.35, pitch: -0.52, radius: 680, temp: 5200, spec: '高倾角 · 完整光子环' },
+        { label: '蓝移极热态 8200K', yaw: 0.16, pitch: 0.16, radius: 520, temp: 8200, spec: '多普勒极热 · 8200 K' },
+      ],
+    },
+  };
+  targets.push(bhTarget);
+
+  const planetTarget = {
+    index: targets.length,
+    id: 'planet',
+    slug: null,
+    type: 'planet',
+    lit: true,
+    star: null,
+    getWorldPos: (out) => out.copy(planet.group.position),
+    getWorldRadius: () => planet.radius * 1.15,
+    minHitPx: 84,
+    clampLabel: true,
+    caption: 'Aether-IV · 巨行星',
+    inspectConfig: {
+      defaultRadius: 410,
+      minRadius: 245,
+      maxRadius: 680,
+      defaultYaw: -0.38,
+      defaultPitch: -0.22,
+      kicker: 'EXOPLANET · AETHER-IV',
+      title: 'Aether-IV',
+      sub: '环状气态巨行星',
+      accent: '#6fb3ff',
+      desc: '拥有宽阔冰晶环带与卡西尼缝的气态巨行星。高速纬向风带孕育出巨型气旋风暴，夜半球极区常年闪烁青绿色极光。',
+      spec: '星环 2.35 R · 极光活跃',
+      unitScale: 1 / 120,
+      unitName: 'Rₚ',
+      presets: [
+        { label: '晨昏线与星环', yaw: -0.38, pitch: -0.22, radius: 410, phase: 0, spec: '晨昏侧逆光 · 卡西尼缝' },
+        { label: '夜半球极光与本影', yaw: 0.52, pitch: 0.26, radius: 365, phase: 1.85, spec: '行星本影 · 极区极光' },
+        { label: '低轨掠过环面', yaw: -0.15, pitch: -0.05, radius: 280, phase: -0.35, spec: '近距环面 · 气旋风暴眼' },
+      ],
+    },
+  };
+  targets.push(planetTarget);
+
+  // 为每个可跃迁天体创建无障碍锚点 + 标签
+  const targetLinks = targets.map((t) => {
+    if (!t.lit) return null;
     const a = document.createElement('a');
-    a.className = 'star-link';
-    a.href = `works/${s.work.slug}/`;
-    a.setAttribute('aria-label', `进入作品：${s.work.title}`);
-    a.innerHTML = `<span class="star-caption">${esc(s.work.title)}</span>`;
+    a.className = `star-link${t.type !== 'work' ? ' is-celestial' : ''}`;
+    a.href = t.type === 'work' ? `works/${t.slug}/` : `#${t.id}`;
+    a.dataset.targetId = t.id;
+    a.setAttribute('aria-label', `超光速跃迁至：${t.inspectConfig.title}`);
+    a.innerHTML = `<span class="star-caption">${esc(t.caption)}</span>`;
     a.addEventListener('focus', () => {
-      if (mode === 'idle' && a.matches(':focus-visible')) setActiveStar(s.index);
+      if (mode === 'idle' && a.matches(':focus-visible')) setActiveTarget(t.index);
     });
     a.addEventListener('blur', () => {
-      if (activeIndex === s.index) setActiveStar(-1);
+      if (activeIndex === t.index) setActiveTarget(-1);
     });
     a.addEventListener('click', (e) => {
       e.preventDefault();
       if (mode !== 'idle') return;
-      if ((isCoarse || lastInputType !== 'mouse') && activeIndex !== s.index) {
-        setActiveStar(s.index);
+      if ((isCoarse || lastInputType !== 'mouse') && activeIndex !== t.index) {
+        setActiveTarget(t.index);
         return;
       }
-      startDive(s);
+      startWarp(t);
     });
     labelsLayer.appendChild(a);
     return a;
   });
 
-  // 状态机: 'intro' | 'returning' | 'idle' | 'diving'
+  // 状态机: 'intro' | 'returning' | 'idle' | 'warping' | 'inspect' | 'diving'
   let mode = 'intro';
   let introStart = performance.now();
   const repeatIntro = (() => {
@@ -216,7 +348,6 @@ if (sky) {
   let lastCardPos = { x: 0, y: 0 };
   const prefetched = new Set();
 
-  // 指针视差与拖拽环绕
   const pointer = { x: innerWidth / 2, y: innerHeight / 2, active: false };
   const drag = {
     down: false,
@@ -231,7 +362,31 @@ if (sky) {
     startRy: 0,
   };
 
-  // 巡航、潜入、返回、性能降级
+  // 超光速跃迁与近距离观测状态
+  const currentLookAt = new THREE.Vector3().copy(rig.pivot);
+  const warp = {
+    dir: 'in', // 'in' | 'out'
+    target: null,
+    start: 0,
+    duration: 1500,
+    fromPos: new THREE.Vector3(),
+    toPos: new THREE.Vector3(),
+    fromLook: new THREE.Vector3(),
+    toLook: new THREE.Vector3(),
+    frozenProgress: null,
+  };
+
+  const inspect = {
+    target: null,
+    yaw: 0,
+    pitch: 0,
+    radius: 100,
+    targetYaw: 0,
+    targetPitch: 0,
+    targetRadius: 100,
+    presetIdx: 0,
+  };
+
   let cruise = 0;
   let introZ = 0;
   let diveStar = null;
@@ -258,12 +413,14 @@ if (sky) {
     blackHole.uniforms.uReveal.value = 1;
     constellation.uniforms.uDraw.value = 1;
     zoomBlurPass.uniforms.uStrength.value = 0;
+    zoomBlurPass.uniforms.uWarp.value = 0;
     for (const s of workStars.stars) {
       s.igniteVal = 1;
       s.popScale = 1;
       s.uniforms.uIgnite.value = 1;
     }
     rig.update({ time: 0, nx: 0, ny: 0, yaw: drag.ry, pitch: drag.rx, still: staticMode, introZ: 0 });
+    currentLookAt.copy(rig.pivot);
     document.body.classList.add('is-title-in', 'is-ui-ready');
   }
 
@@ -293,6 +450,7 @@ if (sky) {
     returnFrom.copy(homePos).lerp(diveStarWorld, 0.94);
     camera.position.copy(returnFrom);
     camera.lookAt(rig.pivot);
+    currentLookAt.copy(rig.pivot);
     flash.style.background = `radial-gradient(circle at 50% 50%, #fff 0%, ${star.work.accent || '#7fb2ff'} 30%, #000 80%)`;
     flash.style.opacity = '1';
     return true;
@@ -308,16 +466,26 @@ if (sky) {
   }
 
   const tmpVec = new THREE.Vector3();
-  const screenPos = workStars.stars.map(() => ({ x: 0, y: 0, uvx: 0.5, uvy: 0.5, sizePx: 0, visible: false }));
+  const tmpTargetPos = new THREE.Vector3();
+  const screenPos = targets.map(() => ({
+    x: 0,
+    y: 0,
+    labelX: 0,
+    labelY: 0,
+    uvx: 0.5,
+    uvy: 0.5,
+    sizePx: 0,
+    visible: false,
+  }));
 
-  function projectStars() {
+  function projectTargets() {
     camera.updateMatrixWorld();
     const w = innerWidth;
     const h = innerHeight;
     const halfH = Math.tan((camera.fov * Math.PI) / 360);
-    for (let i = 0; i < workStars.stars.length; i++) {
-      const s = workStars.stars[i];
-      s.mesh.getWorldPosition(tmpVec);
+    for (let i = 0; i < targets.length; i++) {
+      const t = targets[i];
+      t.getWorldPos(tmpVec);
       const dist = Math.max(1, camera.position.distanceTo(tmpVec));
       tmpVec.project(camera);
       const out = screenPos[i];
@@ -326,55 +494,88 @@ if (sky) {
       out.y = (-tmpVec.y * 0.5 + 0.5) * h;
       out.uvx = tmpVec.x * 0.5 + 0.5;
       out.uvy = tmpVec.y * 0.5 + 0.5;
-      out.sizePx = (s.uniforms.uSize.value / (2 * dist * halfH)) * h;
+      out.sizePx = ((t.getWorldRadius() * 2) / (2 * dist * halfH)) * h;
+      if (t.clampLabel) {
+        out.labelX = THREE.MathUtils.clamp(out.x, 76, w - 92);
+        out.labelY = THREE.MathUtils.clamp(out.y, 76, h - 86);
+      } else {
+        out.labelX = out.x;
+        out.labelY = out.y;
+      }
     }
   }
 
-  function setActiveStar(idx) {
+  function setActiveTarget(idx) {
     if (idx === activeIndex) return;
     activeIndex = idx;
-    starLinks.forEach((a, i) => a && a.classList.toggle('is-active', i === idx));
+    targetLinks.forEach((a, i) => a && a.classList.toggle('is-active', i === idx));
 
     if (idx < 0) {
       canvas.style.cursor = drag.down ? 'grabbing' : 'grab';
-      card.classList.remove('is-on', 'is-touchable');
+      card.classList.remove('is-on');
       leaderSvg.classList.remove('is-on');
       card.setAttribute('aria-hidden', 'true');
       return;
     }
 
-    const s = workStars.stars[idx];
-    canvas.style.cursor = s.lit ? 'pointer' : 'default';
+    const t = targets[idx];
+    canvas.style.cursor = t.lit ? 'pointer' : 'default';
     sound.hover(idx);
 
-    if (s.lit && !prefetched.has(s.work.slug)) {
-      prefetched.add(s.work.slug);
+    if (t.type === 'work' && !prefetched.has(t.slug)) {
+      prefetched.add(t.slug);
       const link = document.createElement('link');
       link.rel = 'prefetch';
-      link.href = `works/${s.work.slug}/`;
+      link.href = `works/${t.slug}/`;
       document.head.appendChild(link);
     }
 
     if (idx !== cardIndex) {
       cardIndex = idx;
-      if (s.lit) {
+      if (t.type === 'work') {
+        const w = t.star.work;
         card.innerHTML = `
-          <div class="card-num">${pad(idx + 1)}</div>
-          <div class="card-title">${esc(s.work.title)}</div>
-          ${s.work.titleZh ? `<div class="card-zh">${esc(s.work.titleZh)}</div>` : ''}
-          <p class="card-desc">${esc(s.work.description)}</p>
+          <div class="card-num">STAR SYSTEM · ${pad(t.star.index + 1)}</div>
+          <div class="card-title">${esc(w.title)}</div>
+          ${w.titleZh ? `<div class="card-zh">${esc(w.titleZh)}</div>` : ''}
+          <p class="card-desc">${esc(w.description)}</p>
           <div class="card-foot">
-            <span>${s.work.tech.map(esc).join(' · ')} · ${esc(s.work.year)}</span>
+            <span>${w.tech.map(esc).join(' · ')}</span>
+            <div class="card-actions">
+              <button type="button" class="card-enter">
+                <span>跃迁观测</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+              </button>
+              <button type="button" class="card-direct">直接进入</button>
+            </div>
+          </div>
+        `;
+        $('.card-enter', card).addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (mode === 'idle') startWarp(t);
+        });
+        $('.card-direct', card).addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (mode === 'idle') startDive(t.star);
+        });
+      } else if (t.type === 'blackhole' || t.type === 'planet') {
+        const cfg = t.inspectConfig;
+        card.innerHTML = `
+          <div class="card-num">${esc(cfg.kicker)}</div>
+          <div class="card-title">${esc(cfg.title)}</div>
+          <div class="card-zh">${esc(cfg.sub)}</div>
+          <p class="card-desc">${esc(cfg.desc)}</p>
+          <div class="card-foot">
+            <span>${esc(cfg.spec)}</span>
             <button type="button" class="card-enter">
-              <span>进入</span>
+              <span>超光速跃迁</span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
             </button>
           </div>
         `;
-        const enterBtn = $('.card-enter', card);
-        enterBtn.addEventListener('click', (e) => {
+        $('.card-enter', card).addEventListener('click', (e) => {
           e.stopPropagation();
-          if (mode === 'idle') startDive(s);
+          if (mode === 'idle') startWarp(t);
         });
       } else {
         card.innerHTML = `<div class="card-unlit">尚未点亮 · 下一件作品的位置</div>`;
@@ -382,30 +583,32 @@ if (sky) {
     }
 
     card.classList.add('is-on');
-    card.classList.toggle('is-touchable', (isCoarse || lastInputType !== 'mouse') && s.lit);
     card.setAttribute('aria-hidden', 'false');
     leaderSvg.classList.add('is-on');
   }
 
   function updateCardLayout() {
-    if (activeIndex < 0) return;
+    if (activeIndex < 0 || mode !== 'idle') return;
+    const t = targets[activeIndex];
     const sp = screenPos[activeIndex];
-    const cw = card.offsetWidth || 280;
-    const ch = card.offsetHeight || 120;
+    const anchorX = t.clampLabel ? sp.labelX : sp.x;
+    const anchorY = t.clampLabel ? sp.labelY : sp.y;
+    const cw = card.offsetWidth || 295;
+    const ch = card.offsetHeight || 130;
     const margin = 16;
-    const gap = 42;
+    const gap = 44;
 
-    const placeLeft = sp.x + gap + cw > innerWidth - margin;
-    let cx = placeLeft ? Math.max(margin, sp.x - gap - cw) : Math.min(innerWidth - cw - margin, sp.x + gap);
-    let cy = Math.max(72, Math.min(innerHeight - ch - margin, sp.y - ch * 0.4));
+    const placeLeft = anchorX + gap + cw > innerWidth - margin;
+    let cx = placeLeft ? Math.max(margin, anchorX - gap - cw) : Math.min(innerWidth - cw - margin, anchorX + gap);
+    let cy = Math.max(72, Math.min(innerHeight - ch - margin, anchorY - ch * 0.45));
     let targetX = placeLeft ? cx + cw : cx;
     let targetY = cy + 22;
 
     if (innerWidth < 560) {
-      cx = Math.max(margin, Math.min(innerWidth - cw - margin, sp.x - cw * 0.5));
-      const below = sp.y + 52 + ch <= innerHeight - 110;
-      cy = below ? sp.y + 52 : Math.max(72, sp.y - ch - 36);
-      targetX = Math.max(cx + 16, Math.min(cx + cw - 16, sp.x));
+      cx = Math.max(margin, Math.min(innerWidth - cw - margin, anchorX - cw * 0.5));
+      const below = anchorY + 52 + ch <= innerHeight - 110;
+      cy = below ? anchorY + 52 : Math.max(72, anchorY - ch - 36);
+      targetX = Math.max(cx + 16, Math.min(cx + cw - 16, anchorX));
       targetY = below ? cy : cy + ch;
     }
 
@@ -415,36 +618,200 @@ if (sky) {
       lastCardPos = { x: cx, y: cy };
     }
 
-    leaderLine.setAttribute('x1', sp.x.toFixed(1));
-    leaderLine.setAttribute('y1', sp.y.toFixed(1));
+    leaderLine.setAttribute('x1', anchorX.toFixed(1));
+    leaderLine.setAttribute('y1', anchorY.toFixed(1));
     leaderLine.setAttribute('x2', targetX.toFixed(1));
     leaderLine.setAttribute('y2', targetY.toFixed(1));
-    leaderDot.setAttribute('cx', sp.x.toFixed(1));
-    leaderDot.setAttribute('cy', sp.y.toFixed(1));
+    leaderDot.setAttribute('cx', anchorX.toFixed(1));
+    leaderDot.setAttribute('cy', anchorY.toFixed(1));
   }
 
-  function pickStar(x, y) {
+  function pickTarget(x, y) {
     let best = -1;
-    let bestD = Infinity;
-    for (let i = 0; i < screenPos.length; i++) {
+    let bestScore = Infinity;
+    for (let i = 0; i < targets.length; i++) {
+      const t = targets[i];
       const sp = screenPos[i];
       if (!sp.visible) continue;
-      const hitR = Math.max(36, sp.sizePx * 0.5);
+      const hitR = Math.max(t.minHitPx, sp.sizePx * (t.type === 'planet' ? 0.52 : t.type === 'blackhole' ? 0.42 : 0.5));
       const d = Math.hypot(x - sp.x, y - sp.y);
-      if (d <= hitR && d < bestD) {
-        bestD = d;
-        best = i;
+      const dLabel = Math.hypot(x - sp.labelX, y - sp.labelY);
+      const effD = Math.min(d, dLabel <= 42 ? dLabel : Infinity);
+      if (effD <= hitR) {
+        // 优先命中作品星，其次按归一化距离
+        const priority = t.type === 'work' || t.type === 'unlit' ? 0 : 12;
+        const score = effD + priority;
+        if (score < bestScore) {
+          bestScore = score;
+          best = i;
+        }
       }
     }
     return best;
   }
+
+  function populateInspectHud(target) {
+    const cfg = target.inspectConfig;
+    document.documentElement.style.setProperty('--accent', cfg.accent);
+    inspectKicker.textContent = cfg.kicker;
+    inspectTitle.textContent = cfg.title;
+    inspectSub.textContent = cfg.sub;
+    inspectDesc.textContent = cfg.desc;
+    teleSpec.textContent = cfg.spec;
+
+    inspectPresets.innerHTML = cfg.presets
+      .map(
+        (p, idx) =>
+          `<button type="button" class="preset-btn${idx === 0 ? ' is-active' : ''}" data-preset="${idx}">${esc(p.label)}</button>`
+      )
+      .join('');
+
+    $$('.preset-btn', inspectPresets).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyInspectPreset(Number(btn.dataset.preset));
+      });
+    });
+
+    inspectActions.hidden = target.type !== 'work';
+  }
+
+  function applyInspectPreset(presetIdx, instant = false) {
+    const t = inspect.target;
+    if (!t || !t.inspectConfig) return;
+    const p = t.inspectConfig.presets[presetIdx];
+    if (!p) return;
+    inspect.presetIdx = presetIdx;
+    inspect.targetYaw = p.yaw;
+    inspect.targetPitch = p.pitch;
+    inspect.targetRadius = p.radius;
+    if (instant || staticMode) {
+      inspect.yaw = p.yaw;
+      inspect.pitch = p.pitch;
+      inspect.radius = p.radius;
+    }
+    if (p.spec) teleSpec.textContent = p.spec;
+    if (t.type === 'blackhole' && p.temp) {
+      blackHole.uniforms.uTempScale.value = p.temp;
+    }
+    if (t.type === 'planet' && typeof p.phase === 'number') {
+      planet.setLightPhase(p.phase);
+    }
+    $$('.preset-btn', inspectPresets).forEach((b, i) => b.classList.toggle('is-active', i === presetIdx));
+  }
+
+  function startWarp(target, { instant = false, progress = null } = {}) {
+    if (!target || !target.lit || !target.inspectConfig) return;
+    if (mode === 'diving') return;
+    closePanel();
+    setActiveTarget(-1);
+
+    const cfg = target.inspectConfig;
+    inspect.target = target;
+    inspect.yaw = inspect.targetYaw = cfg.defaultYaw;
+    inspect.pitch = inspect.targetPitch = cfg.defaultPitch;
+    inspect.radius = inspect.targetRadius = cfg.defaultRadius;
+    inspect.presetIdx = 0;
+
+    if (target.type === 'blackhole') blackHole.uniforms.uTempScale.value = 5200;
+    if (target.type === 'planet') planet.setLightPhase(0);
+    populateInspectHud(target);
+
+    target.getWorldPos(tmpTargetPos);
+    warp.dir = 'in';
+    warp.target = target;
+    warp.start = performance.now();
+    warp.duration = 1480;
+    warp.fromPos.copy(camera.position);
+    warp.fromLook.copy(currentLookAt);
+    rig.computePose(
+      {
+        targetPivot: tmpTargetPos,
+        targetRadius: inspect.radius,
+        yaw: inspect.yaw,
+        pitch: inspect.pitch,
+        still: true,
+      },
+      warp.toPos,
+      warp.toLook
+    );
+    warp.frozenProgress = progress;
+
+    warpTargetName.textContent = `${cfg.title.toUpperCase()} · ${cfg.sub}`;
+
+    if (instant) {
+      warp.frozenProgress = null;
+      mode = 'inspect';
+      camera.fov = 55;
+      camera.updateProjectionMatrix();
+      camera.position.copy(warp.toPos);
+      camera.lookAt(warp.toLook);
+      currentLookAt.copy(warp.toLook);
+      zoomBlurPass.uniforms.uStrength.value = 0;
+      zoomBlurPass.uniforms.uWarp.value = 0;
+      document.body.classList.remove('is-warping');
+      document.body.classList.add('is-inspecting');
+      hintEl.textContent = inspectHintText;
+      return;
+    }
+
+    mode = 'warping';
+    document.body.classList.remove('is-inspecting');
+    document.body.classList.add('is-warping');
+    sound.warp();
+  }
+
+  function startReturnWarp({ instant = false } = {}) {
+    if (mode !== 'inspect' && mode !== 'warping') return;
+    warp.dir = 'out';
+    warp.start = performance.now();
+    warp.duration = 1150;
+    warp.fromPos.copy(camera.position);
+    warp.fromLook.copy(currentLookAt);
+    warp.toPos.copy(homePos);
+    warp.toLook.copy(rig.pivot);
+    warp.frozenProgress = null;
+    warpTargetName.textContent = 'DEEP SPACE CHART · 深空星图';
+    drag.rx = 0;
+    drag.ry = 0;
+    drag.vx = 0;
+    drag.vy = 0;
+
+    if (instant) {
+      mode = 'idle';
+      inspect.target = null;
+      camera.fov = 55;
+      camera.updateProjectionMatrix();
+      camera.position.copy(homePos);
+      camera.lookAt(rig.pivot);
+      currentLookAt.copy(rig.pivot);
+      zoomBlurPass.uniforms.uStrength.value = 0;
+      zoomBlurPass.uniforms.uWarp.value = 0;
+      document.body.classList.remove('is-inspecting', 'is-warping');
+      hintEl.textContent = defaultHintText;
+      return;
+    }
+
+    mode = 'warping';
+    document.body.classList.remove('is-inspecting');
+    document.body.classList.add('is-warping');
+    hintEl.textContent = defaultHintText;
+    sound.warp();
+  }
+
+  inspectBackBtn.addEventListener('click', () => startReturnWarp());
+  inspectEnterBtn.addEventListener('click', () => {
+    if (inspect.target && inspect.target.type === 'work') {
+      startDive(inspect.target.star);
+    }
+  });
 
   function startDive(star) {
     if (!star || !star.lit || mode === 'diving') return;
     mode = 'diving';
     diveStar = star;
     diveStart = performance.now();
-    setActiveStar(-1);
+    setActiveTarget(-1);
+    document.body.classList.remove('is-inspecting', 'is-warping');
     sound.dive();
 
     try {
@@ -479,26 +846,61 @@ if (sky) {
       pointer.y = e.clientY;
       pointer.active = true;
 
-      if (mode === 'idle' && drag.down) {
+      if (drag.down) {
         const dx = e.clientX - drag.sx;
         const dy = e.clientY - drag.sy;
         if (Math.hypot(dx, dy) > 6) drag.moved = true;
-        drag.ry = THREE.MathUtils.clamp(drag.startRy - dx * 0.0022, (-35 * Math.PI) / 180, (35 * Math.PI) / 180);
-        drag.rx = THREE.MathUtils.clamp(drag.startRx - dy * 0.0022, (-20 * Math.PI) / 180, (20 * Math.PI) / 180);
+        if (mode === 'idle') {
+          drag.ry = THREE.MathUtils.clamp(drag.startRy - dx * 0.0022, (-35 * Math.PI) / 180, (35 * Math.PI) / 180);
+          drag.rx = THREE.MathUtils.clamp(drag.startRx - dy * 0.0022, (-20 * Math.PI) / 180, (20 * Math.PI) / 180);
+        } else if (mode === 'inspect') {
+          inspect.targetYaw = drag.startRy - dx * 0.0055;
+          inspect.targetPitch = THREE.MathUtils.clamp(
+            drag.startRx - dy * 0.0045,
+            (-68 * Math.PI) / 180,
+            (68 * Math.PI) / 180
+          );
+        }
       }
     },
     { passive: true }
   );
+
+  // 触屏双指缩放与单指环绕支持
+  const activePointers = new Map();
+  let pinchStartDist = 0;
+  let pinchStartRadius = 0;
 
   canvas.addEventListener('pointerdown', (e) => {
     if (mode === 'intro') {
       finishIntroInstant();
       return;
     }
-    if (mode !== 'idle') return;
+    if (mode !== 'idle' && mode !== 'inspect') return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
 
-    const hit = pickStar(e.clientX, e.clientY);
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (mode === 'inspect' && activePointers.size === 2) {
+      const pts = [...activePointers.values()];
+      pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      pinchStartRadius = inspect.targetRadius;
+      drag.down = false;
+      return;
+    }
+
+    if (mode === 'inspect') {
+      drag.down = true;
+      drag.moved = false;
+      drag.sx = e.clientX;
+      drag.sy = e.clientY;
+      drag.startRx = inspect.targetPitch;
+      drag.startRy = inspect.targetYaw;
+      canvas.style.cursor = 'grabbing';
+      return;
+    }
+
+    const hit = pickTarget(e.clientX, e.clientY);
     if (e.pointerType === 'mouse' && hit < 0) {
       drag.down = true;
       drag.moved = false;
@@ -512,47 +914,109 @@ if (sky) {
     }
   });
 
+  canvas.addEventListener(
+    'pointermove',
+    (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (mode === 'inspect' && activePointers.size === 2 && pinchStartDist > 10) {
+        const pts = [...activePointers.values()];
+        const dist = Math.max(10, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
+        const cfg = inspect.target?.inspectConfig;
+        if (cfg) {
+          inspect.targetRadius = THREE.MathUtils.clamp(
+            pinchStartRadius * (pinchStartDist / dist),
+            cfg.minRadius,
+            cfg.maxRadius
+          );
+        }
+        return;
+      }
+
+      if (e.pointerType !== 'mouse' && mode === 'inspect' && drag.down) {
+        const dx = e.clientX - drag.sx;
+        const dy = e.clientY - drag.sy;
+        if (Math.hypot(dx, dy) > 6) drag.moved = true;
+        inspect.targetYaw = drag.startRy - dx * 0.006;
+        inspect.targetPitch = THREE.MathUtils.clamp(
+          drag.startRx - dy * 0.005,
+          (-68 * Math.PI) / 180,
+          (68 * Math.PI) / 180
+        );
+      }
+    },
+    { passive: true }
+  );
+
   addEventListener('pointerup', (e) => {
+    activePointers.delete(e.pointerId);
     if (drag.down) {
       drag.down = false;
-      canvas.style.cursor = activeIndex >= 0 && workStars.stars[activeIndex]?.lit ? 'pointer' : 'grab';
+      if (mode === 'inspect') {
+        canvas.style.cursor = 'grab';
+      } else {
+        canvas.style.cursor = activeIndex >= 0 && targets[activeIndex]?.lit ? 'pointer' : 'grab';
+      }
     }
-    if (mode !== 'idle') return;
+    if (mode !== 'idle') {
+      drag.moved = false;
+      return;
+    }
     if (drag.moved) {
       drag.moved = false;
       return;
     }
 
     if (e.target !== canvas) return;
-    const hit = pickStar(e.clientX, e.clientY);
+    const hit = pickTarget(e.clientX, e.clientY);
     if (e.pointerType !== 'mouse') {
       if (hit >= 0) {
-        if (hit === activeIndex && workStars.stars[hit].lit) {
-          startDive(workStars.stars[hit]);
+        if (hit === activeIndex && targets[hit].lit) {
+          startWarp(targets[hit]);
         } else {
-          setActiveStar(hit);
+          setActiveTarget(hit);
         }
       } else {
-        setActiveStar(-1);
+        setActiveTarget(-1);
       }
-    } else if (hit >= 0 && workStars.stars[hit].lit) {
-      startDive(workStars.stars[hit]);
+    } else if (hit >= 0 && targets[hit].lit) {
+      startWarp(targets[hit]);
     }
   });
 
-  const skipOnKeyOrWheel = (e) => {
-    if (e.type === 'keydown' && e.key === 'Escape') {
-      closePanel();
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      if (mode === 'intro') {
+        finishIntroInstant();
+        return;
+      }
+      if (mode === 'inspect' && inspect.target?.inspectConfig) {
+        e.preventDefault();
+        const cfg = inspect.target.inspectConfig;
+        const factor = Math.exp(e.deltaY * 0.0012);
+        inspect.targetRadius = THREE.MathUtils.clamp(inspect.targetRadius * factor, cfg.minRadius, cfg.maxRadius);
+      }
+    },
+    { passive: false }
+  );
+
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (!panel.hidden) {
+        closePanel();
+      } else if (mode === 'inspect') {
+        startReturnWarp();
+      }
       return;
     }
     if (mode === 'intro') finishIntroInstant();
-  };
-  addEventListener('keydown', skipOnKeyOrWheel);
-  addEventListener('wheel', skipOnKeyOrWheel, { passive: true });
+  });
 
   addEventListener('resize', () => {
     resize();
-    projectStars();
+    projectTargets();
     updateCardLayout();
   });
 
@@ -560,12 +1024,15 @@ if (sky) {
     if (!e.persisted) return;
     flash.style.opacity = '0';
     zoomBlurPass.uniforms.uStrength.value = 0;
+    zoomBlurPass.uniforms.uWarp.value = 0;
     lensPass.uniforms.uStrength.value = 0;
     finishIntroInstant();
   });
 
   // 主循环
+  const tmpProj = new THREE.Vector3();
   let lastT = performance.now();
+
   function tick(now) {
     requestAnimationFrame(tick);
     if (document.hidden) {
@@ -608,14 +1075,15 @@ if (sky) {
     blackHole.uniforms.uReveal.value = nebulaLayers.uniforms.uReveal.value;
     blackHole.uniforms.uDim.value = starLayers.uniforms.uDim.value;
     finalPass.uniforms.uTime.value = staticMode ? 0 : elapsed;
+    zoomBlurPass.uniforms.uTime.value = elapsed;
     meteors.update(dt);
-    planet.update(dt, staticMode);
+    planet.update(dt, staticMode, elapsed);
 
     if (!staticMode) {
       cruise += dt * (mode === 'diving' ? 48 : 1.2);
     }
 
-    let warp = 0;
+    let warpOffset = 0;
 
     // 1. 阶段状态推进
     if (mode === 'intro') {
@@ -623,10 +1091,11 @@ if (sky) {
 
       const warpP = Math.min(1, t / 2.0);
       const warpEase = 1 - Math.pow(1 - warpP, 4);
-      warp = 2400 * (1 - warpEase);
+      warpOffset = 2400 * (1 - warpEase);
       const speed = warpP < 1 ? 4 * Math.pow(1 - warpP, 3) : 0;
       zoomBlurPass.uniforms.uCenter.value.set(0.5, 0.5);
       zoomBlurPass.uniforms.uStrength.value = Math.min(0.55, (speed / 4) * 0.55);
+      zoomBlurPass.uniforms.uWarp.value = 0;
 
       const camP = Math.min(1, t / 2.4);
       introZ = 60 * Math.pow(1 - camP, 4);
@@ -650,11 +1119,110 @@ if (sky) {
         document.body.classList.add('is-ui-ready');
         mode = 'idle';
       }
+    } else if (mode === 'warping') {
+      const p =
+        warp.frozenProgress !== null
+          ? warp.frozenProgress
+          : Math.min(1, (now - warp.start) / Math.max(1, warp.duration));
+
+      // 位置 S 曲线 + 视线提前锁定目标
+      const posT = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+      const lookT = 1 - Math.pow(1 - p, 2.8);
+
+      if (warp.dir === 'in' && inspect.target) {
+        inspect.target.getWorldPos(tmpTargetPos);
+        rig.computePose(
+          {
+            targetPivot: tmpTargetPos,
+            targetRadius: inspect.radius,
+            yaw: inspect.yaw,
+            pitch: inspect.pitch,
+            still: true,
+          },
+          warp.toPos,
+          warp.toLook
+        );
+      }
+
+      camera.position.lerpVectors(warp.fromPos, warp.toPos, posT);
+      currentLookAt.lerpVectors(warp.fromLook, warp.toLook, lookT);
+      camera.lookAt(currentLookAt);
+
+      const bell = Math.sin(p * Math.PI);
+      const warpIntensity = Math.pow(bell, 1.1);
+      camera.fov = 55 + warpIntensity * 19;
+      camera.updateProjectionMatrix();
+
+      // 将跃迁终点投影到屏幕作为隧道中心
+      tmpProj.copy(warp.toLook).project(camera);
+      const cx = THREE.MathUtils.clamp(tmpProj.x * 0.5 + 0.5, 0.15, 0.85);
+      const cy = THREE.MathUtils.clamp(tmpProj.y * 0.5 + 0.5, 0.15, 0.85);
+      zoomBlurPass.uniforms.uCenter.value.set(cx, cy);
+      zoomBlurPass.uniforms.uStrength.value = warpIntensity * 0.62;
+      zoomBlurPass.uniforms.uWarp.value = warpIntensity * 0.95;
+
+      cruise += dt * warpIntensity * 115;
+      warpSpeedEl.textContent = `${(warpIntensity * 420).toFixed(1)} c`;
+
+      if (p >= 1 && warp.frozenProgress === null) {
+        camera.fov = 55;
+        camera.updateProjectionMatrix();
+        zoomBlurPass.uniforms.uStrength.value = 0;
+        zoomBlurPass.uniforms.uWarp.value = 0;
+        document.body.classList.remove('is-warping');
+
+        if (warp.dir === 'in') {
+          mode = 'inspect';
+          document.body.classList.add('is-inspecting');
+          hintEl.textContent = inspectHintText;
+          canvas.style.cursor = 'grab';
+        } else {
+          mode = 'idle';
+          inspect.target = null;
+          hintEl.textContent = defaultHintText;
+          canvas.style.cursor = 'grab';
+        }
+      }
+    } else if (mode === 'inspect' && inspect.target) {
+      if (!drag.down && !staticMode) {
+        inspect.targetYaw += dt * 0.045;
+      }
+      const k = staticMode ? 1.0 : 0.12;
+      inspect.yaw += (inspect.targetYaw - inspect.yaw) * k;
+      inspect.pitch += (inspect.targetPitch - inspect.pitch) * k;
+      inspect.radius += (inspect.targetRadius - inspect.radius) * k;
+
+      inspect.target.getWorldPos(tmpTargetPos);
+      const nx = gyro.enabled ? gyro.nx : pointer.active ? (pointer.x / innerWidth - 0.5) * 2 : 0;
+      const ny = gyro.enabled ? gyro.ny : pointer.active ? (pointer.y / innerHeight - 0.5) * 2 : 0;
+
+      rig.update({
+        time: elapsed,
+        nx,
+        ny,
+        yaw: inspect.yaw,
+        pitch: inspect.pitch,
+        still: staticMode,
+        targetPivot: tmpTargetPos,
+        targetRadius: inspect.radius,
+        driftScale: 0.35,
+      });
+      currentLookAt.copy(tmpTargetPos);
+
+      const cfg = inspect.target.inspectConfig;
+      if (cfg) {
+        const val = (inspect.radius * cfg.unitScale).toFixed(1);
+        teleDist.textContent = `${val} ${cfg.unitName}`;
+        const degPitch = Math.round((-inspect.pitch * 180) / Math.PI);
+        const degYaw = Math.round(((inspect.yaw * 180) / Math.PI) % 360);
+        teleAngle.textContent = `${degPitch >= 0 ? '+' : ''}${degPitch}° / ${degYaw}°`;
+      }
     } else if (mode === 'returning') {
       const t = Math.min(1, (now - returnStart) / 1600);
       const ease = 1 - Math.pow(1 - t, 3);
       camera.position.lerpVectors(returnFrom, homePos, ease);
       camera.lookAt(rig.pivot);
+      currentLookAt.copy(rig.pivot);
       const flashP = Math.min(1, (now - returnStart) / 700);
       flash.style.opacity = String(1 - flashP);
       zoomBlurPass.uniforms.uCenter.value.set(0.5, 0.5);
@@ -670,7 +1238,7 @@ if (sky) {
       const t = Math.min(1, (now - diveStart) / 1200);
       const ease = t * t * t;
       camera.position.lerpVectors(diveFrom, diveTo, ease);
-      diveLook.copy(rig.pivot).lerp(diveStarWorld, ease);
+      diveLook.copy(currentLookAt).lerp(diveStarWorld, ease);
       camera.lookAt(diveLook);
       diveStar.diveScale = 1 + ease * 4.0;
       const sp = screenPos[diveStar.index];
@@ -692,9 +1260,9 @@ if (sky) {
       }
     }
 
-    starLayers.uniforms.uTravel.value = cruise + warp;
+    starLayers.uniforms.uTravel.value = cruise + warpOffset;
 
-    // 2. 相机平移视差与环绕（?still 下依然允许视差和拖拽环绕）
+    // 2. 星图模式下的相机平移视差与环绕
     if (mode === 'intro' || mode === 'idle') {
       if (!drag.down) {
         if (staticMode) {
@@ -725,6 +1293,7 @@ if (sky) {
         still: staticMode,
         introZ: mode === 'intro' ? introZ : 0,
       });
+      currentLookAt.copy(rig.pivot);
     }
 
     camera.updateMatrixWorld();
@@ -732,22 +1301,23 @@ if (sky) {
     blackHole.updateLens(camera, gravLensPass.uniforms, blackHole.uniforms.uReveal.value);
 
     // 3. 投影与悬停拾取
-    projectStars();
+    projectTargets();
 
     if (mode === 'idle' && !isCoarse && pointer.active && !drag.down && panel.hidden) {
-      const hit = pickStar(pointer.x, pointer.y);
-      if (hit !== activeIndex) setActiveStar(hit);
+      const hit = pickTarget(pointer.x, pointer.y);
+      if (hit !== activeIndex) setActiveTarget(hit);
     }
 
     // 4. 景深对焦与透镜
-    const hasHover = activeIndex >= 0;
-    const hoveredStar = hasHover ? workStars.stars[activeIndex] : null;
-    const focusTarget = hoveredStar
-      ? camera.position.distanceTo(hoveredStar.group.getWorldPosition(tmpVec))
+    const hoveredTarget = mode === 'idle' && activeIndex >= 0 ? targets[activeIndex] : null;
+    const focusObj = mode === 'inspect' ? inspect.target : hoveredTarget;
+    const focusDist = focusObj
+      ? camera.position.distanceTo(focusObj.getWorldPos(tmpVec))
       : camera.position.distanceTo(rig.pivot);
     starLayers.uniforms.uFocus.value +=
-      (focusTarget - starLayers.uniforms.uFocus.value) * (staticMode ? 1.0 : 0.06);
+      (focusDist - starLayers.uniforms.uFocus.value) * (staticMode ? 1.0 : 0.08);
 
+    const hoveredStar = hoveredTarget && hoveredTarget.star ? hoveredTarget.star : null;
     const lensTarget = !lensDisabled && hoveredStar ? (hoveredStar.lit ? 1.0 : 0.35) : 0;
     if (mode !== 'diving' && !lensDisabled) {
       lensPass.uniforms.uStrength.value += (lensTarget - lensPass.uniforms.uStrength.value) * (staticMode ? 1.0 : 0.1);
@@ -757,31 +1327,47 @@ if (sky) {
       }
     }
 
-    const dimTarget = hasHover ? 1 : 0;
+    const planetHovered =
+      (hoveredTarget && hoveredTarget.type === 'planet') || (mode === 'inspect' && inspect.target?.type === 'planet');
+    planet.uniforms.uHover.value += ((planetHovered ? 1 : 0) - planet.uniforms.uHover.value) * (staticMode ? 1.0 : 0.1);
+
+    const dimTarget = mode === 'idle' && activeIndex >= 0 ? 1 : 0;
     starLayers.uniforms.uDim.value += (dimTarget - starLayers.uniforms.uDim.value) * (staticMode ? 1.0 : 0.1);
-    constellation.uniforms.uDim.value += (dimTarget - constellation.uniforms.uDim.value) * (staticMode ? 1.0 : 0.1);
+    constellation.uniforms.uDim.value +=
+      ((mode === 'inspect' ? 0.75 : dimTarget) - constellation.uniforms.uDim.value) * (staticMode ? 1.0 : 0.1);
 
     for (let i = 0; i < workStars.stars.length; i++) {
       const s = workStars.stars[i];
-      const isTarget = i === activeIndex;
+      const isHovered = mode === 'idle' && activeIndex === i;
+      const isInspected =
+        (mode === 'inspect' || (mode === 'warping' && warp.dir === 'in')) && inspect.target?.star === s;
       const lerpK = staticMode ? 1.0 : 0.12;
-      s.hoverVal += ((isTarget ? 1 : 0) - s.hoverVal) * lerpK;
-      s.dimVal += ((hasHover && !isTarget ? 1 : 0) - s.dimVal) * lerpK;
+
+      s.hoverVal += ((isHovered || isInspected ? 1 : 0) - s.hoverVal) * lerpK;
+      s.dimVal += ((mode === 'idle' && activeIndex >= 0 && !isHovered ? 1 : 0) - s.dimVal) * lerpK;
       s.uniforms.uHover.value = s.hoverVal;
       s.uniforms.uDim.value = s.dimVal;
       s.uniforms.uTime.value = staticMode ? 0 : elapsed;
+      s.uniforms.uCloseUp.value += ((isInspected ? 1 : 0) - s.uniforms.uCloseUp.value) * lerpK;
       s.uniforms.uSize.value = s.baseSize * s.popScale * s.diveScale;
 
       if (s.ring && !staticMode) {
-        s.ring.rotation.y += dt * THREE.MathUtils.lerp(0.15, 0.5, s.hoverVal);
+        s.ring.rotation.y += dt * THREE.MathUtils.lerp(0.15, 0.45, s.hoverVal);
       }
+      if (s.moons && s.moons.length && !staticMode) {
+        for (const m of s.moons) {
+          m.phase += dt * m.speed;
+          m.mesh.position.set(Math.cos(m.phase) * m.orbitR, 0, Math.sin(m.phase) * m.orbitR);
+        }
+      }
+    }
 
-      const a = starLinks[i];
-      if (a) {
-        const sp = screenPos[i];
-        a.style.transform = `translate3d(${sp.x.toFixed(1)}px, ${sp.y.toFixed(1)}px, 0)`;
-        a.style.display = sp.visible ? 'block' : 'none';
-      }
+    for (let i = 0; i < targetLinks.length; i++) {
+      const a = targetLinks[i];
+      if (!a) continue;
+      const sp = screenPos[i];
+      a.style.transform = `translate3d(${sp.labelX.toFixed(1)}px, ${sp.labelY.toFixed(1)}px, 0)`;
+      a.style.display = sp.visible ? 'block' : 'none';
     }
 
     updateCardLayout();
@@ -790,18 +1376,52 @@ if (sky) {
 
   requestAnimationFrame(tick);
 
+  function findTarget(idOrIndex) {
+    if (typeof idOrIndex === 'number') return targets[idOrIndex] || null;
+    return (
+      targets.find(
+        (t) => t.id === idOrIndex || t.slug === idOrIndex || (idOrIndex === `star-${t.index}` && t.star)
+      ) || null
+    );
+  }
+
   // 调试钩子
   window.__vibe = {
     starScreen(i) {
-      projectStars();
+      projectTargets();
       const sp = screenPos[i];
       return sp ? { x: sp.x, y: sp.y } : null;
+    },
+    targetScreen(id) {
+      projectTargets();
+      const t = findTarget(id);
+      if (!t) return null;
+      const sp = screenPos[t.index];
+      return sp ? { x: sp.labelX, y: sp.labelY, rawX: sp.x, rawY: sp.y } : null;
+    },
+    warpTo(id, opts = {}) {
+      const t = findTarget(id);
+      if (!t) return false;
+      startWarp(t, opts);
+      return true;
+    },
+    returnToMap(opts = {}) {
+      startReturnWarp(opts);
+    },
+    setInspectView({ yaw, pitch, radius, presetIndex } = {}) {
+      if (typeof presetIndex === 'number') {
+        applyInspectPreset(presetIndex, true);
+        return;
+      }
+      if (typeof yaw === 'number') inspect.yaw = inspect.targetYaw = yaw;
+      if (typeof pitch === 'number') inspect.pitch = inspect.targetPitch = pitch;
+      if (typeof radius === 'number') inspect.radius = inspect.targetRadius = radius;
     },
     skipIntro() {
       finishIntroInstant();
     },
     state() {
-      return { mode, activeIndex };
+      return { mode, activeIndex, inspecting: inspect.target?.id || null };
     },
     perf() {
       return { avgMs: Math.round(lastAvgMs * 10) / 10, level: perfLevel };

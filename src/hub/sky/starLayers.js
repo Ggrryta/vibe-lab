@@ -206,7 +206,7 @@ export function createStarLayers({ coarse = false, pixelRatio = 1 } = {}) {
     sizeScale: 1.0,
     dof: 1.2,
     bokeh: 0.6,
-    depthWrite: true,
+    depthWrite: false,
     renderOrder: 2,
     fill: fillCube(400, false),
   });
@@ -219,7 +219,7 @@ export function createStarLayers({ coarse = false, pixelRatio = 1 } = {}) {
     sizeScale: 0.9,
     dof: 1.2,
     bokeh: 0.3,
-    depthWrite: true,
+    depthWrite: false,
     renderOrder: 2,
     fill: fillCube(1400, false),
   });

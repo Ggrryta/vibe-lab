@@ -131,7 +131,6 @@ export function createSound(button) {
     });
   }
 
-  // 默认关闭；若用户上次开启，则在首次交互时恢复
   try {
     if (localStorage.getItem(STORAGE_KEY) === '1') {
       const wake = () => {
@@ -159,7 +158,7 @@ export function createSound(button) {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.value = NOTES[i % NOTES.length];
+      osc.frequency.value = NOTES[Math.abs(i) % NOTES.length];
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(0.05, t + 0.01);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
@@ -168,6 +167,34 @@ export function createSound(button) {
       g.connect(master);
       osc.start(t);
       osc.stop(t + 1.25);
+    },
+    warp() {
+      if (!enabled || !ctx || ctx.state !== 'running') return;
+      const t = ctx.currentTime;
+
+      // 低频引擎蓄力 + 跃迁释放落点
+      const sub = ctx.createOscillator();
+      const subG = ctx.createGain();
+      sub.type = 'sawtooth';
+      sub.frequency.setValueAtTime(55, t);
+      sub.frequency.exponentialRampToValueAtTime(240, t + 0.85);
+      sub.frequency.exponentialRampToValueAtTime(48, t + 1.45);
+      subG.gain.setValueAtTime(0.0001, t);
+      subG.gain.linearRampToValueAtTime(0.18, t + 0.35);
+      subG.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(180, t);
+      lp.frequency.exponentialRampToValueAtTime(1400, t + 0.85);
+      lp.frequency.exponentialRampToValueAtTime(140, t + 1.45);
+
+      sub.connect(lp);
+      lp.connect(subG);
+      subG.connect(master);
+      subG.connect(reverb);
+      sub.start(t);
+      sub.stop(t + 1.55);
     },
     dive() {
       if (!enabled || !ctx || ctx.state !== 'running') return;

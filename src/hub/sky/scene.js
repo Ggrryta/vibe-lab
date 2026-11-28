@@ -84,6 +84,7 @@ export function createSkyScene(canvas, works, { coarse = false, still = false } 
   composer.addPass(lensPass);
 
   const zoomBlurPass = new ShaderPass(ZoomBlurShader);
+  zoomBlurPass.uniforms.uAspect.value = innerWidth / innerHeight;
   zoomBlurPass.enabled = false;
   composer.addPass(zoomBlurPass);
 
@@ -110,6 +111,7 @@ export function createSkyScene(canvas, works, { coarse = false, still = false } 
 
     gravLensPass.uniforms.uAspect.value = aspect;
     lensPass.uniforms.uAspect.value = aspect;
+    zoomBlurPass.uniforms.uAspect.value = aspect;
     starLayers.uniforms.uPixelRatio.value = pr;
     finalPass.uniforms.uResolution.value.set(w * pr, h * pr);
 

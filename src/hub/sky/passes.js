@@ -95,6 +95,9 @@ export const ZoomBlurShader = {
     tDiffuse: { value: null },
     uCenter: { value: new THREE.Vector2(0.5, 0.5) },
     uStrength: { value: 0 },
+    uWarp: { value: 0 },
+    uTime: { value: 0 },
+    uAspect: { value: 1 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -107,20 +110,62 @@ export const ZoomBlurShader = {
     uniform sampler2D tDiffuse;
     uniform vec2 uCenter;
     uniform float uStrength;
+    uniform float uWarp;
+    uniform float uTime;
+    uniform float uAspect;
     varying vec2 vUv;
 
+    float hash(float n) {
+      return fract(sin(n) * 43758.5453123);
+    }
+
     void main() {
-      vec4 acc = vec4(0.0);
-      float total = 0.0;
       vec2 delta = vUv - uCenter;
+      vec3 acc = vec3(0.0);
+      float total = 0.0;
+      float chroma = uWarp * 0.085;
+
       for (int i = 0; i < 24; i++) {
         float t = float(i) / 23.0;
         float w = 1.0 - 0.5 * t;
-        vec2 sampleUv = uCenter + delta * (1.0 - uStrength * t);
-        acc += texture2D(tDiffuse, sampleUv) * w;
+        float sG = 1.0 - uStrength * t;
+        float sR = 1.0 - uStrength * t * (1.0 + chroma);
+        float sB = 1.0 - uStrength * t * (1.0 - chroma);
+        acc.r += texture2D(tDiffuse, clamp(uCenter + delta * sR, 0.0, 1.0)).r * w;
+        acc.g += texture2D(tDiffuse, clamp(uCenter + delta * sG, 0.0, 1.0)).g * w;
+        acc.b += texture2D(tDiffuse, clamp(uCenter + delta * sB, 0.0, 1.0)).b * w;
         total += w;
       }
-      gl_FragColor = acc / total;
+      vec3 col = acc / total;
+
+      // 超光速跃迁隧道流光与切伦科夫激波环（稀疏星流 + 中心净空）
+      if (uWarp > 0.001) {
+        vec2 dA = delta;
+        dA.x *= uAspect;
+        float r = length(dA);
+        float ang = atan(dA.y, dA.x);
+
+        float cell = floor((ang + 3.14159265) * 22.0);
+        float h1 = hash(cell);
+        float h2 = hash(cell + 73.1);
+        float onBeam = step(0.62, h1);
+        float angCenter = (cell + 0.5) / 22.0 - 3.14159265;
+        float beam = exp(-pow((ang - angCenter) * 190.0, 2.0)) * onBeam;
+
+        float rush = fract(r * (1.2 + h1 * 1.1) - uTime * (2.2 + h2 * 1.5) + h2);
+        float streak = smoothstep(0.0, 0.18, rush) * smoothstep(0.75, 0.25, rush);
+        float radialMask = smoothstep(0.18, 0.42, r) * smoothstep(1.15, 0.52, r);
+
+        vec3 streakCol = mix(vec3(0.38, 0.68, 1.0), vec3(0.95, 0.82, 0.65), step(0.88, h2));
+        col += streakCol * beam * streak * radialMask * uWarp * 0.42;
+
+        // 跃迁激波环
+        float ringR = 0.22 + uWarp * 0.34;
+        float shock = exp(-pow((r - ringR) / 0.035, 2.0)) * uWarp * 0.14;
+        col += vec3(0.48, 0.76, 1.0) * shock;
+      }
+
+      gl_FragColor = vec4(col, 1.0);
     }
   `,
 };

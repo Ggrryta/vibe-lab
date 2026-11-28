@@ -23,6 +23,7 @@ uniform float uReveal;
 uniform float uSteps;
 uniform float uIntensity;
 uniform float uDim;
+uniform float uTempScale;
 varying vec3 vWorld;
 
 #define BOUND 16.0
@@ -99,7 +100,7 @@ vec4 disk(vec3 hit, vec3 v) {
   g *= sqrt(max(1.0 - 1.5 / r, 0.0));
 
   float Tobs = Tn * g;
-  vec3 colr = blackbody(clamp(5200.0 * Tobs, 1000.0, 12000.0));
+  vec3 colr = blackbody(clamp(uTempScale * Tobs, 1000.0, 14000.0));
   float I = 1.25 * pow(Tobs, 2.6) * tex;
 
   float edge = smoothstep(3.0, 3.15, r) * smoothstep(12.0, 8.5, r);
@@ -179,6 +180,7 @@ export function createBlackHole({ coarse = false } = {}) {
     uSteps: { value: coarse ? 70 : 120 },
     uIntensity: { value: 1.0 },
     uDim: { value: 0 },
+    uTempScale: { value: 5200.0 },
   };
 
   const geo = new THREE.PlaneGeometry(1, 1);
@@ -237,19 +239,19 @@ export function createBlackHole({ coarse = false } = {}) {
 
   const tmp = new THREE.Vector3();
 
-  function updateLens(camera, gravUniforms, reveal) {
+  function updateLens(camera, gravUniforms, reveal, lensMul = 1.0) {
     tmp.copy(uniforms.uCenter.value).project(camera);
     if (tmp.z > 1 || tmp.z < -1) {
       gravUniforms.uThetaE.value = 0;
       return false;
     }
     gravUniforms.uCenter.value.set(tmp.x * 0.5 + 0.5, tmp.y * 0.5 + 0.5);
-    const dist = camera.position.distanceTo(uniforms.uCenter.value);
+    const dist = Math.max(80, camera.position.distanceTo(uniforms.uCenter.value));
     const rsH = uniforms.uScale.value / dist / (2 * Math.tan((camera.fov * Math.PI) / 360));
-    gravUniforms.uThetaE.value = 3.0 * rsH * reveal;
-    gravUniforms.uFalloff.value = 16 * rsH;
+    gravUniforms.uThetaE.value = Math.min(0.32, 3.0 * rsH * reveal * lensMul);
+    gravUniforms.uFalloff.value = Math.min(0.85, 16 * rsH);
     return true;
   }
 
-  return { mesh, uniforms, layout, updateLens };
+  return { mesh, uniforms, radius: 38, layout, updateLens };
 }
