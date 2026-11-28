@@ -1,4 +1,55 @@
 import * as THREE from 'three';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+
+export class LayerRenderPass extends RenderPass {
+  constructor(scene, camera, layer) {
+    super(scene, camera);
+    this.layer = layer;
+  }
+  render(renderer, writeBuffer, readBuffer, deltaTime, maskActive) {
+    const mask = this.camera.layers.mask;
+    this.camera.layers.set(this.layer);
+    super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+    this.camera.layers.mask = mask;
+  }
+}
+
+export const GravLensShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uCenter: { value: new THREE.Vector2(0.5, 0.5) },
+    uThetaE: { value: 0 },
+    uAspect: { value: 1 },
+    uFalloff: { value: 0.45 },
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform vec2 uCenter;
+    uniform float uThetaE;
+    uniform float uAspect;
+    uniform float uFalloff;
+    varying vec2 vUv;
+
+    void main() {
+      vec2 d = vUv - uCenter;
+      d.x *= uAspect;
+      float th = max(length(d), 1e-5);
+      float defl = uThetaE * uThetaE / th;
+      defl *= 1.0 - smoothstep(uFalloff * 0.5, uFalloff, th);
+      float beta = th - defl;
+      vec2 src = (d / th) * beta;
+      src.x /= uAspect;
+      gl_FragColor = texture2D(tDiffuse, clamp(uCenter + src, 0.0, 1.0));
+    }
+  `,
+};
 
 export const LensShader = {
   uniforms: {

@@ -153,6 +153,7 @@ if (sky) {
     planet,
     blackHole,
     meteors,
+    gravLensPass,
     lensPass,
     zoomBlurPass,
     resize,
@@ -728,6 +729,7 @@ if (sky) {
 
     camera.updateMatrixWorld();
     starLayers.uniforms.uCamPos.value.copy(camera.position);
+    blackHole.updateLens(camera, gravLensPass.uniforms, blackHole.uniforms.uReveal.value);
 
     // 3. 投影与悬停拾取
     projectStars();

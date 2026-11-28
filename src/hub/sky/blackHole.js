@@ -76,15 +76,6 @@ vec3 blackbody(float K) {
   return pow(c, vec3(2.2));
 }
 
-vec3 bgStars(vec3 d) {
-  vec3 p = d * 180.0;
-  vec3 c = floor(p);
-  float h = hash3(c);
-  vec3 f = fract(p) - 0.5;
-  float star = step(0.993, h) * exp(-dot(f, f) * 60.0) * (0.3 + (h - 0.993) / 0.007 * 1.2);
-  return vec3(0.8, 0.85, 1.0) * star + vec3(0.01, 0.012, 0.02);
-}
-
 vec4 disk(vec3 hit, vec3 v) {
   float r = length(hit.xz);
   float phi = atan(hit.z, hit.x);
@@ -170,9 +161,6 @@ void main() {
     alpha = 1.0;
   } else {
     col += blackbody(6500.0) * exp(-pow((rmin - 1.55) / 0.08, 2.0)) * 1.1 * (1.0 - alpha * 0.5);
-    float cov = 1.0 - smoothstep(5.0, 14.0, impact);
-    col += bgStars(v) * (1.0 - alpha) * cov;
-    alpha += cov * (1.0 - alpha);
   }
 
   col *= uIntensity * mix(1.0, 0.5, uDim);
@@ -247,5 +235,21 @@ export function createBlackHole({ coarse = false } = {}) {
     uniforms.uToLocal.value.set(X.x, X.y, X.z, n.x, n.y, n.z, Z.x, Z.y, Z.z);
   }
 
-  return { mesh, uniforms, layout };
+  const tmp = new THREE.Vector3();
+
+  function updateLens(camera, gravUniforms, reveal) {
+    tmp.copy(uniforms.uCenter.value).project(camera);
+    if (tmp.z > 1 || tmp.z < -1) {
+      gravUniforms.uThetaE.value = 0;
+      return false;
+    }
+    gravUniforms.uCenter.value.set(tmp.x * 0.5 + 0.5, tmp.y * 0.5 + 0.5);
+    const dist = camera.position.distanceTo(uniforms.uCenter.value);
+    const rsH = uniforms.uScale.value / dist / (2 * Math.tan((camera.fov * Math.PI) / 360));
+    gravUniforms.uThetaE.value = 3.0 * rsH * reveal;
+    gravUniforms.uFalloff.value = 16 * rsH;
+    return true;
+  }
+
+  return { mesh, uniforms, layout, updateLens };
 }

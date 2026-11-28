@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { LensShader, ZoomBlurShader, FinalShader } from './passes.js';
+import { LayerRenderPass, GravLensShader, LensShader, ZoomBlurShader, FinalShader } from './passes.js';
 import { createStarLayers } from './starLayers.js';
 import { createNebulaLayers } from './nebulaLayers.js';
 import { createWorkStars } from './workStars.js';
@@ -38,14 +37,20 @@ export function createSkyScene(canvas, works, { coarse = false, still = false } 
   const rig = createCameraRig(camera);
   rig.homePosition(camera.position);
 
+  const BG_LAYER = 1;
+  const toLayer = (obj, l) => obj.traverse((o) => o.layers.set(l));
+
   const starLayers = createStarLayers({ coarse, pixelRatio });
   for (const layer of starLayers.layers) scene.add(layer);
+  toLayer(starLayers.layers[0], BG_LAYER); // far shell
+  toLayer(starLayers.layers[1], BG_LAYER); // mid stars
 
   const blackHole = createBlackHole({ coarse });
   scene.add(blackHole.mesh);
 
   const nebulaLayers = createNebulaLayers();
   scene.add(nebulaLayers.group);
+  toLayer(nebulaLayers.group, BG_LAYER);
 
   const workStars = createWorkStars(works, { coarse, pixelRatio });
   scene.add(workStars.group);
@@ -60,7 +65,18 @@ export function createSkyScene(canvas, works, { coarse = false, still = false } 
   scene.add(meteors.group);
 
   const composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
+  const bgPass = new LayerRenderPass(scene, camera, BG_LAYER);
+  composer.addPass(bgPass);
+
+  const gravLensPass = new ShaderPass(GravLensShader);
+  gravLensPass.uniforms.uAspect.value = innerWidth / innerHeight;
+  gravLensPass.enabled = false;
+  composer.addPass(gravLensPass);
+
+  const fgPass = new LayerRenderPass(scene, camera, 0);
+  fgPass.clear = false;
+  fgPass.clearDepth = true;
+  composer.addPass(fgPass);
 
   const lensPass = new ShaderPass(LensShader);
   lensPass.uniforms.uAspect.value = innerWidth / innerHeight;
@@ -92,6 +108,7 @@ export function createSkyScene(canvas, works, { coarse = false, still = false } 
     composer.setSize(w, h);
     bloomPass.setSize(w, h);
 
+    gravLensPass.uniforms.uAspect.value = aspect;
     lensPass.uniforms.uAspect.value = aspect;
     starLayers.uniforms.uPixelRatio.value = pr;
     finalPass.uniforms.uResolution.value.set(w * pr, h * pr);
@@ -104,6 +121,7 @@ export function createSkyScene(canvas, works, { coarse = false, still = false } 
   resize();
 
   function render() {
+    gravLensPass.enabled = gravLensPass.uniforms.uThetaE.value > 1e-5;
     lensPass.enabled = lensPass.uniforms.uStrength.value > 0.001;
     zoomBlurPass.enabled = zoomBlurPass.uniforms.uStrength.value > 0.001;
     composer.render();
@@ -124,6 +142,7 @@ export function createSkyScene(canvas, works, { coarse = false, still = false } 
     planet,
     blackHole,
     meteors,
+    gravLensPass,
     lensPass,
     zoomBlurPass,
     resize,
