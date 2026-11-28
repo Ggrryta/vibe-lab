@@ -1,9 +1,13 @@
+import '@fontsource/space-grotesk/300.css';
+import '@fontsource/space-grotesk/400.css';
 import '@fontsource/jetbrains-mono/400.css';
-import '@fontsource/jetbrains-mono/700.css';
+import * as THREE from 'three';
 import './style.css';
 import { site } from '../site.js';
 import { works } from '../works.js';
-import { createBackground } from './background.js';
+import { KEY_ARRIVE, KEY_RETURN } from '../shared/transition.js';
+import { createSkyScene } from './sky/scene.js';
+import { createSound } from './sound.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -11,94 +15,651 @@ const pad = (n) => String(n).padStart(2, '0');
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-const ARROW = `<svg class="work-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
+const params = new URLSearchParams(location.search);
+const isStill = params.has('still');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const isCoarse = matchMedia('(pointer: coarse)').matches;
+const staticMode = isStill || reduceMotion;
+let lastInputType = isCoarse ? 'touch' : 'mouse';
+addEventListener(
+  'pointerdown',
+  (e) => {
+    if (e.pointerType) lastInputType = e.pointerType;
+  },
+  { capture: true, passive: true }
+);
 
-// 站点文案
+// 文案填充
 document.title = site.name;
 $$('[data-site-name]').forEach((el) => (el.textContent = site.name));
 $$('[data-site-tagline]').forEach((el) => (el.textContent = site.tagline));
 $$('[data-site-about]').forEach((el) => (el.textContent = site.about));
-$$('[data-year]').forEach((el) => (el.textContent = new Date().getFullYear()));
-$$('[data-work-count]').forEach((el) => (el.textContent = pad(works.length)));
 
-// 标题逐字入场
-const h1 = $('.hero-title');
-h1.setAttribute('aria-label', site.name);
-h1.innerHTML = [...site.name]
-  .map((ch, i) => `<span class="ch" style="--i:${i}" aria-hidden="true">${ch === ' ' ? '&nbsp;' : esc(ch)}</span>`)
-  .join('');
+const slotTotal = Math.max(7, works.length);
+const unlitCount = Math.max(0, slotTotal - works.length);
+$('#site-meta').textContent = `${pad(works.length)} 件作品 · ${pad(unlitCount)} 颗待点亮`;
 
-// 作品列表
-$('#work-list').innerHTML = works
+const hintEl = $('#hint');
+if (isCoarse) hintEl.textContent = '轻点星星查看 · 再点一次进入';
+
+// 列表抽屉
+const panel = $('#list-panel');
+const listToggle = $('#list-toggle');
+const listClose = $('#list-close');
+let lastFocus = null;
+
+$('#panel-works').innerHTML = works
   .map(
     (w, i) => `
-  <li class="work" style="--accent:${esc(w.accent)}">
-    <a class="work-link" href="works/${esc(w.slug)}/" data-index="${i}">
-      <span class="work-num">${pad(i + 1)}</span>
-      <span class="work-title"><span class="en">${esc(w.title)}</span><span class="zh">${esc(w.titleZh || '')}</span></span>
-      <span class="work-desc">${esc(w.description)}</span>
-      <span class="work-tech">${w.tech.map(esc).join(' · ')}</span>
-      <span class="work-year">${esc(w.year)}</span>
-      ${ARROW}
-      ${w.cover ? `<img class="work-thumb" src="${esc(w.cover)}" alt="${esc(w.title)} 预览" loading="lazy" />` : ''}
+  <li class="panel-work">
+    <a href="works/${esc(w.slug)}/">
+      <div class="panel-work-top">
+        <span class="panel-num">${pad(i + 1)}</span>
+        <span class="panel-name">${esc(w.title)}</span>
+        <span class="panel-zh">${esc(w.titleZh || '')}</span>
+      </div>
+      <p class="panel-desc">${esc(w.description)}</p>
+      <div class="panel-meta">${w.tech.map(esc).join(' · ')} · ${esc(w.year)}</div>
+      ${w.cover ? `<img class="panel-thumb" src="${esc(w.cover)}" alt="${esc(w.title)}" loading="lazy" />` : ''}
     </a>
   </li>`
   )
   .join('');
 
-// 关于链接
-$('#about-links').innerHTML = site.links
+$('#panel-links').innerHTML = site.links
   .map((l) => `<li><a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a></li>`)
   .join('');
 
-// 背景
-const bg = createBackground($('#bg'));
+function openPanel() {
+  lastFocus = document.activeElement;
+  panel.hidden = false;
+  listToggle.setAttribute('aria-expanded', 'true');
+  listClose.focus();
+}
 
-// 悬停预览：图片跟随鼠标，背景染上作品主题色
-const preview = $('#preview');
-const previewImg = $('img', preview);
-const pos = { x: 0, y: 0 };
-const cur = { x: 0, y: 0 };
-let visible = false;
+function closePanel() {
+  if (panel.hidden) return;
+  panel.hidden = true;
+  listToggle.setAttribute('aria-expanded', 'false');
+  if (lastFocus && typeof lastFocus.focus === 'function') lastFocus.focus();
+}
 
-$$('.work-link').forEach((link) => {
-  const w = works[+link.dataset.index];
-  link.addEventListener('pointerenter', (e) => {
-    if (e.pointerType !== 'mouse') return;
-    bg.setTint(w.accent);
-    if (w.cover) {
-      previewImg.src = w.cover;
-      if (!visible) {
-        cur.x = pos.x = e.clientX;
-        cur.y = pos.y = e.clientY;
+listToggle.addEventListener('click', () => (panel.hidden ? openPanel() : closePanel()));
+listClose.addEventListener('click', closePanel);
+
+// 声音
+const sound = createSound($('#sound-toggle'));
+
+// 星空场景
+const canvas = $('#sky');
+let sky = null;
+try {
+  sky = createSkyScene(canvas, works, { coarse: isCoarse, still: staticMode });
+} catch {
+  document.body.classList.add('no-webgl', 'is-title-in', 'is-ui-ready');
+  openPanel();
+}
+
+if (sky) {
+  const { camera, skyGroup, starfield, nebula, workStars, constellation, meteors, lensPass, zoomBlurPass, resize, render } =
+    sky;
+
+  const labelsLayer = $('#labels');
+  const card = $('#star-card');
+  const leaderSvg = $('#leader-svg');
+  const leaderLine = $('#leader-line');
+  const leaderDot = $('#leader-dot');
+  const flash = $('#flash');
+
+  // 为每颗已点亮的星创建可聚焦的无障碍链接 + 名称标签
+  const starLinks = workStars.stars.map((s) => {
+    if (!s.lit) return null;
+    const a = document.createElement('a');
+    a.className = 'star-link';
+    a.href = `works/${s.work.slug}/`;
+    a.setAttribute('aria-label', `进入作品：${s.work.title}`);
+    a.innerHTML = `<span class="star-caption">${esc(s.work.title)}</span>`;
+    a.addEventListener('focus', () => {
+      if (mode === 'idle' && a.matches(':focus-visible')) setActiveStar(s.index);
+    });
+    a.addEventListener('blur', () => {
+      if (activeIndex === s.index) setActiveStar(-1);
+    });
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (mode !== 'idle') return;
+      if ((isCoarse || lastInputType !== 'mouse') && activeIndex !== s.index) {
+        setActiveStar(s.index);
+        return;
       }
-      preview.classList.add('is-on');
-      visible = true;
+      startDive(s);
+    });
+    labelsLayer.appendChild(a);
+    return a;
+  });
+
+  // 状态机: 'intro' | 'returning' | 'idle' | 'diving'
+  let mode = 'intro';
+  let introStart = performance.now();
+  const repeatIntro = (() => {
+    try {
+      return sessionStorage.getItem('vibe:intro-seen') === '1';
+    } catch {
+      return false;
+    }
+  })();
+  try {
+    sessionStorage.setItem('vibe:intro-seen', '1');
+  } catch {
+    // ignore
+  }
+  const introScale = repeatIntro ? 0.45 : 1.0;
+
+  let activeIndex = -1;
+  let cardIndex = -1;
+  let lastCardPos = { x: 0, y: 0 };
+  const prefetched = new Set();
+
+  // 指针视差与拖拽旋转
+  const pointer = { x: innerWidth / 2, y: innerHeight / 2, active: false };
+  const drag = {
+    down: false,
+    moved: false,
+    sx: 0,
+    sy: 0,
+    rx: 0,
+    ry: 0,
+    vx: 0,
+    vy: 0,
+    startRx: 0,
+    startRy: 0,
+  };
+
+  // 潜入 / 返回状态
+  let diveStar = null;
+  let diveStart = 0;
+  const diveFrom = new THREE.Vector3();
+  const diveTo = new THREE.Vector3();
+  let returnStart = 0;
+  const returnFrom = new THREE.Vector3();
+
+  function finishIntroInstant() {
+    mode = 'idle';
+    starfield.uniforms.uTravel.value = 0;
+    nebula.uniforms.uReveal.value = 1;
+    constellation.uniforms.uDraw.value = 1;
+    zoomBlurPass.uniforms.uStrength.value = 0;
+    for (const s of workStars.stars) {
+      s.igniteVal = 1;
+      s.popScale = 1;
+      s.uniforms.uIgnite.value = 1;
+    }
+    document.body.classList.add('is-title-in', 'is-ui-ready');
+  }
+
+  // 检查是否从作品页返回
+  function checkReturn() {
+    let raw;
+    try {
+      raw = sessionStorage.getItem(KEY_RETURN);
+      sessionStorage.removeItem(KEY_RETURN);
+    } catch {
+      return false;
+    }
+    if (!raw) return false;
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      return false;
+    }
+    if (!data || Date.now() - data.t > 8000) return false;
+    const star = workStars.stars.find((s) => s.lit && s.work.slug === data.slug);
+    if (!star) return false;
+
+    finishIntroInstant();
+    mode = 'returning';
+    returnStart = performance.now();
+    returnFrom.copy(star.mesh.position).multiplyScalar(0.93);
+    camera.position.copy(returnFrom);
+    flash.style.background = `radial-gradient(circle at 50% 50%, #fff 0%, ${star.work.accent || '#7fb2ff'} 30%, #000 80%)`;
+    flash.style.opacity = '1';
+    return true;
+  }
+
+  if (staticMode) {
+    finishIntroInstant();
+  } else if (!checkReturn()) {
+    mode = 'intro';
+    introStart = performance.now();
+    starfield.uniforms.uTravel.value = 2400;
+  }
+
+  // 投影到屏幕坐标
+  const tmpVec = new THREE.Vector3();
+  const screenPos = workStars.stars.map(() => ({ x: 0, y: 0, uvx: 0.5, uvy: 0.5, sizePx: 0, visible: false }));
+
+  function projectStars() {
+    const w = innerWidth;
+    const h = innerHeight;
+    const halfH = Math.tan((camera.fov * Math.PI) / 360);
+    for (let i = 0; i < workStars.stars.length; i++) {
+      const s = workStars.stars[i];
+      s.mesh.getWorldPosition(tmpVec);
+      tmpVec.project(camera);
+      const out = screenPos[i];
+      out.visible = tmpVec.z < 1;
+      out.x = (tmpVec.x * 0.5 + 0.5) * w;
+      out.y = (-tmpVec.y * 0.5 + 0.5) * h;
+      out.uvx = tmpVec.x * 0.5 + 0.5;
+      out.uvy = tmpVec.y * 0.5 + 0.5;
+      const dist = Math.max(1, camera.position.distanceTo(s.mesh.getWorldPosition(tmpVec)));
+      out.sizePx = (s.uniforms.uSize.value / (2 * dist * halfH)) * h;
+    }
+  }
+
+  function setActiveStar(idx) {
+    if (idx === activeIndex) return;
+    activeIndex = idx;
+    starLinks.forEach((a, i) => a && a.classList.toggle('is-active', i === idx));
+
+    if (idx < 0) {
+      canvas.style.cursor = drag.down ? 'grabbing' : 'grab';
+      card.classList.remove('is-on', 'is-touchable');
+      leaderSvg.classList.remove('is-on');
+      card.setAttribute('aria-hidden', 'true');
+      return;
+    }
+
+    const s = workStars.stars[idx];
+    canvas.style.cursor = s.lit ? 'pointer' : 'default';
+    sound.hover(idx);
+
+    if (s.lit && !prefetched.has(s.work.slug)) {
+      prefetched.add(s.work.slug);
+      const link = document.createElement('link');
+      link.rel = 'prefetch';
+      link.href = `works/${s.work.slug}/`;
+      document.head.appendChild(link);
+    }
+
+    if (idx !== cardIndex) {
+      cardIndex = idx;
+      if (s.lit) {
+        card.innerHTML = `
+          <div class="card-num">${pad(idx + 1)}</div>
+          <div class="card-title">${esc(s.work.title)}</div>
+          ${s.work.titleZh ? `<div class="card-zh">${esc(s.work.titleZh)}</div>` : ''}
+          <p class="card-desc">${esc(s.work.description)}</p>
+          <div class="card-foot">
+            <span>${s.work.tech.map(esc).join(' · ')} · ${esc(s.work.year)}</span>
+            <button type="button" class="card-enter">
+              <span>进入</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+            </button>
+          </div>
+        `;
+        const enterBtn = $('.card-enter', card);
+        enterBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (mode === 'idle') startDive(s);
+        });
+      } else {
+        card.innerHTML = `<div class="card-unlit">尚未点亮 · 下一件作品的位置</div>`;
+      }
+    }
+
+    card.classList.add('is-on');
+    card.classList.toggle('is-touchable', (isCoarse || lastInputType !== 'mouse') && s.lit);
+    card.setAttribute('aria-hidden', 'false');
+    leaderSvg.classList.add('is-on');
+  }
+
+  function updateCardLayout() {
+    if (activeIndex < 0) return;
+    const sp = screenPos[activeIndex];
+    const cw = card.offsetWidth || 280;
+    const ch = card.offsetHeight || 120;
+    const margin = 16;
+    const gap = 42;
+
+    const placeLeft = sp.x + gap + cw > innerWidth - margin;
+    let cx = placeLeft ? Math.max(margin, sp.x - gap - cw) : Math.min(innerWidth - cw - margin, sp.x + gap);
+    let cy = Math.max(72, Math.min(innerHeight - ch - margin, sp.y - ch * 0.4));
+    let targetX = placeLeft ? cx + cw : cx;
+    let targetY = cy + 22;
+
+    if (innerWidth < 560) {
+      cx = Math.max(margin, Math.min(innerWidth - cw - margin, sp.x - cw * 0.5));
+      const below = sp.y + 52 + ch <= innerHeight - 110;
+      cy = below ? sp.y + 52 : Math.max(72, sp.y - ch - 36);
+      targetX = Math.max(cx + 16, Math.min(cx + cw - 16, sp.x));
+      targetY = below ? cy : cy + ch;
+    }
+
+    if (Math.abs(cx - lastCardPos.x) > 0.3 || Math.abs(cy - lastCardPos.y) > 0.3) {
+      card.style.left = `${cx}px`;
+      card.style.top = `${cy}px`;
+      lastCardPos = { x: cx, y: cy };
+    }
+
+    leaderLine.setAttribute('x1', sp.x.toFixed(1));
+    leaderLine.setAttribute('y1', sp.y.toFixed(1));
+    leaderLine.setAttribute('x2', targetX.toFixed(1));
+    leaderLine.setAttribute('y2', targetY.toFixed(1));
+    leaderDot.setAttribute('cx', sp.x.toFixed(1));
+    leaderDot.setAttribute('cy', sp.y.toFixed(1));
+  }
+
+  function pickStar(x, y) {
+    let best = -1;
+    let bestD = Infinity;
+    for (let i = 0; i < screenPos.length; i++) {
+      const sp = screenPos[i];
+      if (!sp.visible) continue;
+      const hitR = Math.max(36, sp.sizePx * 0.5);
+      const d = Math.hypot(x - sp.x, y - sp.y);
+      if (d <= hitR && d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  function startDive(star) {
+    if (!star || !star.lit || mode === 'diving') return;
+    mode = 'diving';
+    diveStar = star;
+    diveStart = performance.now();
+    setActiveStar(-1);
+    sound.dive();
+
+    try {
+      sessionStorage.setItem(KEY_ARRIVE, JSON.stringify({ slug: star.work.slug, accent: star.work.accent, t: Date.now() }));
+    } catch {
+      // ignore
+    }
+
+    if (staticMode) {
+      const sp = screenPos[star.index];
+      flash.style.background = `radial-gradient(circle at ${sp.x}px ${sp.y}px, #fff 0%, ${star.work.accent || '#7fb2ff'} 30%, #000 80%)`;
+      const anim = flash.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: 'ease-in', fill: 'forwards' });
+      anim.onfinish = () => {
+        location.href = `works/${star.work.slug}/`;
+      };
+      return;
+    }
+
+    diveFrom.copy(camera.position);
+    star.mesh.getWorldPosition(diveTo).multiplyScalar(0.93);
+  }
+
+  // 事件绑定
+  canvas.style.cursor = 'grab';
+
+  addEventListener(
+    'pointermove',
+    (e) => {
+      if (e.pointerType !== 'mouse') return;
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
+      pointer.active = true;
+
+      if (mode === 'idle' && drag.down) {
+        const dx = e.clientX - drag.sx;
+        const dy = e.clientY - drag.sy;
+        if (Math.hypot(dx, dy) > 6) drag.moved = true;
+        drag.ry = THREE.MathUtils.clamp(drag.startRy + dx * 0.0022, -Math.PI / 3, Math.PI / 3);
+        drag.rx = THREE.MathUtils.clamp(drag.startRx + dy * 0.0022, (-25 * Math.PI) / 180, (25 * Math.PI) / 180);
+      }
+    },
+    { passive: true }
+  );
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (mode === 'intro') {
+      finishIntroInstant();
+      return;
+    }
+    if (mode !== 'idle') return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+    const hit = pickStar(e.clientX, e.clientY);
+    if (e.pointerType === 'mouse' && hit < 0) {
+      drag.down = true;
+      drag.moved = false;
+      drag.sx = e.clientX;
+      drag.sy = e.clientY;
+      drag.startRx = drag.rx;
+      drag.startRy = drag.ry;
+      drag.vx = 0;
+      drag.vy = 0;
+      canvas.style.cursor = 'grabbing';
     }
   });
-  link.addEventListener('pointerleave', () => {
-    bg.resetTint();
-    preview.classList.remove('is-on');
-    visible = false;
+
+  addEventListener('pointerup', (e) => {
+    if (drag.down) {
+      drag.down = false;
+      canvas.style.cursor = activeIndex >= 0 && workStars.stars[activeIndex]?.lit ? 'pointer' : 'grab';
+    }
+    if (mode !== 'idle') return;
+    if (drag.moved) {
+      drag.moved = false;
+      return;
+    }
+
+    if (e.target !== canvas) return;
+    const hit = pickStar(e.clientX, e.clientY);
+    if (e.pointerType !== 'mouse') {
+      if (hit >= 0) {
+        if (hit === activeIndex && workStars.stars[hit].lit) {
+          startDive(workStars.stars[hit]);
+        } else {
+          setActiveStar(hit);
+        }
+      } else {
+        setActiveStar(-1);
+      }
+    } else if (hit >= 0 && workStars.stars[hit].lit) {
+      startDive(workStars.stars[hit]);
+    }
   });
-  link.addEventListener('focus', () => bg.setTint(w.accent));
-  link.addEventListener('blur', () => bg.resetTint());
-});
 
-addEventListener(
-  'pointermove',
-  (e) => {
-    pos.x = e.clientX;
-    pos.y = e.clientY;
-  },
-  { passive: true }
-);
+  const skipOnKeyOrWheel = (e) => {
+    if (e.type === 'keydown' && e.key === 'Escape') {
+      closePanel();
+      return;
+    }
+    if (mode === 'intro') finishIntroInstant();
+  };
+  addEventListener('keydown', skipOnKeyOrWheel);
+  addEventListener('wheel', skipOnKeyOrWheel, { passive: true });
 
-const follow = () => {
-  cur.x += (pos.x - cur.x) * 0.16;
-  cur.y += (pos.y - cur.y) * 0.16;
-  const tilt = Math.max(-6, Math.min(6, (pos.x - cur.x) * 0.08));
-  preview.style.transform = `translate3d(${cur.x + 28}px, ${cur.y - 110}px, 0) rotate(${tilt}deg)`;
-  requestAnimationFrame(follow);
-};
-requestAnimationFrame(follow);
+  addEventListener('resize', () => {
+    resize();
+    projectStars();
+    updateCardLayout();
+  });
+
+  addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    camera.position.set(0, 0, 0);
+    flash.style.opacity = '0';
+    zoomBlurPass.uniforms.uStrength.value = 0;
+    lensPass.uniforms.uStrength.value = 0;
+    finishIntroInstant();
+  });
+
+  // 主循环
+  let lastT = performance.now();
+  function tick(now) {
+    requestAnimationFrame(tick);
+    if (document.hidden) {
+      lastT = now;
+      return;
+    }
+    const dt = Math.min((now - lastT) / 1000, 0.05);
+    lastT = now;
+    const elapsed = now / 1000;
+
+    starfield.uniforms.uTime.value = staticMode ? 0 : elapsed;
+    nebula.uniforms.uTime.value = staticMode ? 0 : elapsed;
+    meteors.update(dt);
+
+    // 1. 阶段状态推进
+    if (mode === 'intro') {
+      const t = (now - introStart) / 1000 / introScale;
+
+      // 0-2.0s 曲速冲刺
+      const warpP = Math.min(1, t / 2.0);
+      const warpEase = 1 - Math.pow(1 - warpP, 4);
+      starfield.uniforms.uTravel.value = 2400 * (1 - warpEase);
+      const speed = warpP < 1 ? 4 * Math.pow(1 - warpP, 3) : 0;
+      zoomBlurPass.uniforms.uCenter.value.set(0.5, 0.5);
+      zoomBlurPass.uniforms.uStrength.value = Math.min(0.55, (speed / 4) * 0.55);
+
+      // 1.2-2.6s 星云显现
+      const nebP = THREE.MathUtils.clamp((t - 1.2) / 1.4, 0, 1);
+      nebula.uniforms.uReveal.value = nebP * nebP * (3 - 2 * nebP);
+
+      // 1.8-3.0s 作品星依次点亮 + 星座连线
+      const litFirst = [...workStars.stars].sort((a, b) => Number(b.lit) - Number(a.lit) || a.index - b.index);
+      litFirst.forEach((s, order) => {
+        const st = 1.8 + order * 0.12;
+        const p = THREE.MathUtils.clamp((t - st) / 0.6, 0, 1);
+        s.igniteVal = p;
+        s.popScale = p > 0 && p < 1 ? 1 + 0.6 * Math.sin(p * Math.PI) * (1 - p) : 1;
+        s.uniforms.uIgnite.value = s.igniteVal;
+      });
+      const lineP = THREE.MathUtils.clamp((t - 1.85) / 1.15, 0, 1);
+      constellation.uniforms.uDraw.value = lineP;
+
+      if (t >= 2.3) document.body.classList.add('is-title-in');
+      if (t >= 3.0) {
+        document.body.classList.add('is-ui-ready');
+        mode = 'idle';
+      }
+    } else if (mode === 'returning') {
+      const t = Math.min(1, (now - returnStart) / 1600);
+      const ease = 1 - Math.pow(1 - t, 3);
+      camera.position.lerpVectors(returnFrom, new THREE.Vector3(0, 0, 0), ease);
+      const flashP = Math.min(1, (now - returnStart) / 700);
+      flash.style.opacity = String(1 - flashP);
+      zoomBlurPass.uniforms.uCenter.value.set(0.5, 0.5);
+      zoomBlurPass.uniforms.uStrength.value = 0.5 * (1 - ease);
+      if (t >= 1) {
+        camera.position.set(0, 0, 0);
+        flash.style.opacity = '0';
+        zoomBlurPass.uniforms.uStrength.value = 0;
+        mode = 'idle';
+      }
+    } else if (mode === 'diving' && !staticMode) {
+      const t = Math.min(1, (now - diveStart) / 1200);
+      const ease = t * t * t;
+      camera.position.lerpVectors(diveFrom, diveTo, ease);
+      diveStar.diveScale = 1 + ease * 4.0;
+      const sp = screenPos[diveStar.index];
+      zoomBlurPass.uniforms.uCenter.value.set(sp.uvx, sp.uvy);
+      zoomBlurPass.uniforms.uStrength.value = ease * 0.65;
+      lensPass.uniforms.uCenter.value.set(sp.uvx, sp.uvy);
+      lensPass.uniforms.uStrength.value = 1 + ease * 0.6;
+
+      if (t >= 0.55) {
+        const fp = (t - 0.55) / 0.45;
+        flash.style.background = `radial-gradient(circle at ${sp.x}px ${sp.y}px, #fff 0%, ${diveStar.work.accent || '#7fb2ff'} 30%, #000 80%)`;
+        flash.style.opacity = String(fp);
+      }
+      if (t >= 1) {
+        location.href = `works/${diveStar.work.slug}/`;
+        return;
+      }
+    }
+
+    // 2. 视差与拖拽回弹
+    if (!staticMode) {
+      if (!drag.down) {
+        // 临界阻尼回弹
+        const k = 12;
+        const c = 2 * Math.sqrt(k);
+        drag.vx += (-k * drag.rx - c * drag.vx) * dt;
+        drag.vy += (-k * drag.ry - c * drag.vy) * dt;
+        drag.rx += drag.vx * dt;
+        drag.ry += drag.vy * dt;
+      }
+      skyGroup.rotation.set(drag.rx, drag.ry, 0);
+
+      const nx = pointer.active ? (pointer.x / innerWidth - 0.5) * 2 : 0;
+      const ny = pointer.active ? (pointer.y / innerHeight - 0.5) * 2 : 0;
+      const maxYaw = (2.5 * Math.PI) / 180;
+      const targetYaw = -nx * maxYaw;
+      const targetPitch = -ny * maxYaw;
+      camera.rotation.y += (targetYaw - camera.rotation.y) * 0.06;
+      camera.rotation.x += (targetPitch - camera.rotation.x) * 0.06;
+    }
+
+    // 3. 投影与悬停拾取
+    projectStars();
+
+    if (mode === 'idle' && !isCoarse && pointer.active && !drag.down && panel.hidden) {
+      const hit = pickStar(pointer.x, pointer.y);
+      if (hit !== activeIndex) setActiveStar(hit);
+    }
+
+    // 更新星星状态与 DOM 位置
+    const hasHover = activeIndex >= 0;
+    const hoveredStar = hasHover ? workStars.stars[activeIndex] : null;
+    const lensTarget = hoveredStar ? (hoveredStar.lit ? 1.0 : 0.35) : 0;
+
+    if (mode !== 'diving') {
+      lensPass.uniforms.uStrength.value += (lensTarget - lensPass.uniforms.uStrength.value) * 0.1;
+      if (hoveredStar) {
+        const sp = screenPos[activeIndex];
+        lensPass.uniforms.uCenter.value.set(sp.uvx, sp.uvy);
+      }
+    }
+
+    const dimTarget = hasHover ? 1 : 0;
+    starfield.uniforms.uDim.value += (dimTarget - starfield.uniforms.uDim.value) * 0.1;
+    constellation.uniforms.uDim.value += (dimTarget - constellation.uniforms.uDim.value) * 0.1;
+
+    for (let i = 0; i < workStars.stars.length; i++) {
+      const s = workStars.stars[i];
+      const isTarget = i === activeIndex;
+      s.hoverVal += ((isTarget ? 1 : 0) - s.hoverVal) * 0.12;
+      s.dimVal += ((hasHover && !isTarget ? 1 : 0) - s.dimVal) * 0.1;
+      s.uniforms.uHover.value = s.hoverVal;
+      s.uniforms.uDim.value = s.dimVal;
+      s.uniforms.uTime.value = staticMode ? 0 : elapsed;
+      s.uniforms.uSize.value = s.baseSize * s.popScale * s.diveScale;
+
+      const a = starLinks[i];
+      if (a) {
+        const sp = screenPos[i];
+        a.style.transform = `translate3d(${sp.x.toFixed(1)}px, ${sp.y.toFixed(1)}px, 0)`;
+        a.style.display = sp.visible ? 'block' : 'none';
+      }
+    }
+
+    updateCardLayout();
+    render();
+  }
+
+  requestAnimationFrame(tick);
+
+  // 调试钩子
+  window.__vibe = {
+    starScreen(i) {
+      projectStars();
+      const sp = screenPos[i];
+      return sp ? { x: sp.x, y: sp.y } : null;
+    },
+    skipIntro() {
+      finishIntroInstant();
+    },
+    state() {
+      return { mode, activeIndex };
+    },
+  };
+}

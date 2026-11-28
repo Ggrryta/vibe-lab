@@ -9,6 +9,9 @@ import '@fontsource/space-grotesk/300.css';
 import '@fontsource/space-grotesk/400.css';
 import './style.css';
 import { galaxyVertex, galaxyFragment } from './shaders.js';
+import { initWork } from '../../src/shared/transition.js';
+
+initWork('galaxy');
 
 const isCoarse = matchMedia('(pointer: coarse)').matches;
 // ?cover：跳过开场、隐藏界面，用于生成封面图

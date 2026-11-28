@@ -33,7 +33,7 @@ writeFileSync(
   </head>
   <body>
     <canvas id="c"></canvas>
-    <a class="back" href="../../">← 返回作品集</a>
+    <a class="back" href="../../" data-back>← 返回作品集</a>
     <script type="module" src="./main.js"></script>
   </body>
 </html>
@@ -51,6 +51,9 @@ writeFileSync(
 writeFileSync(
   resolve(dir, 'main.js'),
   `import './style.css';
+import { initWork } from '../../src/shared/transition.js';
+
+initWork('${slug}');
 
 // ${title}：从这里开始你的实验
 const canvas = document.getElementById('c');

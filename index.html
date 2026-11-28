@@ -4,58 +4,61 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>VIBE LAB</title>
-    <meta name="description" content="个人 Web 实验作品集：粒子、着色器与交互作品。" />
-    <meta name="theme-color" content="#0a0b0c" />
+    <meta name="description" content="个人 Web 实验星图：每颗发光的星，都是一件独立交互作品。" />
+    <meta name="theme-color" content="#03040a" />
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0b0c'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23c6ff4a'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2303040a'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23ffffff'/%3E%3Cpath d='M16 4v24M4 16h24' stroke='%237fb2ff' stroke-width='1.5'/%3E%3C/svg%3E"
     />
   </head>
   <body>
-    <canvas id="bg" aria-hidden="true"></canvas>
-    <a class="skip" href="#works">跳到作品</a>
+    <canvas id="sky" aria-hidden="true"></canvas>
 
     <header class="bar">
       <a class="brand" href="./" data-site-name>VIBE LAB</a>
-      <nav aria-label="主导航">
-        <a href="#works">作品</a>
-        <a href="#about">关于</a>
-      </nav>
+      <div class="bar-actions">
+        <button type="button" id="list-toggle" aria-expanded="false" aria-controls="list-panel">列表</button>
+        <button type="button" id="sound-toggle" aria-pressed="false" aria-label="环境音">
+          <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M11 5L6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+      </div>
     </header>
 
-    <main>
-      <section class="hero">
-        <h1 class="hero-title" data-site-name>VIBE LAB</h1>
-        <p class="hero-tagline" data-site-tagline></p>
-        <div class="hero-foot">
-          <a href="#works" class="hero-count">作品 <span data-work-count>00</span></a>
-          <span class="hero-hint">移动鼠标，搅动背景</span>
-        </div>
-      </section>
+    <div class="intro">
+      <h1 class="site-title" data-site-name>VIBE LAB</h1>
+      <p class="site-tagline" data-site-tagline></p>
+      <p class="site-meta" id="site-meta"></p>
+    </div>
 
-      <section id="works" class="works">
-        <div class="section-head">
-          <h2>作品</h2>
-          <span class="section-count" data-work-count></span>
-        </div>
-        <ol class="work-list" id="work-list"></ol>
-      </section>
+    <div id="labels">
+      <svg class="leader-svg" id="leader-svg" aria-hidden="true">
+        <line id="leader-line" x1="0" y1="0" x2="0" y2="0" />
+        <circle id="leader-dot" cx="0" cy="0" r="2.5" />
+      </svg>
+      <div class="star-card" id="star-card" aria-hidden="true"></div>
+    </div>
 
-      <section id="about" class="about">
-        <div class="section-head">
-          <h2>关于</h2>
-        </div>
-        <p class="about-text" data-site-about></p>
-        <ul class="about-links" id="about-links"></ul>
-      </section>
-    </main>
+    <p class="hint" id="hint">拖动星空 · 点击发光的星进入作品</p>
 
-    <footer class="foot">
-      <span>© <span data-year></span> <span data-site-name></span></span>
-      <span>Vite · WebGL</span>
-    </footer>
+    <aside class="list-panel" id="list-panel" hidden aria-label="作品列表">
+      <div class="panel-head">
+        <span class="panel-title">作品星图</span>
+        <button type="button" id="list-close" aria-label="关闭列表">关闭 ×</button>
+      </div>
+      <ol class="panel-works" id="panel-works"></ol>
+      <div class="panel-about">
+        <h2>关于</h2>
+        <p data-site-about></p>
+        <ul class="panel-links" id="panel-links"></ul>
+      </div>
+    </aside>
 
-    <div class="preview" id="preview" aria-hidden="true"><img alt="" /></div>
+    <div class="flash" id="flash" aria-hidden="true"></div>
 
     <script type="module" src="/src/hub/main.js"></script>
   </body>
