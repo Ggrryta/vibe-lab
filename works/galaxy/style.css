@@ -1,0 +1,163 @@
+:root {
+  --ink: #eef2ff;
+  --dim: rgba(238, 242, 255, 0.6);
+  --font: 'Space Grotesk', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #020308;
+  color: var(--ink);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.hud-top,
+.hud-hint {
+  position: fixed;
+  z-index: 2;
+  pointer-events: none;
+  transition: opacity 0.4s;
+  animation: hud-in 1.2s 1.8s var(--ease) both;
+}
+.hud-top {
+  top: 0;
+  left: 0;
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.hud-hint {
+  left: 28px;
+  bottom: 24px;
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+.ui-hidden .hud-top,
+.ui-hidden .hud-hint {
+  opacity: 0;
+}
+@keyframes hud-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.back {
+  pointer-events: auto;
+  width: max-content;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 18px 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(10, 14, 30, 0.35);
+  backdrop-filter: blur(10px);
+  color: var(--ink);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  transition: background 0.25s;
+}
+.back svg {
+  width: 18px;
+  height: 18px;
+  transition: transform 0.3s var(--ease);
+}
+.back:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.back:hover svg {
+  transform: translateX(-3px);
+}
+.back:focus-visible {
+  outline: 2px solid #7fb2ff;
+  outline-offset: 3px;
+}
+
+.title h1 {
+  margin: 0;
+  font-weight: 300;
+  font-size: clamp(44px, 6vw, 88px);
+  line-height: 0.95;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+  letter-spacing: -0.035em;
+  background: linear-gradient(90deg, #ffffff 20%, #9db8ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.title p {
+  margin: 10px 0 0;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  color: var(--dim);
+}
+
+/* lil-gui 主题 */
+.lil-gui {
+  --background-color: rgba(8, 12, 28, 0.72);
+  --title-background-color: rgba(255, 255, 255, 0.05);
+  --widget-color: rgba(255, 255, 255, 0.08);
+  --hover-color: rgba(255, 255, 255, 0.14);
+  --focus-color: rgba(255, 255, 255, 0.2);
+  --number-color: #9db8ff;
+  --string-color: #9db8ff;
+  --font-family: var(--font);
+  --font-size: 12px;
+  --widget-height: 22px;
+  --name-width: 42%;
+}
+.lil-gui.root {
+  top: 20px !important;
+  right: 20px !important;
+  width: 280px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  overflow: hidden;
+  backdrop-filter: blur(14px);
+}
+
+@media (max-width: 760px) {
+  .hud-top {
+    padding: 16px;
+  }
+  .hud-hint {
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+  }
+  .lil-gui.root {
+    top: 16px !important;
+    right: 16px !important;
+    width: 200px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-top,
+  .hud-hint {
+    animation: none;
+  }
+}

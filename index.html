@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VIBE LAB</title>
+    <meta name="description" content="个人 Web 实验作品集：粒子、着色器与交互作品。" />
+    <meta name="theme-color" content="#0a0b0c" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0b0c'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23c6ff4a'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <canvas id="bg" aria-hidden="true"></canvas>
+    <a class="skip" href="#works">跳到作品</a>
+
+    <header class="bar">
+      <a class="brand" href="./" data-site-name>VIBE LAB</a>
+      <nav aria-label="主导航">
+        <a href="#works">作品</a>
+        <a href="#about">关于</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <h1 class="hero-title" data-site-name>VIBE LAB</h1>
+        <p class="hero-tagline" data-site-tagline></p>
+        <div class="hero-foot">
+          <a href="#works" class="hero-count">作品 <span data-work-count>00</span></a>
+          <span class="hero-hint">移动鼠标，搅动背景</span>
+        </div>
+      </section>
+
+      <section id="works" class="works">
+        <div class="section-head">
+          <h2>作品</h2>
+          <span class="section-count" data-work-count></span>
+        </div>
+        <ol class="work-list" id="work-list"></ol>
+      </section>
+
+      <section id="about" class="about">
+        <div class="section-head">
+          <h2>关于</h2>
+        </div>
+        <p class="about-text" data-site-about></p>
+        <ul class="about-links" id="about-links"></ul>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span>© <span data-year></span> <span data-site-name></span></span>
+      <span>Vite · WebGL</span>
+    </footer>
+
+    <div class="preview" id="preview" aria-hidden="true"><img alt="" /></div>
+
+    <script type="module" src="/src/hub/main.js"></script>
+  </body>
+</html>
