@@ -27,38 +27,53 @@ varying vec3 vWorld;
 
 #define BOUND 16.0
 
-float hash(vec2 p) {
-  p = fract(p * vec2(127.1, 311.7));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
-}
-
 float hash3(vec3 p) {
   p = fract(p * vec3(443.897, 441.423, 437.195));
   p += dot(p, p.yzx + 19.19);
   return fract((p.x + p.y) * p.z);
 }
 
-float noise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
-    mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-    u.y
-  );
+float noise3(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  vec3 u = f * f * (3.0 - 2.0 * f);
+  float n000 = hash3(i);
+  float n100 = hash3(i + vec3(1.0, 0.0, 0.0));
+  float n010 = hash3(i + vec3(0.0, 1.0, 0.0));
+  float n110 = hash3(i + vec3(1.0, 1.0, 0.0));
+  float n001 = hash3(i + vec3(0.0, 0.0, 1.0));
+  float n101 = hash3(i + vec3(1.0, 0.0, 1.0));
+  float n011 = hash3(i + vec3(0.0, 1.0, 1.0));
+  float n111 = hash3(i + vec3(1.0, 1.0, 1.0));
+  float nx00 = mix(n000, n100, u.x);
+  float nx10 = mix(n010, n110, u.x);
+  float nx01 = mix(n001, n101, u.x);
+  float nx11 = mix(n011, n111, u.x);
+  return mix(mix(nx00, nx10, u.y), mix(nx01, nx11, u.y), u.z);
 }
 
-float fbm(vec2 p) {
+float fbm3(vec3 p) {
   float v = 0.0;
   float a = 0.5;
   for (int i = 0; i < 4; i++) {
-    v += a * noise(p);
-    p *= 2.03;
+    v += a * noise3(p);
+    p *= 2.02;
     a *= 0.5;
   }
   return v;
+}
+
+vec3 blackbody(float K) {
+  float t = K / 100.0;
+  vec3 c;
+  c.r = t <= 66.0 ? 1.0 : clamp(1.29293618606 * pow(t - 60.0, -0.1332047592), 0.0, 1.0);
+  c.g = t <= 66.0
+    ? clamp(0.39008157876 * log(t) - 0.63184144378, 0.0, 1.0)
+    : clamp(1.12989086089 * pow(t - 60.0, -0.0755148492), 0.0, 1.0);
+  c.b = t >= 66.0
+    ? 1.0
+    : (t <= 19.0 ? 0.0 : clamp(0.54320678911 * log(t - 10.0) - 1.19625408914, 0.0, 1.0));
+  return pow(c, vec3(2.2));
 }
 
 vec3 bgStars(vec3 d) {
@@ -73,24 +88,31 @@ vec3 bgStars(vec3 d) {
 vec4 disk(vec3 hit, vec3 v) {
   float r = length(hit.xz);
   float phi = atan(hit.z, hit.x);
-  float rot = phi + uTime * 2.0 / pow(r, 1.5);
-  float n = fbm(vec2(r * 1.6, rot * 3.0));
-  float streak = fbm(vec2(r * 8.0, rot));
-  float t = clamp((r - 3.0) / 9.0, 0.0, 1.0);
-  float temp = pow(1.0 - t, 1.6);
+  float rot = phi + uTime * 1.8 * pow(r, -1.5);
 
-  vec3 base = mix(vec3(1.0, 0.35, 0.08), vec3(1.0, 0.78, 0.5), temp);
-  base = mix(base, vec3(1.0), pow(temp, 4.0) * 0.25);
+  float n  = fbm3(vec3(cos(rot) * 2.5, sin(rot) * 2.5, r * 1.8));
+  float n2 = fbm3(vec3(cos(rot) * 6.0, sin(rot) * 6.0, r * 5.0));
+  float stria = 0.88 + 0.12 * sin(r * 22.0 + n * 8.0);
+  float tex = (0.35 + 0.9 * n) * (0.7 + 0.5 * n2) * stria;
 
-  vec3 vel = normalize(vec3(-hit.z, 0.0, hit.x)) * sqrt(0.5 / r);
-  float dop = max(1.0 + 1.4 * dot(vel, -normalize(v)), 0.25);
-  float I = (0.4 + 0.9 * n) * (0.6 + 0.6 * streak) * temp * 0.9 * pow(dop, 2.0);
-  I = min(I, 1.4);
+  // Shakura–Sunyaev 温度分布，r_in = 3 (ISCO)
+  float f = pow(3.0 / r, 0.75) * pow(max(1.0 - sqrt(3.0 / r), 0.0), 0.25);
+  float Tn = f / 0.488;
 
-  vec3 c = base * I;
-  c = mix(c, c * vec3(0.7, 0.85, 1.3), clamp(dop - 1.0, 0.0, 1.0) * 0.4);
-  float edge = smoothstep(3.0, 3.4, r) * smoothstep(12.0, 9.5, r);
-  return vec4(c * edge, clamp(I * 1.4, 0.0, 0.85) * edge);
+  // 相对论多普勒 + 引力红移
+  vec3 velDir = normalize(vec3(-hit.z, 0.0, hit.x));
+  float beta = sqrt(0.5 / r);
+  float gamma = inversesqrt(1.0 - beta * beta);
+  float cosT = dot(velDir, -v);
+  float g = 1.0 / (gamma * (1.0 - beta * cosT));
+  g *= sqrt(max(1.0 - 1.5 / r, 0.0));
+
+  float Tobs = Tn * g;
+  vec3 colr = blackbody(clamp(5200.0 * Tobs, 1000.0, 12000.0));
+  float I = 1.25 * pow(Tobs, 2.6) * tex;
+
+  float edge = smoothstep(3.0, 3.15, r) * smoothstep(12.0, 8.5, r);
+  return vec4(colr * I * edge, clamp(I * 2.0, 0.0, 1.0) * edge);
 }
 
 void main() {
@@ -112,11 +134,13 @@ void main() {
   vec3 col = vec3(0.0);
   float alpha = 0.0;
   bool captured = false;
+  float rmin = 1e9;
 
   for (int i = 0; i < 160; i++) {
     if (float(i) >= uSteps) break;
     float r2 = dot(p, p);
     float r = sqrt(r2);
+    rmin = min(rmin, r);
     if (r < 1.0) {
       captured = true;
       break;
@@ -124,7 +148,8 @@ void main() {
     if (r > BOUND + 0.5 && dot(p, v) > 0.0) break;
 
     float dt = clamp(0.08 * r, 0.02, 1.0);
-    v += (-1.5 * h2 * p / (r2 * r2 * r)) * dt;
+    vec3 acc = -1.5 * h2 * p / (r2 * r2 * r);
+    v = normalize(v + acc * dt);
     vec3 pn = p + v * dt;
 
     if (p.y * pn.y < 0.0) {
@@ -144,12 +169,12 @@ void main() {
   if (captured) {
     alpha = 1.0;
   } else {
+    col += blackbody(6500.0) * exp(-pow((rmin - 1.55) / 0.08, 2.0)) * 1.1 * (1.0 - alpha * 0.5);
     float cov = 1.0 - smoothstep(5.0, 14.0, impact);
-    col += bgStars(normalize(v)) * (1.0 - alpha) * cov;
+    col += bgStars(v) * (1.0 - alpha) * cov;
     alpha += cov * (1.0 - alpha);
   }
 
-  col = col / (1.0 + col * 0.9);
   col *= uIntensity * mix(1.0, 0.5, uDim);
   gl_FragColor = vec4(col * uReveal, alpha * uReveal);
 }
@@ -158,13 +183,13 @@ void main() {
 export function createBlackHole({ coarse = false } = {}) {
   const uniforms = {
     uCenter: { value: new THREE.Vector3(0, 0, -1500) },
-    uScale: { value: 45 },
+    uScale: { value: 38 },
     uToLocal: { value: new THREE.Matrix3() },
-    uQuadSize: { value: 1512 },
+    uQuadSize: { value: 1277 },
     uTime: { value: 0 },
     uReveal: { value: 0 },
     uSteps: { value: coarse ? 70 : 120 },
-    uIntensity: { value: 0.45 },
+    uIntensity: { value: 1.0 },
     uDim: { value: 0 },
   };
 

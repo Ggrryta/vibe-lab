@@ -71,7 +71,7 @@ export function createSkyScene(canvas, works, { coarse = false, still = false } 
   zoomBlurPass.enabled = false;
   composer.addPass(zoomBlurPass);
 
-  const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.5, 0.25);
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.7, 0.4, 0.85);
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
 
