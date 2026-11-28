@@ -10,6 +10,7 @@ import { createNebulaLayers } from './nebulaLayers.js';
 import { createWorkStars } from './workStars.js';
 import { createConstellation } from './constellation.js';
 import { createPlanet } from './planet.js';
+import { createBlackHole } from './blackHole.js';
 import { createMeteors } from './meteors.js';
 import { createCameraRig } from './cameraRig.js';
 
@@ -39,6 +40,9 @@ export function createSkyScene(canvas, works, { coarse = false, still = false } 
 
   const starLayers = createStarLayers({ coarse, pixelRatio });
   for (const layer of starLayers.layers) scene.add(layer);
+
+  const blackHole = createBlackHole({ coarse });
+  scene.add(blackHole.mesh);
 
   const nebulaLayers = createNebulaLayers();
   scene.add(nebulaLayers.group);
@@ -92,6 +96,7 @@ export function createSkyScene(canvas, works, { coarse = false, still = false } 
     starLayers.uniforms.uPixelRatio.value = pr;
     finalPass.uniforms.uResolution.value.set(w * pr, h * pr);
 
+    blackHole.layout(camera.fov, aspect);
     planet.layout(camera.fov, aspect);
     workStars.layout(camera.fov, aspect, pr);
     constellation.syncPositions();
@@ -117,6 +122,7 @@ export function createSkyScene(canvas, works, { coarse = false, still = false } 
     workStars,
     constellation,
     planet,
+    blackHole,
     meteors,
     lensPass,
     zoomBlurPass,

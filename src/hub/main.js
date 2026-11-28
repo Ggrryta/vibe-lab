@@ -151,6 +151,7 @@ if (sky) {
     workStars,
     constellation,
     planet,
+    blackHole,
     meteors,
     lensPass,
     zoomBlurPass,
@@ -253,6 +254,7 @@ if (sky) {
     introZ = 0;
     starLayers.uniforms.uTravel.value = cruise;
     nebulaLayers.uniforms.uReveal.value = 1;
+    blackHole.uniforms.uReveal.value = 1;
     constellation.uniforms.uDraw.value = 1;
     zoomBlurPass.uniforms.uStrength.value = 0;
     for (const s of workStars.stars) {
@@ -593,6 +595,7 @@ if (sky) {
             bloomPass.setSize(Math.max(1, Math.floor(innerWidth * 0.5)), Math.max(1, Math.floor(innerHeight * 0.5)));
             lensDisabled = true;
             lensPass.uniforms.uStrength.value = 0;
+            blackHole.uniforms.uSteps.value = 60;
           }
         }
       }
@@ -600,6 +603,8 @@ if (sky) {
 
     starLayers.uniforms.uTime.value = staticMode ? 0 : elapsed;
     nebulaLayers.uniforms.uTime.value = staticMode ? 0 : elapsed;
+    blackHole.uniforms.uTime.value = staticMode ? 0 : elapsed;
+    blackHole.uniforms.uReveal.value = nebulaLayers.uniforms.uReveal.value;
     finalPass.uniforms.uTime.value = staticMode ? 0 : elapsed;
     meteors.update(dt);
     planet.update(dt, staticMode);
