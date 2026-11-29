@@ -9,6 +9,7 @@
   --green: #00e676;
   --cyan: #00f0ff;
   --red: #ff3b30;
+  --purple: #c084fc;
   --mono: 'JetBrains Mono', ui-monospace, 'PingFang SC', 'Microsoft YaHei', monospace;
 }
 
@@ -35,26 +36,28 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0 20px;
+  padding: 0 16px;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
+  gap: 12px;
 }
 .topbar-left {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 14px;
+  flex-shrink: 0;
 }
 .back-btn {
-  min-height: 38px;
-  padding: 0 14px;
+  min-height: 36px;
+  padding: 0 12px;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   border: 1px solid var(--line);
   background: var(--surface-2);
   color: var(--ink);
-  font-size: 12px;
-  letter-spacing: 0.06em;
+  font-size: 11.5px;
+  letter-spacing: 0.05em;
   text-decoration: none;
   transition: border-color 0.2s, color 0.2s;
 }
@@ -63,43 +66,93 @@ body {
   color: var(--amber);
 }
 .back-btn svg {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
 }
 .brand-title .kicker {
   display: block;
-  font-size: 10px;
-  letter-spacing: 0.16em;
+  font-size: 9.5px;
+  letter-spacing: 0.15em;
   color: var(--amber);
 }
 .brand-title h1 {
-  font-size: 15px;
+  font-size: 13.5px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   margin-top: 2px;
+}
+
+/* 四大协议切换 Tabs */
+.proto-tabs {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.proto-tab {
+  min-height: 42px;
+  padding: 4px 13px;
+  border: 0;
+  border-right: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.proto-tab:last-child {
+  border-right: 0;
+}
+.proto-tab:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.03);
+}
+.proto-tab.is-active {
+  background: rgba(255, 184, 0, 0.14);
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--amber);
+}
+.proto-tab .pt-num {
+  font-size: 9px;
+  color: var(--amber);
+  letter-spacing: 0.1em;
+}
+.proto-tab .pt-name {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.proto-tab .pt-tag {
+  font-size: 9.5px;
+  color: var(--muted);
 }
 
 .topbar-stats {
   display: flex;
   align-items: stretch;
   border-left: 1px solid var(--line);
+  flex-shrink: 0;
 }
 .stat-box {
-  padding: 6px 16px;
+  padding: 5px 12px;
   border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-width: 96px;
+  min-width: 82px;
 }
 .stat-box .s-label {
-  font-size: 10px;
-  letter-spacing: 0.12em;
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
   color: var(--muted);
 }
 .stat-box .s-val {
-  margin-top: 3px;
-  font-size: 14px;
+  margin-top: 2px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--ink);
 }
@@ -112,12 +165,15 @@ body {
 .s-val.is-red {
   color: var(--red);
 }
+.s-val.is-cyan {
+  color: var(--cyan);
+}
 
 /* 主工作区网格 */
 .workspace {
   height: calc(100vh - 62px);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 440px;
+  grid-template-columns: minmax(0, 1fr) 450px;
 }
 
 .stage-wrap {
@@ -136,14 +192,14 @@ body {
 /* 左上角图例与选中节点操作条 */
 .stage-legend {
   position: absolute;
-  top: 16px;
-  left: 18px;
+  top: 14px;
+  left: 16px;
   display: flex;
   flex-wrap: wrap;
   gap: 14px;
-  padding: 8px 14px;
+  padding: 7px 12px;
   border: 1px solid var(--line);
-  background: rgba(13, 15, 19, 0.88);
+  background: rgba(13, 15, 19, 0.9);
   font-size: 11px;
   color: var(--muted);
   pointer-events: none;
@@ -170,18 +226,21 @@ body {
 .dot.crashed {
   background: var(--red);
 }
+.dot.traitor {
+  background: var(--purple);
+}
 
 .node-action-bar {
   position: absolute;
-  top: 58px;
-  left: 18px;
+  top: 52px;
+  left: 16px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
+  gap: 8px;
+  padding: 7px 12px;
   border: 1px solid var(--line);
   background: rgba(13, 15, 19, 0.92);
-  font-size: 11.5px;
+  font-size: 11px;
 }
 .nab-title {
   color: var(--ink);
@@ -189,7 +248,7 @@ body {
   margin-right: 4px;
 }
 .nab-btn {
-  min-height: 28px;
+  min-height: 27px;
   padding: 0 10px;
   border: 1px solid var(--line);
   background: var(--surface-2);
@@ -207,17 +266,26 @@ body {
 /* 底部混沌实验与面试剧本控制台 */
 .control-dock {
   position: absolute;
-  left: 18px;
-  right: 18px;
-  bottom: 18px;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: flex-end;
-  gap: 14px;
-  padding: 12px 16px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
   border: 1px solid var(--line);
   background: rgba(13, 15, 19, 0.92);
+}
+.proto-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.proto-controls[hidden] {
+  display: none !important;
 }
 .cd-group {
   display: flex;
@@ -225,21 +293,14 @@ body {
   align-items: center;
   gap: 8px;
 }
-.cd-label {
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
-  margin-right: 4px;
-}
 .ctrl-btn {
-  min-height: 34px;
-  padding: 0 12px;
+  min-height: 33px;
+  padding: 0 11px;
   border: 1px solid var(--line);
   background: var(--surface-2);
   color: var(--ink);
   font-family: inherit;
-  font-size: 11.5px;
+  font-size: 11px;
   cursor: pointer;
   transition: border-color 0.2s, background 0.2s, color 0.2s;
 }
@@ -283,8 +344,8 @@ body {
   border: 1px solid var(--line);
 }
 .spd-btn {
-  min-height: 32px;
-  padding: 0 10px;
+  min-height: 31px;
+  padding: 0 9px;
   border: 0;
   border-right: 1px solid var(--line);
   background: transparent;
@@ -312,7 +373,7 @@ body {
   overflow: hidden;
 }
 .tp-section {
-  padding: 16px 18px;
+  padding: 13px 16px;
   border-bottom: 1px solid var(--line);
 }
 .tp-head {
@@ -320,16 +381,16 @@ body {
   justify-content: space-between;
   align-items: baseline;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 .tp-head h2 {
-  font-size: 11px;
-  letter-spacing: 0.14em;
+  font-size: 10.5px;
+  letter-spacing: 0.13em;
   color: var(--amber);
   font-weight: 700;
 }
 .tp-sub {
-  font-size: 10px;
+  font-size: 9.5px;
   color: var(--muted);
 }
 .tp-clear {
@@ -342,26 +403,26 @@ body {
   cursor: pointer;
 }
 
-/* 复制日志矩阵 */
+/* 状态矩阵（兼容 Raft 日志槽与 Paxos/PBFT/Gossip 字段行） */
 .log-matrix {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 5px;
 }
 .log-row {
   display: grid;
   grid-template-columns: 74px minmax(0, 1fr);
   align-items: center;
-  gap: 8px;
+  gap: 7px;
 }
 .log-node-tag {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 7px;
+  padding: 4px 6px;
   border: 1px solid var(--line);
   background: var(--surface-2);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
 }
 .log-node-tag.is-leader {
@@ -377,13 +438,20 @@ body {
   color: var(--red);
   opacity: 0.65;
 }
+.log-node-tag.is-traitor {
+  border-color: var(--purple);
+  color: var(--purple);
+}
 .log-slots {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
 }
+.log-slots.is-cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .log-slot {
-  height: 26px;
+  height: 25px;
   border: 1px solid rgba(232, 236, 242, 0.1);
   background: rgba(255, 255, 255, 0.02);
   display: flex;
@@ -393,6 +461,9 @@ body {
   font-size: 9.5px;
   line-height: 1.1;
   color: var(--muted);
+  padding: 0 4px;
+  overflow: hidden;
+  white-space: nowrap;
 }
 .log-slot.is-uncommitted {
   border: 1px dashed var(--amber);
@@ -405,13 +476,61 @@ body {
   color: var(--green);
   font-weight: 700;
 }
+.log-slot.is-cyan {
+  border: 1px solid var(--cyan);
+  background: rgba(0, 240, 255, 0.12);
+  color: var(--cyan);
+}
+.log-slot.is-poison {
+  border: 1px solid var(--purple);
+  background: rgba(192, 132, 252, 0.14);
+  color: var(--purple);
+}
 
-/* 面试解读区 */
-.invariant-text {
-  font-size: 12px;
-  line-height: 1.65;
+/* 四大协议横向对比卡片 */
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.cmp-card {
+  padding: 6px 7px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: 9.5px;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+.cmp-card.is-active {
+  border-color: var(--amber);
+  background: rgba(255, 184, 0, 0.1);
+}
+.cmp-name {
+  font-weight: 700;
   color: var(--ink);
-  padding: 10px 12px;
+  margin-bottom: 3px;
+  font-size: 10.5px;
+}
+.cmp-card.is-active .cmp-name {
+  color: var(--amber);
+}
+.cmp-row {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.cmp-row b {
+  color: var(--ink);
+  font-weight: 400;
+}
+
+.invariant-text {
+  font-size: 11.5px;
+  line-height: 1.58;
+  color: var(--ink);
+  padding: 8px 10px;
   border-left: 2px solid var(--amber);
   background: rgba(255, 184, 0, 0.06);
 }
@@ -423,7 +542,7 @@ body {
   flex-direction: column;
   min-height: 0;
   border-bottom: 0;
-  padding-bottom: 70px;
+  padding-bottom: 66px;
 }
 .event-list {
   list-style: none;
@@ -431,12 +550,12 @@ body {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 11px;
-  line-height: 1.5;
+  gap: 5px;
+  font-size: 10.5px;
+  line-height: 1.45;
 }
 .event-item {
-  padding: 6px 8px;
+  padding: 5px 8px;
   border-left: 2px solid var(--line);
   background: var(--surface-2);
   color: rgba(232, 236, 242, 0.85);
@@ -458,21 +577,29 @@ body {
   margin-right: 6px;
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1180px) {
+  .topbar-stats {
+    display: none;
+  }
+}
+
+@media (max-width: 960px) {
   html,
   body {
     overflow: auto;
   }
-  .topbar-stats {
-    display: none;
+  .topbar {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 10px 14px;
   }
   .workspace {
     height: auto;
     grid-template-columns: 1fr;
   }
   .stage-wrap {
-    height: 64vh;
-    min-height: 460px;
+    height: 62vh;
+    min-height: 450px;
   }
   .telemetry-panel {
     border-left: 0;

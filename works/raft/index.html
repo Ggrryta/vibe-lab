@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Raft Consensus · 分布式共识星群</title>
+    <title>Consensus Arena · 分布式共识全谱实验室 (Raft / Paxos / PBFT / Gossip)</title>
     <meta
       name="description"
-      content="交互式 Raft 分布式共识协议实验室：可视化 Leader 选举、日志复制、网络分区脑裂与日志回滚自愈。"
+      content="四大分布式共识协议交互对比实验室：Raft 脑裂自愈、Paxos 双主活锁、PBFT 拜占庭叛徒交叉验签、Gossip 流言传染收敛。"
     />
     <meta name="theme-color" content="#08090b" />
     <link
@@ -21,71 +21,84 @@
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M19 12H5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.6" />
           </svg>
-          <span>返回深空星图</span>
+          <span>返回星图</span>
         </a>
         <div class="brand-title">
-          <span class="kicker">WORK 02 // MIT 6.824 DISTRIBUTED CONSENSUS</span>
-          <h1>RAFT CONSENSUS · 分布式共识星群</h1>
+          <span class="kicker">WORK 02 // DISTRIBUTED CONSENSUS ARENA</span>
+          <h1>CONSENSUS ARENA · 分布式共识全谱实验室</h1>
         </div>
       </div>
 
+      <!-- 四大共识协议实时切换器 -->
+      <nav class="proto-tabs" aria-label="分布式共识协议切换">
+        <button type="button" class="proto-tab is-active" data-proto="raft">
+          <span class="pt-num">01</span>
+          <span class="pt-name">RAFT</span>
+          <span class="pt-tag">强主 CFT · 2f+1</span>
+        </button>
+        <button type="button" class="proto-tab" data-proto="paxos">
+          <span class="pt-num">02</span>
+          <span class="pt-name">PAXOS</span>
+          <span class="pt-tag">两阶段竞争 · 活锁</span>
+        </button>
+        <button type="button" class="proto-tab" data-proto="pbft">
+          <span class="pt-num">03</span>
+          <span class="pt-name">PBFT</span>
+          <span class="pt-tag">拜占庭容错 · 3f+1</span>
+        </button>
+        <button type="button" class="proto-tab" data-proto="gossip">
+          <span class="pt-num">04</span>
+          <span class="pt-name">GOSSIP</span>
+          <span class="pt-tag">流言传染 · 最终一致</span>
+        </button>
+      </nav>
+
       <div class="topbar-stats">
         <div class="stat-box">
-          <span class="s-label">CLUSTER TERM</span>
+          <span class="s-label" id="stat-l1">TERM / VIEW</span>
           <span class="s-val" id="stat-term">T01</span>
         </div>
         <div class="stat-box">
-          <span class="s-label">LEADER</span>
+          <span class="s-label" id="stat-l2">COORDINATOR</span>
           <span class="s-val is-amber" id="stat-leader">S1</span>
         </div>
         <div class="stat-box">
-          <span class="s-label">QUORUM</span>
-          <span class="s-val is-green" id="stat-quorum">3 / 5</span>
+          <span class="s-label" id="stat-l3">FAULT MODEL</span>
+          <span class="s-val is-green" id="stat-quorum">2f+1 (3/5)</span>
         </div>
         <div class="stat-box">
-          <span class="s-label">COMMITTED</span>
-          <span class="s-val" id="stat-commit">#0</span>
+          <span class="s-label" id="stat-l4">COMPLEXITY</span>
+          <span class="s-val" id="stat-commit">O(N)</span>
         </div>
         <div class="stat-box">
-          <span class="s-label">NETWORK</span>
+          <span class="s-label" id="stat-l5">STATUS</span>
           <span class="s-val is-green" id="stat-net">HEALTHY</span>
         </div>
       </div>
     </header>
 
     <main class="workspace">
-      <!-- 左侧/主画布：星群拓扑与激光分区沙盒 -->
-      <section class="stage-wrap" aria-label="Raft 节点拓扑与网络分区画布">
+      <!-- 左侧/主画布：星群拓扑与协议可视化沙盒 -->
+      <section class="stage-wrap" aria-label="分布式共识节点拓扑画布">
         <canvas id="raft-canvas"></canvas>
 
-        <!-- 左上角图例与当前选中节点操作条 -->
-        <div class="stage-legend">
-          <span class="leg-item"><i class="dot leader"></i>LEADER (心跳/写入口)</span>
-          <span class="leg-item"><i class="dot follower"></i>FOLLOWER (跟随者)</span>
-          <span class="leg-item"><i class="dot candidate"></i>CANDIDATE (拉票竞选)</span>
-          <span class="leg-item"><i class="dot crashed"></i>CRASHED (宕机离线)</span>
-        </div>
+        <!-- 左上角动态图例与当前选中节点操作条 -->
+        <div class="stage-legend" id="stage-legend"></div>
 
         <div class="node-action-bar" id="node-action-bar">
-          <span class="nab-title" id="nab-title">选中节点: S1 (LEADER)</span>
-          <button type="button" class="nab-btn" id="nab-toggle-crash">击毁节点 (Crash)</button>
-          <button type="button" class="nab-btn" id="nab-force-timeout">触发选举超时 (Timeout)</button>
+          <span class="nab-title" id="nab-title">选中节点: S1</span>
+          <button type="button" class="nab-btn" id="nab-btn-1">击毁节点 (Crash)</button>
+          <button type="button" class="nab-btn" id="nab-btn-2">触发选举超时 (Timeout)</button>
         </div>
 
         <!-- 底部混沌实验与面试剧本控制台 -->
         <div class="control-dock">
-          <div class="cd-group">
-            <span class="cd-label">客户端写请求</span>
-            <button type="button" class="ctrl-btn is-primary" id="btn-write">
-              + 写入命令 (Client Write)
-            </button>
+          <!-- Raft 控制组 -->
+          <div class="proto-controls" id="ctrl-raft">
+            <button type="button" class="ctrl-btn is-primary" id="btn-write">+ 写入命令 (Client Write)</button>
             <button type="button" class="ctrl-btn is-warn" id="btn-write-minority" hidden>
               ! 向旧 Leader 写脏数据 (测试未提交)
             </button>
-          </div>
-
-          <div class="cd-group">
-            <span class="cd-label">混沌故障与面试演示剧本</span>
             <button type="button" class="ctrl-btn" id="btn-kill-leader">击毁当前 Leader</button>
             <button type="button" class="ctrl-btn is-danger" id="btn-split-brain">
               激光切开脑裂分区 (2 vs 3)
@@ -93,11 +106,43 @@
             <button type="button" class="ctrl-btn is-heal" id="btn-heal" hidden>
               愈合网络分区 (看日志回滚自愈)
             </button>
-            <button type="button" class="ctrl-btn" id="btn-reset">重置集群</button>
+          </div>
+
+          <!-- Paxos 控制组 -->
+          <div class="proto-controls" id="ctrl-paxos" hidden>
+            <button type="button" class="ctrl-btn is-primary" id="btn-paxos-propose">
+              + 发起 2 阶段提案 (Prepare → Accept)
+            </button>
+            <button type="button" class="ctrl-btn is-danger" id="btn-paxos-livelock">
+              ⚡ 触发双 Proposer 活锁竞争 (Dueling Proposers)
+            </button>
+            <button type="button" class="ctrl-btn is-heal" id="btn-paxos-resolve">
+              ✓ 开启随机退避 / 晋升 Multi-Paxos (1-RTT)
+            </button>
+          </div>
+
+          <!-- PBFT 控制组 -->
+          <div class="proto-controls" id="ctrl-pbft" hidden>
+            <button type="button" class="ctrl-btn is-primary" id="btn-pbft-tx">
+              + 发起 PBFT 交易 (看 O(N²) 交叉验签抗投毒)
+            </button>
+            <button type="button" class="ctrl-btn is-danger" id="btn-pbft-betray">
+              😈 让主节点 S1 叛变双花 (触发 View Change)
+            </button>
+          </div>
+
+          <!-- Gossip 控制组 -->
+          <div class="proto-controls" id="ctrl-gossip" hidden>
+            <button type="button" class="ctrl-btn is-primary" id="btn-gossip-inject">
+              + 注入新状态流言 (Fanout=2 指数传染)
+            </button>
+            <button type="button" class="ctrl-btn is-danger" id="btn-gossip-chaos">
+              ⚡ 击毁 3/7 节点测试去中心化绕路收敛
+            </button>
           </div>
 
           <div class="cd-group">
-            <span class="cd-label">仿真速度</span>
+            <button type="button" class="ctrl-btn" id="btn-reset">重置当前协议</button>
             <div class="speed-group">
               <button type="button" class="spd-btn" data-speed="0">暂停</button>
               <button type="button" class="spd-btn" data-speed="0.5">0.5x</button>
@@ -108,23 +153,43 @@
         </div>
       </section>
 
-      <!-- 右侧：复制日志矩阵 (Replicated Log Matrix) + 实时 RPC 事件流 -->
-      <aside class="telemetry-panel" aria-label="复制日志矩阵与协议事件流">
+      <!-- 右侧：协议状态矩阵 + 四大协议横向对比 + 实时 RPC 事件流 -->
+      <aside class="telemetry-panel" aria-label="协议状态矩阵与横向对比面板">
         <div class="tp-section">
           <div class="tp-head">
-            <h2>REPLICATED LOG MATRIX · 复制日志状态机</h2>
-            <span class="tp-sub">实线绿=已提交 (Committed) · 虚线黄=未提交 (Uncommitted)</span>
+            <h2 id="matrix-title">REPLICATED LOG MATRIX · 复制日志状态机</h2>
+            <span class="tp-sub" id="matrix-sub">实线绿=已提交 · 虚线黄=未提交</span>
           </div>
           <div class="log-matrix" id="log-matrix"></div>
         </div>
 
-        <div class="tp-section tp-invariant">
+        <div class="tp-section tp-compare">
           <div class="tp-head">
-            <h2>INTERVIEW INSIGHT · 当前状态机解读</h2>
+            <h2>PROTOCOL BENCHMARK · 四大共识横向对比</h2>
           </div>
-          <p class="invariant-text" id="invariant-text">
-            集群健康运行中：Leader 周期性广播 AppendEntries 心跳重置 Follower 选举计时器；写入命令需复制到多数派（3/5）节点后才推进 commitIndex。
-          </p>
+          <div class="compare-grid" id="compare-grid">
+            <div class="cmp-card is-active" data-cmp="raft">
+              <div class="cmp-name">RAFT</div>
+              <div class="cmp-row"><span>容错</span><b>2f+1 CFT</b></div>
+              <div class="cmp-row"><span>复杂度</span><b>O(N) · 1 RTT</b></div>
+            </div>
+            <div class="cmp-card" data-cmp="paxos">
+              <div class="cmp-name">PAXOS</div>
+              <div class="cmp-row"><span>容错</span><b>2f+1 CFT</b></div>
+              <div class="cmp-row"><span>复杂度</span><b>O(N) · 2 RTT</b></div>
+            </div>
+            <div class="cmp-card" data-cmp="pbft">
+              <div class="cmp-name">PBFT</div>
+              <div class="cmp-row"><span>容错</span><b>3f+1 BFT</b></div>
+              <div class="cmp-row"><span>复杂度</span><b>O(N²) · 3 RTT</b></div>
+            </div>
+            <div class="cmp-card" data-cmp="gossip">
+              <div class="cmp-name">GOSSIP</div>
+              <div class="cmp-row"><span>容错</span><b>N-1 最终一致</b></div>
+              <div class="cmp-row"><span>复杂度</span><b>O(N log N)</b></div>
+            </div>
+          </div>
+          <p class="invariant-text" id="invariant-text"></p>
         </div>
 
         <div class="tp-section tp-events">

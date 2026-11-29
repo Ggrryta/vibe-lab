@@ -60,7 +60,7 @@ npm run new fluid "Fluid"
 | # | 作品 | 技术 | 交互与求职亮点 |
 |---|---|---|---|
 | 01 | Galaxy 粒子星系 | Three.js · 自定义 GLSL · Bloom | 14万粒子引力场与冲击波、右上角内置「零 GC 并行架构拆解」 |
-| 02 | Raft Consensus 分布式共识星群 | MIT 6.824 · Go 状态机架构 · Canvas | Leader 选举、多数派日志复制、激光切开脑裂分区、脏日志回滚自愈与 Go 核心代码对照 |
+| 02 | Consensus Arena 分布式共识全谱实验室 | Raft · Paxos · PBFT · Gossip | 四大共识算法实时切换：Raft 脑裂回滚、Paxos 双主活锁、PBFT 拜占庭叛徒交叉验签、Gossip 流言传染与 Go 核心代码对照 |
 
 ## 部署
 
