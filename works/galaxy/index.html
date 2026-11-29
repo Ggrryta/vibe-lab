@@ -1,29 +1,265 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-persona="explorer">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Galaxy · 粒子星系</title>
-    <meta name="description" content="可交互的 3D 粒子旋臂星系：搅动引力、释放冲击波、调参生成你自己的星系。" />
+    <title>Galaxy · 14万粒子星系</title>
+    <meta name="description" content="可交互的 3D 粒子旋臂星系：漫游导演台、3步着色器拆解实验室与零GC遥测压测台。" />
     <meta name="theme-color" content="#020308" />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23020308'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23ffd9a8'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%237fb2ff' stroke-width='1.5'/%3E%3C/svg%3E"
     />
   </head>
-  <body>
+  <body data-persona="explorer">
     <canvas id="scene" aria-label="可交互的 3D 粒子星系"></canvas>
+
+    <!-- 顶部右侧全局视角切换胶囊挂载区 -->
+    <div class="hud-top-right" id="persona-mount"></div>
 
     <header class="hud-top">
       <a class="back" href="../../" data-back>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
-        <span>返回作品集</span>
+        <span>返回作品星图</span>
       </a>
       <div class="title">
+        <div class="title-kicker" id="persona-kicker">WORK 01 // ✦ 星系漫游导演台</div>
         <h1>Galaxy</h1>
-        <p>粒子星系 · <span id="count-label">—</span> 颗粒子</p>
+        <p>
+          粒子星系 · <span id="count-label">140,000</span> 颗粒子
+          <span class="subtitle-sep">·</span>
+          <span id="persona-subtitle">移动鼠标拨开星河，在底部导演台一键切换 4 大宇宙镜头</span>
+        </p>
       </div>
+
+      <!-- Persona 3 (interviewer): 实时 GPU/CPU 零 GC 遥测仪表盘 -->
+      <section
+        class="galaxy-telemetry-hud"
+        id="galaxy-telemetry-hud"
+        data-persona-only="interviewer"
+        aria-label="GPU 与零 GC 实时遥测面板"
+      >
+        <div class="tele-head">
+          <span class="tele-badge">⌘ LIVE GPU / SIMD TELEMETRY</span>
+          <span class="tele-status"><i class="tele-dot"></i>ZERO-GC PIPELINE</span>
+        </div>
+
+        <div class="tele-grid">
+          <div class="tele-cell">
+            <span class="tele-k">FPS / FRAME</span>
+            <strong class="tele-v" id="tele-fps">60 FPS · 1.4 ms</strong>
+          </div>
+          <div class="tele-cell">
+            <span class="tele-k">DRAW CALLS</span>
+            <strong class="tele-v" id="tele-drawcalls">1 (Single VBO)</strong>
+          </div>
+          <div class="tele-cell">
+            <span class="tele-k">VRAM VBO</span>
+            <strong class="tele-v" id="tele-vram">4.48 MB</strong>
+          </div>
+          <div class="tele-cell">
+            <span class="tele-k">PCIe UPLOAD</span>
+            <strong class="tele-v" id="tele-pcie">56 B/frame</strong>
+          </div>
+          <div class="tele-cell">
+            <span class="tele-k">GC ALLOC</span>
+            <strong class="tele-v tele-ok" id="tele-gc">0 B/frame</strong>
+          </div>
+          <div class="tele-cell">
+            <span class="tele-k">SHADER STAGE</span>
+            <strong class="tele-v" id="tele-stage">Vertex SIMD + ACES</strong>
+          </div>
+        </div>
+
+        <div class="tele-stress">
+          <div class="tele-stress-bar">
+            <span class="tele-stress-label">粒子规模压测</span>
+            <div class="tele-stress-btns" role="group" aria-label="粒子规模切换">
+              <button type="button" class="stress-btn" data-stress-count="60000">[60K 基线]</button>
+              <button type="button" class="stress-btn is-active" data-stress-count="140000">[140K 默认]</button>
+              <button type="button" class="stress-btn" data-stress-count="300000">[300K 极限压测]</button>
+            </div>
+          </div>
+          <p class="tele-compare-note" id="tele-compare-note">
+            ⚡ <strong>算子下推对比</strong>：GPU 顶点并行耗时 <code>&lt; 0.4 ms</code>（仅上传 56B Uniform）；若由 CPU 每帧遍历 140K 粒子并重传 VBO，预估耗时 <code>~18.5 ms</code>（跌至 38 FPS）且产生 1.68 MB/帧带宽开销。
+          </p>
+          <div class="tele-actions">
+            <button type="button" class="tele-code-btn" id="btn-open-go-code">
+              🐹 查看 Go 1.23 SoA 零分配并行步进器源码对照 →
+            </button>
+          </div>
+        </div>
+      </section>
     </header>
+
+    <!-- Persona 1 (explorer): 星系漫游导演台 (Cosmic Director Bar) -->
+    <section
+      class="cosmic-director-bar"
+      id="cosmic-director-bar"
+      data-persona-only="explorer"
+      aria-label="星系漫游导演台"
+    >
+      <div class="director-top">
+        <div class="director-story">
+          <div class="director-story-meta">
+            <span class="director-badge" id="director-badge">✦ 宇宙大片镜头 01 / 04</span>
+            <span class="director-sub" id="director-sub">经典四旋臂 · 太阳系故乡</span>
+          </div>
+          <h2 class="director-headline" id="director-headline">
+            “我们所在的银河系就是这样一座巨大的旋转风车。”
+          </h2>
+          <p class="director-desc" id="director-desc">
+            中心是年老密集的暖金色恒星核球，向外延伸出四条年轻炽热的蔚蓝旋臂；滑动鼠标，你的指针就像一颗路过的流浪黑洞，轻轻拨开星河。
+          </p>
+        </div>
+
+        <div class="director-actions">
+          <button type="button" class="director-action-btn" id="btn-camera-cruise">
+            <span>🎥 镜头深空巡航</span>
+          </button>
+          <button type="button" class="director-action-btn director-action-shock" id="btn-trigger-shock">
+            <span>💥 触发引力冲击波</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="director-presets" role="tablist" aria-label="4大星系电影预设">
+        <button type="button" class="preset-pill is-active" data-preset="0" role="tab" aria-selected="true">
+          <span class="preset-title">① 🌌 银河猎户旋臂</span>
+          <span class="preset-tag">经典四旋臂 · 暖金银心</span>
+        </button>
+        <button type="button" class="preset-pill" data-preset="1" role="tab" aria-selected="false">
+          <span class="preset-title">② 🔥 超新星爆发前夜</span>
+          <span class="preset-tag">高能双旋臂 · 赤金聚变</span>
+        </button>
+        <button type="button" class="preset-pill" data-preset="2" role="tab" aria-selected="false">
+          <span class="preset-title">③ 🧊 深空幽蓝暗物质</span>
+          <span class="preset-tag">六旋臂迷雾 · 引力坍缩吸引</span>
+        </button>
+        <button type="button" class="preset-pill" data-preset="3" role="tab" aria-selected="false">
+          <span class="preset-title">④ ⚡ 引力潮汐撕裂</span>
+          <span class="preset-tag">双星系碰撞 · 狂野潮汐尾迹</span>
+        </button>
+      </div>
+
+      <div class="director-foot">
+        <span class="director-hint">💡 直接在星空中滑动鼠标搅动星河 · 单击任意位置引爆冲击波</span>
+        <button type="button" class="director-bridge-btn" id="btn-bridge-to-builder">
+          🔬 想看 14 万粒子怎么画出来的？切至「闯关模式」 →
+        </button>
+      </div>
+    </section>
+
+    <!-- Persona 2 (builder): 3步拆解 14 万粒子着色器实验室 (3-Step Shader Breakdown Lab) -->
+    <section
+      class="shader-breakdown-lab"
+      id="shader-breakdown-lab"
+      data-persona-only="builder"
+      aria-label="3步拆解14万粒子着色器实验室"
+    >
+      <div class="lab-steps" role="tablist" aria-label="着色器拆解步骤">
+        <button type="button" class="lab-step-tab" data-build-stage="1" role="tab" aria-selected="false">
+          <span class="step-num">STEP 1</span>
+          <strong class="step-name">① 极坐标对数螺线骨架</strong>
+          <span class="step-sub">关掉散射与辉光 · 看纯数学螺线</span>
+        </button>
+        <button type="button" class="lab-step-tab" data-build-stage="2" role="tab" aria-selected="false">
+          <span class="step-num">STEP 2</span>
+          <strong class="step-name">② 幂律引力散射与恒星温差</strong>
+          <span class="step-sub">幂函数羽化星云 · 冷暖恒星色温</span>
+        </button>
+        <button type="button" class="lab-step-tab is-active" data-build-stage="3" role="tab" aria-selected="true">
+          <span class="step-num">STEP 3</span>
+          <strong class="step-name">③ GPU 顶点力场与 HDR 辉光</strong>
+          <span class="step-sub">并行排斥/吸引波 · UnrealBloom</span>
+        </button>
+      </div>
+
+      <div class="lab-body">
+        <!-- 左侧：公式与因果顿悟卡 -->
+        <div class="lab-formula-card">
+          <div class="lab-formula-head">
+            <span class="lab-stage-badge" id="lab-stage-badge">STAGE 3 / 3 · GPU 顶点力场与 HDR 辉光</span>
+            <code class="lab-formula-code" id="lab-formula-code">push = exp(-dist² × 0.9) × uMouseForce</code>
+          </div>
+          <p class="lab-insight-text" id="lab-insight-text">
+            CPU 每帧只算鼠标与星系平面的 1 个交点 <code>uMouse</code>，14 万颗粒子的平方反比力场位移与冲击波全部下推至 GPU 顶点着色器并行完成，配合 Additive 叠加与 HDR 辉光点燃星河。
+          </p>
+          <div class="lab-quest-box" id="lab-quest-box">
+            <span class="quest-icon" id="lab-quest-icon">🎯</span>
+            <span class="quest-text" id="lab-quest-text">
+              挑战：切为【吸引】并把辉光拉到 1.2，在旋臂末端点燃一颗人造恒星
+            </span>
+          </div>
+        </div>
+
+        <!-- 右侧：当前步骤专属的 2 个因果控制滑块 -->
+        <div class="lab-controls">
+          <!-- Stage 1 控件 -->
+          <div class="lab-control-group" data-stage-panel="1" hidden>
+            <label class="lab-slider-row">
+              <div class="lab-slider-head">
+                <span>旋臂数 (Branches)</span>
+                <output id="out-branches">4 条旋臂</output>
+              </div>
+              <input type="range" id="ctrl-branches" min="2" max="8" step="1" value="4" />
+            </label>
+            <label class="lab-slider-row">
+              <div class="lab-slider-head">
+                <span>螺线扭曲度 (Spin)</span>
+                <output id="out-spin">1.10</output>
+              </div>
+              <input type="range" id="ctrl-spin" min="-3" max="3" step="0.05" value="1.1" />
+            </label>
+          </div>
+
+          <!-- Stage 2 控件 -->
+          <div class="lab-control-group" data-stage-panel="2" hidden>
+            <label class="lab-slider-row">
+              <div class="lab-slider-head">
+                <span>凝聚幂次 (Power)</span>
+                <output id="out-power">2.6 (旋臂凝聚)</output>
+              </div>
+              <input type="range" id="ctrl-power" min="1" max="5" step="0.1" value="2.6" />
+            </label>
+            <label class="lab-slider-row">
+              <div class="lab-slider-head">
+                <span>离散度 (Randomness)</span>
+                <output id="out-randomness">0.32</output>
+              </div>
+              <input type="range" id="ctrl-randomness" min="0.05" max="0.85" step="0.01" value="0.32" />
+            </label>
+          </div>
+
+          <!-- Stage 3 控件 -->
+          <div class="lab-control-group" data-stage-panel="3">
+            <div class="lab-slider-row">
+              <div class="lab-slider-head">
+                <span>鼠标力场模式 (排斥 / 吸引)</span>
+                <output id="out-mouse-mode">排斥推开</output>
+              </div>
+              <div class="lab-mode-toggle" role="group" aria-label="鼠标力场模式">
+                <button type="button" class="mode-btn is-active" data-mouse-mode="排斥">🛡️ 排斥推开星河</button>
+                <button type="button" class="mode-btn" data-mouse-mode="吸引">🧲 引力坍缩吸引</button>
+              </div>
+            </div>
+            <label class="lab-slider-row">
+              <div class="lab-slider-head">
+                <span>HDR 辉光强度 (Bloom)</span>
+                <output id="out-bloom">0.45</output>
+              </div>
+              <input type="range" id="ctrl-bloom" min="0" max="2.0" step="0.05" value="0.45" />
+            </label>
+          </div>
+
+          <div class="lab-foot-actions">
+            <button type="button" class="lab-bridge-btn" id="btn-bridge-to-interviewer">
+              ⌘ 看懂了着色器流水线？切至「验货模式」看零 GC 遥测与全量 15 参数台 →
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <p class="hud-hint" id="hint">拖拽旋转 · 滚轮缩放 · 移动鼠标搅动引力 · 单击释放冲击波 · 按 H 隐藏界面</p>
 

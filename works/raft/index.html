@@ -24,8 +24,8 @@
           <span>返回星图</span>
         </a>
         <div class="brand-title">
-          <span class="kicker">WORK 02 // DISTRIBUTED CONSENSUS ARENA</span>
-          <h1>CONSENSUS ARENA · 分布式共识全谱实验室</h1>
+          <span class="kicker" id="brand-kicker">WORK 02 // DISTRIBUTED CONSENSUS ARENA</span>
+          <h1 id="brand-headline">CONSENSUS ARENA · 分布式共识全谱实验室</h1>
         </div>
       </div>
 
@@ -53,34 +53,73 @@
         </button>
       </nav>
 
-      <div class="topbar-stats">
-        <div class="stat-box">
-          <span class="s-label" id="stat-l1">TERM / VIEW</span>
-          <span class="s-val" id="stat-term">T01</span>
+      <div class="topbar-right">
+        <!-- Explorer 模式：零术语大白话状态胶囊 -->
+        <div class="explorer-status-capsule" id="explorer-status-capsule">
+          <span class="esc-dot" id="esc-dot"></span>
+          <span class="esc-text" id="esc-text">🟢 账本安全同步中</span>
         </div>
-        <div class="stat-box">
-          <span class="s-label" id="stat-l2">COORDINATOR</span>
-          <span class="s-val is-amber" id="stat-leader">S1</span>
+
+        <!-- Builder / Interviewer 模式：技术遥测格 -->
+        <div class="topbar-stats" id="topbar-stats">
+          <div class="stat-box" data-stat-cell="1">
+            <span class="s-label" id="stat-l1">TERM / VIEW</span>
+            <span class="s-val" id="stat-term">T01</span>
+          </div>
+          <div class="stat-box" data-stat-cell="2">
+            <span class="s-label" id="stat-l2">COORDINATOR</span>
+            <span class="s-val is-amber" id="stat-leader">S1</span>
+          </div>
+          <div class="stat-box" data-stat-cell="3">
+            <span class="s-label" id="stat-l3">FAULT MODEL</span>
+            <span class="s-val is-green" id="stat-quorum">2f+1 (3/5)</span>
+          </div>
+          <div class="stat-box" data-stat-cell="4">
+            <span class="s-label" id="stat-l4">COMPLEXITY</span>
+            <span class="s-val" id="stat-commit">O(N)</span>
+          </div>
+          <div class="stat-box" data-stat-cell="5">
+            <span class="s-label" id="stat-l5">STATUS</span>
+            <span class="s-val is-green" id="stat-net">HEALTHY</span>
+          </div>
         </div>
-        <div class="stat-box">
-          <span class="s-label" id="stat-l3">FAULT MODEL</span>
-          <span class="s-val is-green" id="stat-quorum">2f+1 (3/5)</span>
-        </div>
-        <div class="stat-box">
-          <span class="s-label" id="stat-l4">COMPLEXITY</span>
-          <span class="s-val" id="stat-commit">O(N)</span>
-        </div>
-        <div class="stat-box">
-          <span class="s-label" id="stat-l5">STATUS</span>
-          <span class="s-val is-green" id="stat-net">HEALTHY</span>
-        </div>
+
+        <!-- 挂载全局三态身份切换胶囊 (#persona-pill) -->
+        <div class="persona-mount" id="persona-mount"></div>
       </div>
     </header>
 
     <main class="workspace">
       <!-- 左侧/主画布：星群拓扑与协议可视化沙盒 -->
-      <section class="stage-wrap" aria-label="分布式共识节点拓扑画布">
+      <section class="stage-wrap canvas-stage" aria-label="分布式共识节点拓扑画布">
         <canvas id="raft-canvas"></canvas>
+
+        <!-- Explorer / Builder 模式：画布顶部电影定格字幕条 & 因果解说横幅 -->
+        <div class="live-subtitle-banner" id="live-subtitle-banner">
+          <div class="lsb-badge" id="lsb-badge">🎬 定格解说</div>
+          <div class="lsb-content" id="lsb-content">
+            现在 <b>S1 是记账群主</b>，所有转账都得找他。点击下方脉冲按钮发起一笔转账，看看群主是如何通知其他 4 位记账员，并等<b>超过半数（至少 3 人）</b>记好账才正式盖章生效的。
+          </div>
+        </div>
+
+        <!-- Interviewer 模式：画布顶部面试高频拷问 & Go 1.23 核心代码一键验货条 -->
+        <div class="interviewer-verify-bar" id="interviewer-verify-bar">
+          <div class="ivb-row">
+            <span class="ivb-kicker">⌘ 面试高频拷问速验</span>
+            <div class="ivb-btns">
+              <button type="button" class="ivb-btn" id="ivb-case-0">
+                🔥 拷问1: 脑裂下旧 Leader 脏日志如何回滚? (§5.3 实测)
+              </button>
+              <button type="button" class="ivb-btn" id="ivb-case-1">
+                🔥 拷问2: 为什么不能直接提交旧 Term 日志? (§5.4.2)
+              </button>
+              <button type="button" class="ivb-btn is-code" id="ivb-open-code">
+                💻 查看 Go 1.23 核心源码
+              </button>
+            </div>
+          </div>
+          <div class="ivb-proof" id="ivb-proof" hidden></div>
+        </div>
 
         <!-- 左上角动态图例与当前选中节点操作条 -->
         <div class="stage-legend" id="stage-legend"></div>
@@ -91,8 +130,47 @@
           <button type="button" class="nab-btn" id="nab-btn-2">触发选举超时 (Timeout)</button>
         </div>
 
-        <!-- 底部混沌实验与面试剧本控制台 -->
-        <div class="control-dock">
+        <!-- Explorer 模式专属：底部居中 3 步剧情闯关导览卡 -->
+        <div class="story-guide-card" id="story-guide-card">
+          <div class="sgc-header">
+            <div class="sgc-step-pills" id="sgc-step-pills">
+              <button type="button" class="sgc-step-pill is-active" data-step="0">STEP 1 / 3</button>
+              <button type="button" class="sgc-step-pill" data-step="1">STEP 2 / 3</button>
+              <button type="button" class="sgc-step-pill" data-step="2">STEP 3 / 3</button>
+            </div>
+            <span class="sgc-proto-label" id="sgc-proto-label">🎬 第一关 · 微信记账群防丢钱 (Raft)</span>
+          </div>
+
+          <div class="sgc-body">
+            <div class="sgc-copy">
+              <h3 class="sgc-title" id="sgc-title">Step 1 / 3 · 日常记账：为什么必须凑齐 3 个人点头才算数？</h3>
+              <p class="sgc-desc" id="sgc-desc">
+                现在 <b>S1 是记账群主</b>，所有转账都得找他。点击右侧按钮发起一笔转账，看看群主是怎么通知其他 4 位记账员，并等<b>超过半数（至少 3 人）</b>记好账才正式盖章生效的。
+              </p>
+            </div>
+            <div class="sgc-cta-wrap">
+              <button type="button" class="sgc-cta-btn" id="sgc-cta-btn">
+                💰 记一笔账：向群主发起转账 ¥100
+              </button>
+            </div>
+          </div>
+
+          <div class="sgc-footer">
+            <div class="sgc-nav">
+              <button type="button" class="sgc-nav-btn" id="sgc-prev-btn">← 上一步</button>
+              <button type="button" class="sgc-nav-btn" id="sgc-next-btn">下一步 →</button>
+              <button type="button" class="sgc-nav-btn" id="sgc-next-proto-btn" hidden>
+                👉 下一关协议故事
+              </button>
+            </div>
+            <button type="button" class="sgc-bridge-btn" id="sgc-bridge-builder">
+              🔍 想亲手拆解原理？切至「⚡ 闯关模式」
+            </button>
+          </div>
+        </div>
+
+        <!-- Builder / Interviewer 模式：底部混沌实验与面试剧本控制台 -->
+        <div class="control-dock" id="control-dock">
           <!-- Raft 控制组 -->
           <div class="proto-controls" id="ctrl-raft">
             <button type="button" class="ctrl-btn is-primary" id="btn-write">+ 写入命令 (Client Write)</button>
@@ -153,7 +231,7 @@
         </div>
       </section>
 
-      <!-- 右侧：协议状态矩阵 + 四大协议横向对比 + 实时 RPC 事件流 -->
+      <!-- 右侧：协议状态矩阵 + Builder闯关挑战/横向对比 + 实时 RPC 事件流 -->
       <aside class="telemetry-panel" aria-label="协议状态矩阵与横向对比面板">
         <div class="tp-section">
           <div class="tp-head">
@@ -163,7 +241,38 @@
           <div class="log-matrix" id="log-matrix"></div>
         </div>
 
-        <div class="tp-section tp-compare">
+        <!-- Builder 模式专属：互动破局闯关任务卡 + 反事实横向思考 -->
+        <div class="tp-section tp-builder-quest" id="builder-quest-section">
+          <div class="builder-quest-card" id="builder-quest-card">
+            <div class="bqc-head">
+              <span class="bqc-kicker" id="bqc-kicker">⚡ INTERACTIVE CHALLENGE QUEST · 动手闯关</span>
+              <span class="bqc-badge" id="bqc-badge">进行中</span>
+            </div>
+            <h3 class="bqc-title" id="bqc-title">挑战 01：亲手制造并回滚一条“幽灵脏日志”</h3>
+            <p class="bqc-desc" id="bqc-desc">
+              先切开脑裂分区，向少数派旧 Leader 写入一条黄色虚线「未提交脏日志」，再愈合网络，观察新 Leader 如何强制将其回滚抹除。
+            </p>
+            <div class="bqc-steps" id="bqc-steps"></div>
+            <div class="bqc-actions">
+              <button type="button" class="bqc-action-btn" id="bqc-action-btn">
+                ⚡ 一键执行当前闯关步骤
+              </button>
+              <button type="button" class="bqc-bridge-btn" id="bqc-bridge-interviewer">
+                ⌘ 切至「验货模式」看 Go 源码 →
+              </button>
+            </div>
+          </div>
+
+          <div class="builder-counterfactual" id="builder-counterfactual">
+            <div class="bcf-title" id="bcf-title">💡 横向思考：为什么其他协议在这里会挂？</div>
+            <p class="bcf-body" id="bcf-body">
+              Raft 为了保证绝对不写错账（CP 强一致），宁可让左边 2 台少数派节点拒绝确认任何写入；若换成 Gossip（AP 最终一致），两边会各自继续写入，但网络恢复后会出现双版本冲突。
+            </p>
+          </div>
+        </div>
+
+        <!-- Interviewer 模式专属：四大共识横向对比 Benchmark -->
+        <div class="tp-section tp-compare" id="tp-compare-section">
           <div class="tp-head">
             <h2>PROTOCOL BENCHMARK · 四大共识横向对比</h2>
           </div>
@@ -194,7 +303,7 @@
 
         <div class="tp-section tp-events">
           <div class="tp-head">
-            <h2>RPC &amp; STATE STREAM · 协议事件流</h2>
+            <h2 id="stream-title">RPC &amp; STATE STREAM · 协议事件流</h2>
             <button type="button" class="tp-clear" id="btn-clear-events">清空</button>
           </div>
           <ol class="event-list" id="event-list"></ol>

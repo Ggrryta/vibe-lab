@@ -1,8 +1,18 @@
 :root {
   --ink: #eef2ff;
-  --dim: rgba(238, 242, 255, 0.6);
+  --dim: rgba(238, 242, 255, 0.62);
   --font: 'Space Grotesk', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', 'PingFang SC', monospace;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --c-explorer: #38bdf8;
+  --c-builder: #f59e0b;
+  --c-interviewer: #a855f7;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 html,
@@ -26,39 +36,74 @@ body {
   cursor: crosshair;
 }
 
+/* 声明式三态显隐兜底规则（与 src/shared/persona.js 协同） */
+html[data-persona='explorer'] [data-persona-only]:not([data-persona-only~='explorer']),
+body[data-persona='explorer'] [data-persona-only]:not([data-persona-only~='explorer']) {
+  display: none !important;
+}
+html[data-persona='builder'] [data-persona-only]:not([data-persona-only~='builder']),
+body[data-persona='builder'] [data-persona-only]:not([data-persona-only~='builder']) {
+  display: none !important;
+}
+html[data-persona='interviewer'] [data-persona-only]:not([data-persona-only~='interviewer']),
+body[data-persona='interviewer'] [data-persona-only]:not([data-persona-only~='interviewer']) {
+  display: none !important;
+}
+
+/* 顶部右侧 Persona Pill 挂载容器 */
+.hud-top-right {
+  position: fixed;
+  top: 18px;
+  right: 20px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+  transition: opacity 0.35s;
+}
+.hud-top-right #persona-pill {
+  position: static !important;
+}
+
 .hud-top,
 .hud-hint {
   position: fixed;
-  z-index: 2;
+  z-index: 15;
   pointer-events: none;
-  transition: opacity 0.4s;
-  animation: hud-in 1.2s 1.8s var(--ease) both;
+  transition: opacity 0.35s;
 }
 .hud-top {
   top: 0;
   left: 0;
-  padding: 24px 28px;
+  padding: 20px 26px;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 14px;
+  max-width: min(500px, calc(100vw - 340px));
 }
 .hud-hint {
-  left: 28px;
-  bottom: 24px;
+  left: 26px;
+  bottom: 18px;
   margin: 0;
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  color: var(--dim);
+  font-size: 11.5px;
+  letter-spacing: 0.05em;
+  color: rgba(238, 242, 255, 0.45);
 }
+
+/* 在 explorer 和 builder 模式下底部有大型居中控制台，隐藏左下角旧提示避免视觉干扰 */
+body[data-persona='explorer'] .hud-hint,
+body[data-persona='builder'] .hud-hint {
+  display: none;
+}
+
 .ui-hidden .hud-top,
-.ui-hidden .hud-hint {
-  opacity: 0;
-}
-@keyframes hud-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
+.ui-hidden .hud-top-right,
+.ui-hidden .hud-hint,
+.ui-hidden .cosmic-director-bar,
+.ui-hidden .shader-breakdown-lab {
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 
 .back {
@@ -66,42 +111,52 @@ body {
   width: max-content;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 0 18px 0 14px;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 16px 0 12px;
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 999px;
-  background: rgba(10, 14, 30, 0.35);
-  backdrop-filter: blur(10px);
+  background: rgba(10, 14, 30, 0.55);
+  backdrop-filter: blur(12px);
   color: var(--ink);
-  font-size: 13px;
-  letter-spacing: 0.06em;
+  font-size: 12.5px;
+  letter-spacing: 0.05em;
   text-decoration: none;
-  transition: background 0.25s;
+  transition: background 0.25s, border-color 0.25s;
 }
 .back svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   transition: transform 0.3s var(--ease);
 }
 .back:hover {
   background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.34);
 }
 .back:hover svg {
   transform: translateX(-3px);
 }
-.back:focus-visible {
-  outline: 2px solid #7fb2ff;
-  outline-offset: 3px;
+
+.title-kicker {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--c-explorer);
+  margin-bottom: 4px;
+}
+body[data-persona='builder'] .title-kicker {
+  color: var(--c-builder);
+}
+body[data-persona='interviewer'] .title-kicker {
+  color: var(--c-interviewer);
 }
 
 .title h1 {
   margin: 0;
   font-weight: 300;
-  font-size: clamp(44px, 6vw, 88px);
-  line-height: 0.95;
-  padding-bottom: 0.12em;
-  margin-bottom: -0.12em;
+  font-size: clamp(36px, 4.4vw, 62px);
+  line-height: 0.96;
   letter-spacing: -0.035em;
   background: linear-gradient(90deg, #ffffff 20%, #9db8ff);
   -webkit-background-clip: text;
@@ -109,55 +164,678 @@ body {
   color: transparent;
 }
 .title p {
-  margin: 10px 0 0;
-  font-size: 14px;
-  letter-spacing: 0.04em;
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  letter-spacing: 0.03em;
   color: var(--dim);
 }
+.subtitle-sep {
+  margin: 0 5px;
+  opacity: 0.5;
+}
 
-/* lil-gui 主题 */
+/* ==========================================================================
+   Persona 1 (explorer): 星系漫游导演台 (#cosmic-director-bar)
+   ========================================================================== */
+.cosmic-director-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 25;
+  width: min(760px, calc(100vw - 520px));
+  padding: 15px 18px 13px;
+  border-radius: 18px;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  background: rgba(7, 11, 24, 0.82);
+  backdrop-filter: blur(18px);
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.65),
+    0 0 28px rgba(56, 189, 248, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+.director-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.director-story {
+  flex: 1;
+  min-width: 0;
+}
+
+.director-story-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 5px;
+}
+
+.director-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.15);
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  color: #7dd3fc;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+}
+
+.director-sub {
+  font-size: 11.5px;
+  color: rgba(226, 232, 240, 0.65);
+}
+
+.director-headline {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #ffffff;
+  letter-spacing: 0.01em;
+}
+
+.director-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: rgba(238, 242, 255, 0.82);
+}
+
+.director-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.director-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: #eef2ff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+.director-action-btn:hover {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(56, 189, 248, 0.14);
+  transform: translateY(-1px);
+}
+.director-action-btn.is-active {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.22);
+  color: #7dd3fc;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.25);
+}
+.director-action-shock {
+  border-color: rgba(251, 191, 36, 0.35);
+  background: rgba(251, 191, 36, 0.1);
+  color: #fde68a;
+}
+.director-action-shock:hover {
+  border-color: rgba(251, 191, 36, 0.7);
+  background: rgba(251, 191, 36, 0.2);
+}
+
+.director-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.preset-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.22s ease;
+}
+.preset-pill:hover {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.09);
+  transform: translateY(-1px);
+}
+.preset-pill.is-active {
+  border-color: #38bdf8;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(30, 64, 175, 0.24));
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.2);
+}
+
+.preset-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #ffffff;
+}
+.preset-tag {
+  font-size: 10.5px;
+  color: rgba(226, 232, 240, 0.65);
+}
+
+.director-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.director-hint {
+  font-size: 11.5px;
+  color: rgba(226, 232, 240, 0.62);
+}
+
+.director-bridge-btn,
+.lab-bridge-btn {
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  background: rgba(245, 158, 11, 0.12);
+  color: #fcd34d;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.director-bridge-btn:hover,
+.lab-bridge-btn:hover {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.24);
+  transform: translateY(-1px);
+}
+
+/* ==========================================================================
+   Persona 2 (builder): 3步拆解 14 万粒子着色器实验室 (#shader-breakdown-lab)
+   ========================================================================== */
+.shader-breakdown-lab {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 25;
+  width: min(760px, calc(100vw - 520px));
+  padding: 14px 18px 13px;
+  border-radius: 18px;
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  background: rgba(8, 11, 22, 0.86);
+  backdrop-filter: blur(18px);
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.7),
+    0 0 28px rgba(245, 158, 11, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+.lab-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.lab-step-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 9px 13px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.lab-step-tab:hover {
+  border-color: rgba(245, 158, 11, 0.5);
+  background: rgba(245, 158, 11, 0.1);
+}
+.lab-step-tab.is-active {
+  border-color: #f59e0b;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(180, 83, 9, 0.2));
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.2);
+}
+
+.step-num {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: #fbbf24;
+}
+.step-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #ffffff;
+}
+.step-sub {
+  font-size: 10.5px;
+  color: rgba(226, 232, 240, 0.65);
+}
+
+.lab-body {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 14px;
+  align-items: stretch;
+}
+
+.lab-formula-card {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(3, 6, 15, 0.65);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lab-formula-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.lab-stage-badge {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #fbbf24;
+}
+
+.lab-formula-code {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  color: #fde68a;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.lab-insight-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: rgba(238, 242, 255, 0.86);
+}
+.lab-insight-text code {
+  font-family: var(--mono);
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.14);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.lab-quest-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px dashed rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.09);
+  font-size: 11.5px;
+  color: #fde68a;
+}
+.lab-quest-box.is-done {
+  border-style: solid;
+  border-color: rgba(52, 211, 153, 0.6);
+  background: rgba(16, 185, 129, 0.16);
+  color: #a7f3d0;
+}
+
+.lab-controls {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.lab-control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lab-control-group[hidden] {
+  display: none !important;
+}
+
+.lab-slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.lab-slider-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: rgba(238, 242, 255, 0.85);
+}
+.lab-slider-head output {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: #fbbf24;
+  font-weight: 600;
+}
+
+.lab-slider-row input[type='range'] {
+  width: 100%;
+  accent-color: #f59e0b;
+  cursor: pointer;
+  height: 5px;
+}
+
+.lab-mode-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.mode-btn {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: #eef2ff;
+  font-family: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.mode-btn:hover {
+  border-color: rgba(245, 158, 11, 0.5);
+}
+.mode-btn.is-active {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.22);
+  color: #fde68a;
+  font-weight: 600;
+}
+
+.lab-foot-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.lab-bridge-btn {
+  border-color: rgba(168, 85, 247, 0.45);
+  background: rgba(168, 85, 247, 0.14);
+  color: #e9d5ff;
+  width: 100%;
+  text-align: center;
+}
+.lab-bridge-btn:hover {
+  border-color: #a855f7;
+  background: rgba(168, 85, 247, 0.26);
+}
+
+/* ==========================================================================
+   Persona 3 (interviewer): 实时 GPU/CPU 零 GC 遥测仪表盘 (#galaxy-telemetry-hud)
+   ========================================================================== */
+.galaxy-telemetry-hud {
+  pointer-events: auto;
+  width: min(440px, calc(100vw - 340px));
+  padding: 13px 15px;
+  border-radius: 14px;
+  border: 1px solid rgba(168, 85, 247, 0.36);
+  background: rgba(7, 10, 22, 0.84);
+  backdrop-filter: blur(16px);
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.6),
+    0 0 24px rgba(168, 85, 247, 0.12);
+  font-family: var(--mono);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.tele-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.tele-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #d8b4fe;
+}
+
+.tele-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: #6ee7b7;
+  letter-spacing: 0.08em;
+}
+
+.tele-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 8px #10b981;
+}
+
+.tele-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.tele-cell {
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tele-k {
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  color: rgba(226, 232, 240, 0.56);
+}
+
+.tele-v {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+}
+
+.tele-ok {
+  color: #34d399;
+}
+
+.tele-stress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.tele-stress-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.tele-stress-label {
+  font-size: 10.5px;
+  color: rgba(226, 232, 240, 0.72);
+}
+
+.tele-stress-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.stress-btn {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e2e8f0;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.stress-btn:hover {
+  border-color: rgba(168, 85, 247, 0.55);
+}
+.stress-btn.is-active {
+  border-color: #a855f7;
+  background: rgba(168, 85, 247, 0.24);
+  color: #f3e8ff;
+  font-weight: 700;
+}
+
+.tele-compare-note {
+  margin: 0;
+  padding: 7px 9px;
+  border-radius: 7px;
+  border-left: 2px solid #a855f7;
+  background: rgba(168, 85, 247, 0.08);
+  font-family: var(--font);
+  font-size: 11px;
+  line-height: 1.5;
+  color: rgba(238, 242, 255, 0.82);
+}
+.tele-compare-note code {
+  font-family: var(--mono);
+  color: #e9d5ff;
+}
+
+.tele-actions {
+  display: flex;
+}
+
+.tele-code-btn {
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(168, 85, 247, 0.42);
+  background: rgba(168, 85, 247, 0.14);
+  color: #e9d5ff;
+  font-family: var(--font);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.tele-code-btn:hover {
+  border-color: #a855f7;
+  background: rgba(168, 85, 247, 0.26);
+}
+
+/* lil-gui 主题（仅在 interviewer 视角下位于 top: 68px; right: 20px） */
 .lil-gui {
-  --background-color: rgba(8, 12, 28, 0.72);
-  --title-background-color: rgba(255, 255, 255, 0.05);
+  --background-color: rgba(8, 12, 28, 0.78);
+  --title-background-color: rgba(168, 85, 247, 0.14);
   --widget-color: rgba(255, 255, 255, 0.08);
   --hover-color: rgba(255, 255, 255, 0.14);
   --focus-color: rgba(255, 255, 255, 0.2);
-  --number-color: #9db8ff;
-  --string-color: #9db8ff;
+  --number-color: #d8b4fe;
+  --string-color: #d8b4fe;
   --font-family: var(--font);
   --font-size: 12px;
   --widget-height: 22px;
   --name-width: 42%;
 }
 .lil-gui.root {
-  top: 20px !important;
+  top: 68px !important;
   right: 20px !important;
   width: 280px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  max-height: calc(100vh - 140px);
+  border: 1px solid rgba(168, 85, 247, 0.32);
   border-radius: 12px;
-  overflow: hidden;
+  overflow-y: auto;
   backdrop-filter: blur(14px);
+  z-index: 30 !important;
+}
+body:not([data-persona='interviewer']) .lil-gui.root {
+  display: none !important;
+}
+
+@media (max-width: 1120px) {
+  .cosmic-director-bar,
+  .shader-breakdown-lab {
+    width: min(820px, calc(100vw - 32px));
+    bottom: 68px;
+  }
 }
 
 @media (max-width: 760px) {
   .hud-top {
-    padding: 16px;
+    padding: 14px;
+    max-width: 100%;
   }
-  .hud-hint {
-    left: 16px;
-    right: 16px;
-    bottom: 16px;
+  .director-presets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lab-steps {
+    grid-template-columns: 1fr;
+  }
+  .lab-body {
+    grid-template-columns: 1fr;
   }
   .lil-gui.root {
-    top: 16px !important;
-    right: 16px !important;
-    width: 200px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hud-top,
-  .hud-hint {
-    animation: none;
+    top: 64px !important;
+    right: 12px !important;
+    width: 220px;
   }
 }
