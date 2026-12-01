@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TRADEOFF · 取舍 | 系统设计手稿工作台</title>
+    <meta name="description" content="取舍 TRADEOFF：关卡制系统设计游戏。在预算与约束中搭建架构、观察流量崩溃与瓶颈、用更少的钱把它修好。" />
+    <meta name="theme-color" content="#F4EDE1" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='3' fill='%23F4EDE1' stroke='%23231F1A' stroke-width='2'/%3E%3Cpath d='M7 10h18M16 10v14M10 24h12' stroke='%23231F1A' stroke-width='2.2' stroke-linecap='square'/%3E%3Ccircle cx='24' cy='22' r='3' fill='%23C23B22'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div class="app-shell">
+      <!-- 48px 极简顶栏 -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <a class="tb-btn tb-ghost" href="../../" title="返回 3D 星海地图">[&lt;- 星海]</a>
+          <button type="button" class="tb-btn" id="btn-chapter-dag">[CH.01 关卡图]</button>
+          <span class="level-badge" id="level-code">1-1</span>
+          <h1 class="level-title" id="level-name">周一早上</h1>
+          <span class="problem-tag" id="problem-tag" hidden>容量问题</span>
+        </div>
+
+        <div class="topbar-center">
+          <span class="sim-state-pill" id="sim-state-pill">[编辑态]</span>
+          <button type="button" class="tb-btn" id="btn-trial" title="跑主种子，可暂停、回放与剪断链路">[&gt; 试跑]</button>
+          <button type="button" class="tb-btn tb-primary" id="btn-judge" title="3 种子不可干预正式判题">[&gt;&gt; 正式判题]</button>
+          <button type="button" class="tb-btn tb-ghost" id="btn-reset" title="重置为本关初始架构">[重置]</button>
+        </div>
+
+        <div class="topbar-right">
+          <div class="budget-meter" id="budget-meter">
+            <span class="budget-label">月账单</span>
+            <span class="budget-cur" id="budget-cur">$50</span>
+            <span class="budget-sep">/</span>
+            <span class="budget-limit" id="budget-limit">软预算 $450/mo</span>
+          </div>
+          <button type="button" class="tb-btn tb-hint" id="btn-hint" aria-expanded="false">
+            <span>[提示]</span>
+            <span class="hint-dot" id="hint-dot" hidden></span>
+          </button>
+        </div>
+      </header>
+
+      <!-- 主工作区：左栏 268px + 中央画布 Flex + 右栏 300px -->
+      <main class="workspace">
+        <!-- 左侧栏：需求单 + 起点切换 + SLO 红线 + 组件库 -->
+        <aside class="left-panel">
+          <section class="panel-block brief-card">
+            <span class="brief-pin" aria-hidden="true"></span>
+            <div class="block-head">
+              <span>工程委托 · 需求单</span>
+              <span class="block-sub">BRIEF</span>
+            </div>
+            <div class="brief-lines" id="brief-lines"></div>
+          </section>
+
+          <section class="panel-block" id="inherit-block" hidden>
+            <div class="block-head">
+              <span>串联起点</span>
+              <span class="block-sub">ORIGIN</span>
+            </div>
+            <div class="inherit-switch">
+              <label class="radio-row">
+                <input type="radio" name="origin-mode" value="inherit" id="origin-inherit" />
+                <span>继续用我的系统</span>
+              </label>
+              <label class="radio-row">
+                <input type="radio" name="origin-mode" value="standard" id="origin-standard" checked />
+                <span>从标准存档开始</span>
+              </label>
+            </div>
+          </section>
+
+          <section class="panel-block">
+            <div class="block-head">
+              <span>过关红线</span>
+              <span class="block-sub">SLO GATES</span>
+            </div>
+            <ul class="slo-list" id="slo-list"></ul>
+          </section>
+
+          <section class="panel-block panel-palette-block">
+            <div class="block-head">
+              <span>组件库</span>
+              <span class="block-sub">拖入或点击添加</span>
+            </div>
+            <div class="palette-list" id="palette-list"></div>
+          </section>
+        </aside>
+
+        <!-- 中央直接操纵拓扑画布（零悬浮说明框） -->
+        <section class="canvas-stage" id="canvas-stage">
+          <svg class="edges-layer" id="edges-layer">
+            <defs>
+              <marker id="arrow-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 8 5 L 0 9 z" fill="#3D362E" />
+              </marker>
+              <marker id="arrow-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 8 5 L 0 9 z" fill="#1E4D7B" />
+              </marker>
+              <marker id="arrow-err" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 8 5 L 0 9 z" fill="#C23B22" />
+              </marker>
+            </defs>
+            <g id="edges-group"></g>
+            <g id="pulses-group"></g>
+            <path id="draft-edge" class="draft-edge" d="" hidden />
+          </svg>
+          <div class="nodes-layer" id="nodes-layer"></div>
+          <div class="wire-toast" id="wire-toast" hidden></div>
+        </section>
+
+        <!-- 右侧属性检查器 / 实时月账单明细 -->
+        <aside class="right-panel" id="right-panel">
+          <div class="block-head inspector-head">
+            <span id="inspector-title">实时月账单明细</span>
+            <span class="block-sub" id="inspector-sub">COST BREAKDOWN</span>
+          </div>
+          <div class="inspector-body" id="inspector-body"></div>
+        </aside>
+      </main>
+
+      <!-- 164px 底部时序回放与实时遥测栏 -->
+      <footer class="bottom-dock">
+        <div class="recap-strip" id="recap-strip" hidden>
+          <span class="recap-tag" id="recap-tag">[单点过载]</span>
+          <span class="recap-msg" id="recap-msg"></span>
+          <button type="button" class="tb-btn tb-xs" id="recap-jump">[跳转故障点]</button>
+        </div>
+
+        <div class="timeline-strip">
+          <div class="tl-controls">
+            <button type="button" class="tb-btn tb-xs" id="btn-play-pause" disabled>[&gt;]</button>
+            <span class="tl-clock" id="tl-clock">00.0s / 60.0s</span>
+            <div class="speed-group">
+              <button type="button" class="speed-btn is-active" data-speed="1">1x</button>
+              <button type="button" class="speed-btn" data-speed="4">4x</button>
+              <button type="button" class="speed-btn" data-speed="16">16x</button>
+            </div>
+          </div>
+
+          <div class="tl-scrubber-wrap" id="tl-scrubber-wrap">
+            <svg class="tl-envelope" id="tl-envelope" preserveAspectRatio="none"></svg>
+            <div class="tl-markers" id="tl-markers"></div>
+            <input type="range" class="tl-range" id="tl-range" min="0" max="59" value="0" step="1" disabled />
+          </div>
+        </div>
+
+        <div class="telemetry-strip">
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <span class="kpi-label">总吞吐 QPS</span>
+              <span class="kpi-val" id="kpi-qps">--</span>
+            </div>
+            <svg class="kpi-spark" id="spark-qps" viewBox="0 0 180 28" preserveAspectRatio="none"></svg>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <span class="kpi-label">p99 延迟</span>
+              <span class="kpi-val" id="kpi-p99">--</span>
+            </div>
+            <svg class="kpi-spark" id="spark-p99" viewBox="0 0 180 28" preserveAspectRatio="none"></svg>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <span class="kpi-label">可用率</span>
+              <span class="kpi-val" id="kpi-avail">--</span>
+            </div>
+            <svg class="kpi-spark" id="spark-avail" viewBox="0 0 180 28" preserveAspectRatio="none"></svg>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <span class="kpi-label">违例 / 丢写</span>
+              <span class="kpi-val" id="kpi-viol">0</span>
+            </div>
+            <svg class="kpi-spark" id="spark-viol" viewBox="0 0 180 28" preserveAspectRatio="none"></svg>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <!-- 提示抽屉（分级 L1 / L2 / L3，绝不自动弹窗） -->
+    <aside class="side-drawer hint-drawer" id="hint-drawer" hidden>
+      <div class="drawer-head">
+        <span>分级提示</span>
+        <button type="button" class="tb-btn tb-xs" id="hint-close">[关闭]</button>
+      </div>
+      <div class="drawer-body" id="hint-body"></div>
+    </aside>
+
+    <!-- V4 结算与对比抽屉（3 种子正式判题后滑出） -->
+    <aside class="side-drawer settlement-drawer" id="settlement-drawer" hidden>
+      <div class="drawer-head">
+        <span id="settle-head-title">正式判题结算 · 3 SEEDS</span>
+        <button type="button" class="tb-btn tb-xs" id="settle-close">[关闭]</button>
+      </div>
+      <div class="drawer-body" id="settlement-body"></div>
+    </aside>
+
+    <!-- V2 章节关卡图（DAG 视图） -->
+    <div class="dag-modal" id="dag-modal" hidden>
+      <div class="dag-card">
+        <div class="drawer-head">
+          <span>CH.01 · 一台服务器 · 章节关卡图</span>
+          <button type="button" class="tb-btn tb-xs" id="dag-close">[返回工作台]</button>
+        </div>
+        <div class="dag-body">
+          <div class="dag-canvas" id="dag-canvas">
+            <svg class="dag-edges" id="dag-edges" viewBox="0 0 920 320"></svg>
+            <div class="dag-nodes" id="dag-nodes"></div>
+          </div>
+          <div class="dag-legend">
+            <span>[串联主线] 继承架构不继承预算</span>
+            <span>[并联分支] 1-3A 与 1-3B 均通关解锁 1-4</span>
+            <span>[问题三分类] 容量 / 扩容悖论 / 正确性</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

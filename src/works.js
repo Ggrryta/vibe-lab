@@ -1,6 +1,16 @@
 // 作品清单：首页按这里的顺序点亮星位。新增作品可运行 `npm run new <slug>` 自动追加。
 export const works = [
   {
+    slug: 'tradeoff',
+    title: 'TRADEOFF',
+    titleZh: '取舍 · 系统设计游戏',
+    year: 2026,
+    tech: ['DES Simulation', 'Chapter 1 (6 Levels)', '3-Seed Judge'],
+    description: '关卡制系统设计游戏：在预算与约束中搭建架构、在模拟流量下观察崩溃与瓶颈，再用更少的钱把它修好。',
+    accent: '#3b82f6',
+    cover: '',
+  },
+  {
     slug: 'galaxy',
     title: 'Galaxy',
     titleZh: '粒子星系',
