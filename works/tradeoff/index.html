@@ -108,9 +108,20 @@
             </defs>
             <g id="edges-group"></g>
             <g id="pulses-group"></g>
-            <path id="draft-edge" class="draft-edge" d="" hidden />
           </svg>
           <div class="nodes-layer" id="nodes-layer"></div>
+          <!-- 顶层实时连线预览层（位于节点之上，解决 SVG hidden 属性与层级遮挡问题） -->
+          <svg class="draft-layer" id="draft-layer">
+            <defs>
+              <marker id="arrow-draft" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 8 5 L 0 9 z" fill="#1E4D7B" />
+              </marker>
+            </defs>
+            <path id="draft-edge" class="draft-edge" d="" marker-end="url(#arrow-draft)" />
+            <circle id="draft-tip" class="draft-tip" cx="-20" cy="-20" r="4" />
+          </svg>
+          <!-- Clean Codex 羊皮纸右键快捷菜单 -->
+          <div class="ctx-menu" id="ctx-menu" hidden></div>
           <div class="wire-toast" id="wire-toast" hidden></div>
 
           <!-- 交互式新手引导条（贴底轻量羊皮纸便签，不挡画布中心） -->
@@ -126,13 +137,28 @@
           </div>
         </section>
 
-        <!-- 右侧属性检查器 / 实时月账单明细 -->
+        <!-- 右侧属性检查器 / 实时月账单明细 / 运行诊断日志 -->
         <aside class="right-panel" id="right-panel">
-          <div class="block-head inspector-head">
-            <span id="inspector-title">实时月账单明细</span>
-            <span class="block-sub" id="inspector-sub">COST BREAKDOWN</span>
+          <div class="right-tabs">
+            <button type="button" class="right-tab is-active" id="rtab-inspector">属性与账单</button>
+            <button type="button" class="right-tab" id="rtab-logs">运行日志 <span class="log-badge" id="log-badge" hidden>0</span></button>
           </div>
-          <div class="inspector-body" id="inspector-body"></div>
+          <div class="right-pane" id="pane-inspector">
+            <div class="block-head inspector-head">
+              <span id="inspector-title">实时月账单明细</span>
+              <span class="block-sub" id="inspector-sub">COST BREAKDOWN</span>
+            </div>
+            <div class="inspector-body" id="inspector-body"></div>
+          </div>
+          <div class="right-pane" id="pane-logs" hidden>
+            <div class="block-head inspector-head">
+              <span>运行诊断日志</span>
+              <span class="block-sub">CLICK TO SEEK</span>
+            </div>
+            <div class="run-log-body" id="run-log-body">
+              <div class="run-log-empty">尚未运行模拟。点击上方 [> 试跑] 或 [>> 正式判题] 后，将按时间轴记录每次流量阶跃、故障注入、节点过载与违例明细。</div>
+            </div>
+          </div>
         </aside>
       </main>
 

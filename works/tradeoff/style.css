@@ -1299,3 +1299,202 @@ body {
   box-shadow: 6px 6px 0 rgba(35, 31, 26, 0.22);
   transition: none !important;
 }
+
+
+/* ==================== 顶层连线预览层（位于节点之上） ==================== */
+.draft-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 12;
+  pointer-events: none;
+}
+.draft-edge {
+  display: none;
+  fill: none;
+  stroke: var(--blue);
+  stroke-width: 2.4;
+  stroke-dasharray: 6 4;
+  pointer-events: none;
+}
+.draft-edge.is-active {
+  display: block;
+}
+.draft-tip {
+  display: none;
+  fill: var(--blue);
+  stroke: #faf6ee;
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+.draft-tip.is-active {
+  display: block;
+}
+
+/* ==================== Clean Codex 羊皮纸右键菜单 ==================== */
+.ctx-menu {
+  position: absolute;
+  z-index: 35;
+  min-width: 168px;
+  padding: 5px 0;
+  background: #fbf8f1;
+  border: 1.5px solid var(--ink);
+  border-radius: 2px;
+  box-shadow: 5px 5px 0 rgba(35, 31, 26, 0.18);
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+.ctx-title {
+  padding: 4px 11px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-dim);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+  letter-spacing: 0.05em;
+}
+.ctx-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 6px 11px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.ctx-item:hover {
+  background: var(--bg-hover);
+}
+.ctx-item.is-danger {
+  color: var(--red);
+}
+.ctx-item.is-danger:hover {
+  background: #fcece8;
+}
+.ctx-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 0;
+}
+
+/* ==================== 右侧面板 Tab 与运行诊断日志 ==================== */
+.right-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--border-strong);
+  background: #e6dcc8;
+  flex-shrink: 0;
+}
+.right-tab {
+  height: 34px;
+  border: 0;
+  border-right: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.right-tab:last-child {
+  border-right: 0;
+}
+.right-tab.is-active {
+  background: var(--bg-panel);
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--ink);
+}
+.log-badge {
+  font-size: 10px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: var(--red);
+  color: #faf6ee;
+}
+.right-pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.run-log-body {
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.run-log-empty {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-muted);
+  padding: 8px;
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-elev);
+}
+.log-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--blue);
+  background: var(--bg-elev);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+.log-entry:hover {
+  background: #ffffff;
+  border-color: var(--ink);
+}
+.log-entry.is-warn {
+  border-left-color: var(--amber);
+  background: #fbf5e6;
+}
+.log-entry.is-err {
+  border-left-color: var(--red);
+  background: #fcece8;
+}
+.log-entry.is-ok {
+  border-left-color: var(--green);
+  background: #eef6f0;
+}
+.log-entry-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.log-t {
+  color: var(--text-dim);
+}
+.log-tag {
+  color: var(--blue);
+}
+.log-entry.is-warn .log-tag {
+  color: var(--amber);
+}
+.log-entry.is-err .log-tag {
+  color: var(--red);
+}
+.log-entry.is-ok .log-tag {
+  color: var(--green);
+}
+.log-msg {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ink);
+}

@@ -276,7 +276,7 @@ export function runSimulation(level, design, seed) {
         }
         let cap = spec.capacity;
         if (app.config?.localCache) cap *= 0.95; // 5% capacity tax for local cache
-        if (app.config?.connReuse) cap *= 1.1; // +10% effective throughput
+        if (app.config?.connReuse) cap *= 1.55; // Connection pooling + keep-alive: +55% throughput (enables $360 2xApp-S extreme solution under N-1 failover)
         totalAppCap += cap;
         activeApps.push({ node: app, cap, baseLat: spec.baseLatencyMs });
       }

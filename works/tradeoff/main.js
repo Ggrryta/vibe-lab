@@ -67,8 +67,17 @@ const elCanvasStage = $('#canvas-stage');
 const elEdgesGroup = $('#edges-group');
 const elPulsesGroup = $('#pulses-group');
 const elDraftEdge = $('#draft-edge');
+const elDraftTip = $('#draft-tip');
+const elCtxMenu = $('#ctx-menu');
 const elNodesLayer = $('#nodes-layer');
 const elWireToast = $('#wire-toast');
+
+const elRtabInspector = $('#rtab-inspector');
+const elRtabLogs = $('#rtab-logs');
+const elLogBadge = $('#log-badge');
+const elPaneInspector = $('#pane-inspector');
+const elPaneLogs = $('#pane-logs');
+const elRunLogBody = $('#run-log-body');
 
 const elInspectorTitle = $('#inspector-title');
 const elInspectorSub = $('#inspector-sub');
@@ -337,6 +346,7 @@ function renderCanvas() {
     const isErr = em && em.errorRate > 0.05;
 
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.dataset.edgeId = e.id;
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     path.setAttribute('d', d);
     path.setAttribute(
@@ -431,6 +441,7 @@ function renderCanvas() {
       $$('.topo-node.is-selected', elNodesLayer).forEach((nodeEl) => nodeEl.classList.remove('is-selected'));
       $$('.edge-path.is-selected', elEdgesGroup).forEach((pathEl) => pathEl.classList.remove('is-selected'));
       el.classList.add('is-selected');
+      switchRightTab('inspector');
       renderInspector();
       checkTutorialAdvance('select_node');
 
@@ -523,11 +534,14 @@ function renderEdgesOnly() {
 function startWiring(fromNode, startEv) {
   const stageRect = elCanvasStage.getBoundingClientRect();
   const p1 = getPortPos(fromNode, 'out');
-  elDraftEdge.hidden = false;
+  elDraftEdge.classList.add('is-active');
+  elDraftTip.classList.add('is-active');
 
   const updateDraft = (ev) => {
     const p2 = { x: ev.clientX - stageRect.left, y: ev.clientY - stageRect.top };
     elDraftEdge.setAttribute('d', makeBezier(p1, p2));
+    elDraftTip.setAttribute('cx', p2.x.toFixed(1));
+    elDraftTip.setAttribute('cy', p2.y.toFixed(1));
   };
   updateDraft(startEv);
 
@@ -535,7 +549,10 @@ function startWiring(fromNode, startEv) {
   const onUp = (ev) => {
     removeEventListener('pointermove', onMove);
     removeEventListener('pointerup', onUp);
-    elDraftEdge.hidden = true;
+    removeEventListener('pointercancel', onUp);
+    elDraftEdge.classList.remove('is-active');
+    elDraftTip.classList.remove('is-active');
+    elDraftEdge.setAttribute('d', '');
 
     const targetEl = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.topo-node');
     if (!targetEl) return;
@@ -1120,6 +1137,7 @@ function runTrial() {
     elRecapStrip.hidden = true;
   }
 
+  renderRunLogs(run, false);
   syncFrameUI();
   startPlaybackLoop();
   checkTutorialAdvance('trial');
@@ -1150,6 +1168,7 @@ function runFormalJudge() {
     elHintDot.hidden = false;
   }
 
+  renderRunLogs(result.representativeRun, true, result);
   syncFrameUI();
   openSettlementDrawer(result);
   checkTutorialAdvance('judge');
@@ -1622,6 +1641,294 @@ elTutNext?.addEventListener('click', () => {
   }
 });
 elTutSkip?.addEventListener('click', () => closeTutorial(true));
+
+// ==================== Right Panel Tabs & Runtime Diagnostic Log ====================
+function switchRightTab(tab) {
+  const isLogs = tab === 'logs';
+  elRtabInspector?.classList.toggle('is-active', !isLogs);
+  elRtabLogs?.classList.toggle('is-active', isLogs);
+  if (elPaneInspector) elPaneInspector.hidden = isLogs;
+  if (elPaneLogs) elPaneLogs.hidden = !isLogs;
+}
+elRtabInspector?.addEventListener('click', () => switchRightTab('inspector'));
+elRtabLogs?.addEventListener('click', () => switchRightTab('logs'));
+
+function renderRunLogs(run, isFormal = false, judgeResult = null) {
+  if (!elRunLogBody || !run) return;
+  const entries = [];
+  const level = getLevel();
+  const snaps = run.snapshots || [];
+
+  entries.push({
+    t: 0,
+    level: 'info',
+    tag: isFormal ? 'JUDGE' : 'TRIAL',
+    msg: `${isFormal ? '正式判题 (3 种子)' : '试跑 (主种子)'} 启动 · 节点 ${state.design.nodes.length} 台 · 月成本 ${formatUsd(run.costUsd)}/mo`,
+  });
+
+  let prevQps = snaps[0]?.qps || 0;
+  const seenOverload = new Set();
+  const seenDown = new Set();
+  let seenViol = false;
+
+  for (const s of snaps) {
+    if (s.t > 0 && Math.abs(s.qps - prevQps) >= Math.max(300, prevQps * 0.45)) {
+      entries.push({
+        t: s.t,
+        level: 'info',
+        tag: 'TRAFFIC',
+        msg: `流量变化：${prevQps.toLocaleString()} -> ${s.qps.toLocaleString()} QPS`,
+      });
+      prevQps = s.qps;
+    }
+
+    for (const ev of s.events || []) {
+      entries.push({
+        t: s.t,
+        level: ev.type === 'violation' || ev.type === 'fault' ? 'err' : 'warn',
+        tag: ev.type === 'violation' ? 'VIOLATION' : 'FAULT',
+        msg: ev.label,
+      });
+    }
+
+    for (const [nid, nm] of Object.entries(s.nodeMetrics || {})) {
+      if (nm.status === 'down' && !seenDown.has(nid)) {
+        seenDown.add(nid);
+        entries.push({
+          t: s.t,
+          level: 'err',
+          tag: 'NODE DOWN',
+          msg: `${nid} 离线（${nm.note || '宕机/重启'}），其余节点需接管流量`,
+        });
+      } else if (nm.status === 'overload' && !seenOverload.has(nid)) {
+        seenOverload.add(nid);
+        entries.push({
+          t: s.t,
+          level: 'err',
+          tag: 'OVERLOAD',
+          msg: `${nid} 过载：利用率 ${Math.round(nm.util * 100)}%（吞吐 ${nm.qps.toLocaleString()} QPS，积压 ${nm.queueDepth}）`,
+        });
+      }
+    }
+
+    if (!seenViol && (s.violations > 0 || s.lostWrites > 0)) {
+      seenViol = true;
+      entries.push({
+        t: s.t,
+        level: 'err',
+        tag: 'INVARIANT',
+        msg: `首次检测到一致性违例/丢写（当秒违例 ${s.violations}，丢写 ${s.lostWrites}）`,
+      });
+    }
+  }
+
+  if (run.failure) {
+    entries.push({
+      t: run.failure.t || 0,
+      level: 'err',
+      tag: run.failure.tag,
+      msg: run.failure.message,
+    });
+  }
+
+  const failedGates = (run.gateResults || []).filter((g) => !g.pass);
+  if (failedGates.length > 0) {
+    entries.push({
+      t: snaps.length - 1,
+      level: 'err',
+      tag: 'FAIL SUMMARY',
+      msg: `未达标红线 (${failedGates.length})：` + failedGates.map((g) => `${g.label} [实测 ${g.actual}]`).join('；'),
+    });
+  } else {
+    entries.push({
+      t: snaps.length - 1,
+      level: 'ok',
+      tag: 'ALL PASS',
+      msg: judgeResult
+        ? `全部 3 种子通过！评级 [${judgeResult.ratingLabel}] · p99 ${judgeResult.worstP99Ms.toFixed(1)}ms · 可用率 ${(judgeResult.worstAvailability * 100).toFixed(2)}%`
+        : `主种子全部 SLO 红线通过（p99 ${run.p99Ms.toFixed(1)}ms，可用率 ${(run.availability * 100).toFixed(2)}%），可提交正式判题。`,
+    });
+  }
+
+  const errCount = entries.filter((e) => e.level === 'err').length;
+  if (elLogBadge) {
+    elLogBadge.hidden = errCount === 0;
+    elLogBadge.textContent = String(errCount);
+  }
+
+  elRunLogBody.innerHTML = '';
+  for (const item of entries) {
+    const div = document.createElement('div');
+    div.className = `log-entry ${item.level === 'err' ? 'is-err' : item.level === 'warn' ? 'is-warn' : item.level === 'ok' ? 'is-ok' : ''}`;
+    div.innerHTML = `
+      <div class="log-entry-head">
+        <span class="log-tag">[${item.tag}]</span>
+        <span class="log-t">${String(Math.floor(item.t)).padStart(2, '0')}.0s 跳转</span>
+      </div>
+      <div class="log-msg">${item.msg}</div>
+    `;
+    div.addEventListener('click', () => {
+      state.playTime = Math.min(snaps.length - 1, Math.max(0, Math.floor(item.t)));
+      state.mode = 'paused';
+      syncFrameUI();
+    });
+    elRunLogBody.appendChild(div);
+  }
+
+  // 试跑失败时自动切换到日志 Tab，让玩家一眼看清为什么过不了关
+  if (!run.passed && !isFormal) {
+    switchRightTab('logs');
+  }
+}
+
+// ==================== Custom Clean Codex Context Menu (Disable Browser Right-Click) ====================
+function closeCtxMenu() {
+  if (elCtxMenu) elCtxMenu.hidden = true;
+}
+
+function openCtxMenu(clientX, clientY, title, items) {
+  if (!elCtxMenu) return;
+  const rect = elCanvasStage.getBoundingClientRect();
+  elCtxMenu.innerHTML = `<div class="ctx-title">${title}</div>`;
+  for (const it of items) {
+    if (it.sep) {
+      const sep = document.createElement('div');
+      sep.className = 'ctx-sep';
+      elCtxMenu.appendChild(sep);
+      continue;
+    }
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `ctx-item ${it.danger ? 'is-danger' : ''}`;
+    btn.innerHTML = `<span>${it.label}</span>${it.hint ? `<span style="color:var(--text-dim);font-size:10px">${it.hint}</span>` : ''}`;
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeCtxMenu();
+      it.onClick();
+    });
+    elCtxMenu.appendChild(btn);
+  }
+
+  elCtxMenu.hidden = false;
+  const x = Math.min(rect.width - 185, Math.max(8, clientX - rect.left));
+  const y = Math.min(rect.height - elCtxMenu.offsetHeight - 8, Math.max(8, clientY - rect.top));
+  elCtxMenu.style.left = `${x}px`;
+  elCtxMenu.style.top = `${y}px`;
+}
+
+addEventListener('pointerdown', (ev) => {
+  if (elCtxMenu && !elCtxMenu.hidden && !ev.target.closest('#ctx-menu')) {
+    closeCtxMenu();
+  }
+});
+
+// 拦截整个工作台原生右键菜单，并在画布内弹出羊皮纸快捷菜单
+$('.app-shell')?.addEventListener('contextmenu', (ev) => {
+  ev.preventDefault();
+  if (!ev.target.closest('#canvas-stage')) {
+    closeCtxMenu();
+    return;
+  }
+
+  const nodeEl = ev.target.closest('.topo-node');
+  if (nodeEl) {
+    const n = state.design.nodes.find((x) => x.id === nodeEl.dataset.id);
+    if (!n) return;
+    const def = COMPONENT_TYPES[n.type];
+    state.selected = { kind: 'node', id: n.id };
+    $$('.topo-node.is-selected', elNodesLayer).forEach((el) => el.classList.remove('is-selected'));
+    nodeEl.classList.add('is-selected');
+    switchRightTab('inspector');
+    renderInspector();
+
+    const items = [];
+    if (def?.creatable) {
+      items.push({
+        label: '复制同规格节点',
+        hint: `+${formatUsd(getNodeMonthlyCost(n))}`,
+        onClick: () => addComponent(n.type, n.tier, n.x + 24, n.y + 84),
+      });
+    }
+    items.push({
+      label: '断开该节点全部连线',
+      onClick: () => {
+        state.design.edges = state.design.edges.filter((e) => e.from !== n.id && e.to !== n.id);
+        onDesignMutated();
+      },
+    });
+    if (def?.removable) {
+      items.push({ sep: true });
+      items.push({
+        label: '删除此节点',
+        hint: 'Del',
+        danger: true,
+        onClick: () => {
+          state.design.nodes = state.design.nodes.filter((x) => x.id !== n.id);
+          state.design.edges = state.design.edges.filter((e) => e.from !== n.id && e.to !== n.id);
+          state.selected = null;
+          onDesignMutated();
+        },
+      });
+    }
+    openCtxMenu(ev.clientX, ev.clientY, `节点 · ${n.id}`, items);
+    return;
+  }
+
+  const edgeGroup = ev.target.closest('g[data-edge-id]');
+  if (edgeGroup) {
+    const edge = state.design.edges.find((e) => e.id === edgeGroup.dataset.edgeId);
+    if (!edge) return;
+    openCtxMenu(ev.clientX, ev.clientY, `链路 · ${edge.from} -> ${edge.to}`, [
+      {
+        label: edge.cut ? '恢复此网线' : '剪断此网线 (故障注入)',
+        onClick: () => {
+          edge.cut = !edge.cut;
+          onDesignMutated();
+        },
+      },
+      {
+        label: edge.extraLagMs > 0 ? '清除注入延迟' : '注入 +150ms 网络延迟',
+        onClick: () => {
+          edge.extraLagMs = edge.extraLagMs > 0 ? 0 : 150;
+          onDesignMutated();
+        },
+      },
+      { sep: true },
+      {
+        label: '删除此连线',
+        hint: 'Del',
+        danger: true,
+        onClick: () => {
+          state.design.edges = state.design.edges.filter((e) => e.id !== edge.id);
+          state.selected = null;
+          onDesignMutated();
+        },
+      },
+    ]);
+    return;
+  }
+
+  // 空白画布右键：快速添加当前已解锁组件
+  const level = getLevel();
+  const rect = elCanvasStage.getBoundingClientRect();
+  const dropX = ev.clientX - rect.left;
+  const dropY = ev.clientY - rect.top;
+  const firstRunDone = isFirstRunDone(level.id);
+  const availItems = level.palette
+    .filter((p) => p.revealOn !== 'firstRun' || firstRunDone)
+    .map((p) => {
+      const def = COMPONENT_TYPES[p.type];
+      const spec = getTierSpec(p.type, p.defaultTier);
+      return {
+        label: `+ 添加 ${def.name}`,
+        hint: `${spec.label} · ${formatUsd(spec.price)}`,
+        onClick: () => addComponent(p.type, p.defaultTier, dropX, dropY),
+      };
+    });
+  if (availItems.length) {
+    openCtxMenu(ev.clientX, ev.clientY, '画布快捷添加', availItems);
+  }
+});
 
 // Boot
 loadLevel(state.levelId, false);
