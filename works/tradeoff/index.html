@@ -37,6 +37,7 @@
             <span class="budget-sep">/</span>
             <span class="budget-limit" id="budget-limit">软预算 $450/mo</span>
           </div>
+          <button type="button" class="tb-btn tb-ghost" id="btn-tutorial" title="打开交互式新手操作引导">[? 教程]</button>
           <button type="button" class="tb-btn tb-hint" id="btn-hint" aria-expanded="false">
             <span>[提示]</span>
             <span class="hint-dot" id="hint-dot" hidden></span>
@@ -111,6 +112,18 @@
           </svg>
           <div class="nodes-layer" id="nodes-layer"></div>
           <div class="wire-toast" id="wire-toast" hidden></div>
+
+          <!-- 交互式新手引导条（贴底轻量羊皮纸便签，不挡画布中心） -->
+          <div class="tutorial-bar" id="tutorial-bar" hidden>
+            <div class="tut-left">
+              <span class="tut-step-badge" id="tut-step-badge">新手引导 1/6</span>
+              <span class="tut-text" id="tut-text"></span>
+            </div>
+            <div class="tut-actions">
+              <button type="button" class="tb-btn tb-xs tb-ghost" id="tut-next">[下一步]</button>
+              <button type="button" class="tb-btn tb-xs tb-ghost" id="tut-skip">[关闭引导]</button>
+            </div>
+          </div>
         </section>
 
         <!-- 右侧属性检查器 / 实时月账单明细 -->

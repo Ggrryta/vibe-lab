@@ -1226,3 +1226,76 @@ body {
   font-size: 11px;
   color: var(--text-muted);
 }
+
+
+/* ==================== 交互式新手引导条 & 脉冲高亮 ==================== */
+.tutorial-bar {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 14px;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 13px;
+  background: #fbf8f1;
+  border: 1.5px solid var(--ink);
+  border-left: 4px solid var(--red);
+  border-radius: 2px;
+  box-shadow: 4px 4px 0 rgba(35, 31, 26, 0.14);
+}
+.tut-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.tut-step-badge {
+  flex-shrink: 0;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #faf6ee;
+  background: var(--red);
+  padding: 2px 7px;
+  border-radius: 2px;
+  letter-spacing: 0.04em;
+}
+.tut-text {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.tut-text strong {
+  color: var(--blue);
+  font-weight: 700;
+}
+.tut-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+@keyframes codexPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(194, 59, 34, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(194, 59, 34, 0.12);
+  }
+}
+.is-tut-focus {
+  border-color: var(--red) !important;
+  animation: codexPulse 1.4s ease-in-out infinite;
+}
+
+/* 拖拽中提升层级与手感 */
+.topo-node.is-dragging {
+  z-index: 20;
+  cursor: grabbing;
+  box-shadow: 6px 6px 0 rgba(35, 31, 26, 0.22);
+  transition: none !important;
+}

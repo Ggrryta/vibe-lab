@@ -293,6 +293,7 @@ function onDesignMutated() {
   updateSimStatePill();
   renderCanvas();
   renderInspector();
+  checkTutorialAdvance('mutate');
 }
 
 // ==================== Canvas Rendering & Direct Manipulation ====================
@@ -420,37 +421,75 @@ function renderCanvas() {
       ${def.portsOut ? '<div class="node-port port-out" data-port="out" title="拖出连线"></div>' : ''}
     `;
 
-    // Node select & drag
+    // Node select & smooth 60fps drag (DO NOT call renderCanvas() inside pointerdown!)
     el.addEventListener('pointerdown', (ev) => {
       if (ev.target.classList.contains('node-port')) return;
       ev.stopPropagation();
+
+      // Lightweight selection update without destroying DOM nodes
       state.selected = { kind: 'node', id: n.id };
-      renderCanvas();
+      $$('.topo-node.is-selected', elNodesLayer).forEach((nodeEl) => nodeEl.classList.remove('is-selected'));
+      $$('.edge-path.is-selected', elEdgesGroup).forEach((pathEl) => pathEl.classList.remove('is-selected'));
+      el.classList.add('is-selected');
       renderInspector();
+      checkTutorialAdvance('select_node');
 
       const startX = ev.clientX;
       const startY = ev.clientY;
       const origX = n.x;
       const origY = n.y;
+      const stageRect = elCanvasStage.getBoundingClientRect();
+      const maxX = Math.max(24, stageRect.width - NODE_W - 12);
+      const maxY = Math.max(24, stageRect.height - NODE_H - 12);
       let moved = false;
+
+      if (typeof el.setPointerCapture === 'function') {
+        try {
+          el.setPointerCapture(ev.pointerId);
+        } catch {
+          // ignore
+        }
+      }
 
       const onMove = (me) => {
         const dx = me.clientX - startX;
         const dy = me.clientY - startY;
-        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+        if (!moved && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
+          moved = true;
+          el.classList.add('is-dragging');
+        }
         if (!moved) return;
-        n.x = Math.max(12, snap(origX + dx));
-        n.y = Math.max(12, snap(origY + dy));
+        n.x = Math.min(maxX, Math.max(12, origX + dx));
+        n.y = Math.min(maxY, Math.max(12, origY + dy));
         el.style.left = `${n.x}px`;
         el.style.top = `${n.y}px`;
         renderEdgesOnly();
       };
-      const onUp = () => {
+
+      const onUp = (ue) => {
         removeEventListener('pointermove', onMove);
         removeEventListener('pointerup', onUp);
+        removeEventListener('pointercancel', onUp);
+        if (typeof el.releasePointerCapture === 'function') {
+          try {
+            el.releasePointerCapture(ue.pointerId);
+          } catch {
+            // ignore
+          }
+        }
+        el.classList.remove('is-dragging');
+        if (moved) {
+          n.x = Math.min(maxX, Math.max(12, snap(n.x)));
+          n.y = Math.min(maxY, Math.max(12, snap(n.y)));
+          el.style.left = `${n.x}px`;
+          el.style.top = `${n.y}px`;
+          renderEdgesOnly();
+          renderTrafficPulses();
+        }
       };
       addEventListener('pointermove', onMove);
       addEventListener('pointerup', onUp);
+      addEventListener('pointercancel', onUp);
     });
 
     // Port wiring drag
@@ -1083,6 +1122,7 @@ function runTrial() {
 
   syncFrameUI();
   startPlaybackLoop();
+  checkTutorialAdvance('trial');
 }
 
 function runFormalJudge() {
@@ -1112,6 +1152,7 @@ function runFormalJudge() {
 
   syncFrameUI();
   openSettlementDrawer(result);
+  checkTutorialAdvance('judge');
 }
 
 // ==================== V4 Settlement & MoneyCurve Drawer ====================
@@ -1435,5 +1476,155 @@ addEventListener('keydown', (ev) => {
   }
 });
 
+// ==================== Interactive Onboarding Tutorial (6 Steps) ====================
+const TUTORIAL_DONE_KEY = 'tradeoff:tutorial:done:v1';
+const elTutorialBar = $('#tutorial-bar');
+const elTutStepBadge = $('#tut-step-badge');
+const elTutText = $('#tut-text');
+const elTutNext = $('#tut-next');
+const elTutSkip = $('#tut-skip');
+const elBtnTutorial = $('#btn-tutorial');
+
+const tutorial = {
+  active: false,
+  step: 0,
+};
+
+const TUTORIAL_STEPS = [
+  {
+    text: '<strong>第 1 步 · 先看它怎么崩</strong>：别急着改架构，先点上方 <strong>[&gt; 试跑]</strong>，亲眼看看这台 $50 一体机在早高峰和 35s 重启时是怎么崩溃的。',
+    focus: '#btn-trial',
+  },
+  {
+    text: '<strong>第 2 步 · 拆掉单点瓶颈</strong>：10s 过载、35s 单机重启全站断网！现在左侧已解锁「负载均衡」。先点中画布上的 <strong>box-1</strong>，按键盘 <strong>Delete</strong>（或在右侧点删除）拆掉一体机。',
+    focus: '#palette-list',
+  },
+  {
+    text: '<strong>第 3 步 · 摆放分离架构</strong>：点击或拖入左侧组件，在画布摆出 <strong>1 台负载均衡 (LB)</strong> + <strong>至少 2 台应用服务器 (App)</strong> + <strong>1 台数据库主库 (DB-M)</strong>。节点可自由拖拽摆放。',
+    focus: '#palette-list',
+  },
+  {
+    text: '<strong>第 4 步 · 拖拽端口连线</strong>：按住节点<strong>右侧圆点</strong>拖到下游节点松手即可连线！请按 <strong>Client → LB → 每台 App → DB主库</strong> 全部连通（点连线可剪断或加延迟）。',
+    focus: '#canvas-stage',
+  },
+  {
+    text: '<strong>第 5 步 · 调规格与控预算</strong>：点击画布上任意节点，在右侧检查器调整规格（如 DB-M、LB 健康检查）。算一笔账：单台 App 重启时，剩余 App 能否扛住 1,500 QPS 且总价 ≤ $450？',
+    focus: '#budget-meter',
+  },
+  {
+    text: '<strong>第 6 步 · 提交正式判题</strong>：架构就绪！点击上方 <strong>[&gt;&gt; 正式判题]</strong> 用 3 组随机种子验收。超预算也能过关（拿「达标」），预算内低延迟可盖「资深 / 极限」朱砂印章！',
+    focus: '#btn-judge',
+  },
+];
+
+function clearTutorialFocus() {
+  $$('.is-tut-focus').forEach((el) => el.classList.remove('is-tut-focus'));
+}
+
+function renderTutorial() {
+  clearTutorialFocus();
+  if (!tutorial.active) {
+    elTutorialBar.hidden = true;
+    return;
+  }
+  const s = TUTORIAL_STEPS[tutorial.step];
+  if (!s) {
+    closeTutorial(true);
+    return;
+  }
+  elTutorialBar.hidden = false;
+  elTutStepBadge.textContent = `新手引导 ${tutorial.step + 1}/${TUTORIAL_STEPS.length}`;
+  elTutText.innerHTML = s.text;
+  elTutNext.textContent = tutorial.step === TUTORIAL_STEPS.length - 1 ? '[完成]' : '[下一步]';
+  if (s.focus) {
+    const target = $(s.focus);
+    if (target) target.classList.add('is-tut-focus');
+  }
+}
+
+function openTutorial(step = 0) {
+  tutorial.active = true;
+  tutorial.step = step;
+  renderTutorial();
+}
+
+function closeTutorial(markDone = true) {
+  tutorial.active = false;
+  clearTutorialFocus();
+  elTutorialBar.hidden = true;
+  if (markDone) {
+    try {
+      localStorage.setItem(TUTORIAL_DONE_KEY, '1');
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function hasBasicDistributedTopology() {
+  if (!state.design) return false;
+  const nodes = state.design.nodes;
+  const hasLb = nodes.some((n) => n.type === 'lb');
+  const appCount = nodes.filter((n) => n.type === 'app').length;
+  const hasDb = nodes.some((n) => n.type === 'db_primary');
+  return hasLb && appCount >= 2 && hasDb;
+}
+
+function isBasicTopologyWired() {
+  if (!hasBasicDistributedTopology()) return false;
+  const byId = new Map(state.design.nodes.map((n) => [n.id, n]));
+  const edges = state.design.edges.filter((e) => !e.cut);
+  const clientToLb = edges.some((e) => byId.get(e.from)?.type === 'client' && byId.get(e.to)?.type === 'lb');
+  const lbToApps = new Set(
+    edges.filter((e) => byId.get(e.from)?.type === 'lb' && byId.get(e.to)?.type === 'app').map((e) => e.to)
+  );
+  const appsToDb = new Set(
+    edges.filter((e) => byId.get(e.from)?.type === 'app' && byId.get(e.to)?.type === 'db_primary').map((e) => e.from)
+  );
+  let connectedApps = 0;
+  for (const id of lbToApps) {
+    if (appsToDb.has(id)) connectedApps++;
+  }
+  return clientToLb && connectedApps >= 2;
+}
+
+function checkTutorialAdvance(trigger) {
+  if (!tutorial.active) return;
+  if (tutorial.step === 0 && trigger === 'trial') {
+    tutorial.step = 1;
+    renderTutorial();
+  } else if (tutorial.step === 1 && (!state.design.nodes.some((n) => n.type === 'box') || hasBasicDistributedTopology())) {
+    tutorial.step = hasBasicDistributedTopology() ? 3 : 2;
+    renderTutorial();
+  } else if (tutorial.step === 2 && hasBasicDistributedTopology()) {
+    tutorial.step = isBasicTopologyWired() ? 4 : 3;
+    renderTutorial();
+  } else if (tutorial.step === 3 && isBasicTopologyWired()) {
+    tutorial.step = 4;
+    renderTutorial();
+  } else if (tutorial.step === 4 && trigger === 'select_node' && state.selected?.id && state.selected.id !== 'client-1') {
+    tutorial.step = 5;
+    renderTutorial();
+  } else if (trigger === 'judge') {
+    closeTutorial(true);
+  }
+}
+
+elBtnTutorial?.addEventListener('click', () => {
+  if (tutorial.active) closeTutorial(false);
+  else openTutorial(0);
+});
+elTutNext?.addEventListener('click', () => {
+  if (tutorial.step >= TUTORIAL_STEPS.length - 1) closeTutorial(true);
+  else {
+    tutorial.step++;
+    renderTutorial();
+  }
+});
+elTutSkip?.addEventListener('click', () => closeTutorial(true));
+
 // Boot
 loadLevel(state.levelId, false);
+if (state.levelId === '1-1' && !localStorage.getItem(TUTORIAL_DONE_KEY)) {
+  openTutorial(0);
+}
