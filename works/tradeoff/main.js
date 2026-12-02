@@ -21,7 +21,17 @@ import {
   saveClearResult,
   isLevelUnlocked,
   getInheritedDesign,
+  saveCodeDraft,
+  getSavedCodeDraft,
+  saveCodeClear,
+  isCodeCleared,
 } from '../../src/tradeoff/storage.js';
+import {
+  GO_QUEST_1_S1,
+  GO_LRU_TEMPLATE,
+  GO_LRU_REFERENCE,
+  judgeGoLru,
+} from '../../src/tradeoff/goLruJudge.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -769,7 +779,7 @@ function renderInspector() {
     if (ctrlAllowed('app_conn_reuse')) {
       html += `
         <label class="toggle-row">
-          <span>连接复用 (+10% 吞吐)</span>
+          <span>连接复用 (+55% 吞吐)</span>
           <input type="checkbox" id="cfg-app-reuse" ${node.config.connReuse ? 'checked' : ''} />
         </label>`;
     }
@@ -859,6 +869,15 @@ function renderInspector() {
           <input type="checkbox" id="cfg-cache-salt" ${(node.config.hotKeySalt || 1) >= 2 ? 'checked' : ''} />
         </label>`;
     }
+    const lruCleared = isCodeCleared('1-S1');
+    if (lruCleared) {
+      html += `
+        <label class="toggle-row">
+          <span>使用我的 Go 实现 [GO · 自实现]</span>
+          <input type="checkbox" id="cfg-cache-go-lru" ${node.config.customGoLru ? 'checked' : ''} />
+        </label>`;
+    }
+    html += `<button type="button" class="tb-btn tb-xs tb-go-btn" id="btn-insp-open-go">${lruCleared ? '[编辑 Go 实现 · 1-S1 O(1)]' : '[打开 Go 实现 · 1-S1 手写 LRU]'}</button>`;
     html += `</div>`;
   }
 
@@ -906,6 +925,13 @@ function renderInspector() {
   $('#cfg-lb-hc')?.addEventListener('change', (ev) => {
     node.config.healthCheck = ev.target.checked;
     onDesignMutated();
+  });
+  $('#cfg-cache-go-lru')?.addEventListener('change', (ev) => {
+    node.config.customGoLru = ev.target.checked;
+    onDesignMutated();
+  });
+  $('#btn-insp-open-go')?.addEventListener('click', () => {
+    openCodeBranchPanel();
   });
   $('#cfg-lb-algo')?.addEventListener('change', (ev) => {
     node.config.algorithm = ev.target.value;
@@ -1385,6 +1411,40 @@ function openDagModal() {
       });
     }
     container.appendChild(div);
+  }
+
+  // Render Layer 2 Go Code Branch node (1-S1) hung below 1-2
+  const parent12 = byId.get('1-2');
+  if (parent12) {
+    const goX = parent12.dagPos.x;
+    const goY = 250;
+    const goCleared = isCodeCleared('1-S1', progress);
+    const goLine = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    goLine.setAttribute('d', `M ${parent12.dagPos.x + 74} ${parent12.dagPos.y + 72} L ${goX + 74} ${goY}`);
+    goLine.setAttribute('fill', 'none');
+    goLine.setAttribute('stroke', goCleared ? '#2E6F4E' : '#1E4D7B');
+    goLine.setAttribute('stroke-width', '2');
+    goLine.setAttribute('stroke-dasharray', '4 4');
+    svg.appendChild(goLine);
+
+    const goDiv = document.createElement('div');
+    goDiv.className = `dag-node is-code-branch ${goCleared ? 'is-cleared' : ''}`;
+    goDiv.style.left = `${goX}px`;
+    goDiv.style.top = `${goY}px`;
+    goDiv.innerHTML = `
+      <div class="dag-node-code">
+        <span>1-S1 GO</span>
+        <span>${goCleared ? '[O(1) 通过]' : '[代码支线]'}</span>
+      </div>
+      <div class="dag-node-name">手写 LRU 缓存</div>
+      <div class="dag-node-meta">永不阻塞主线 · 解锁自实现</div>
+    `;
+    goDiv.addEventListener('click', () => {
+      elDagModal.hidden = true;
+      if (state.levelId !== '1-2') loadLevel('1-2', false);
+      openCodeBranchPanel();
+    });
+    container.appendChild(goDiv);
   }
 
   elDagModal.hidden = false;
@@ -1930,7 +1990,126 @@ $('.app-shell')?.addEventListener('contextmenu', (ev) => {
   }
 });
 
+// ==================== V5 Layer 2 Go Code Branch (1-S1 LRU) ====================
+const elCodePanel = $('#code-split-panel');
+const elCodeBrief = $('#code-brief-strip');
+const elCodeGutter = $('#code-gutter');
+const elCodeTextarea = $('#code-textarea');
+const elCodeSummary = $('#code-result-summary');
+const elCodeMetrics = $('#code-metrics-row');
+const elCodeTests = $('#code-tests-list');
+const elBtnGoBranch = $('#btn-open-go-branch');
+
+function syncGoBranchBadge() {
+  if (!elBtnGoBranch) return;
+  const cleared = isCodeCleared('1-S1');
+  elBtnGoBranch.classList.toggle('is-cleared', cleared);
+  elBtnGoBranch.textContent = cleared ? '[GO · 1-S1 已通关]' : '[GO · 1-S1 LRU]';
+}
+
+function updateCodeGutter() {
+  if (!elCodeTextarea || !elCodeGutter) return;
+  const lineCount = Math.max(1, elCodeTextarea.value.split('\n').length);
+  let nums = '';
+  for (let i = 1; i <= lineCount; i++) nums += `${i}\n`;
+  elCodeGutter.textContent = nums;
+}
+
+function openCodeBranchPanel() {
+  if (!elCodePanel) return;
+  elCodeBrief.textContent = GO_QUEST_1_S1.brief;
+  const saved = getSavedCodeDraft('1-S1');
+  elCodeTextarea.value = saved || GO_LRU_TEMPLATE;
+  updateCodeGutter();
+  elCodePanel.hidden = false;
+}
+
+function closeCodeBranchPanel() {
+  if (elCodePanel) elCodePanel.hidden = true;
+}
+
+elCodeTextarea?.addEventListener('input', () => {
+  updateCodeGutter();
+  saveCodeDraft('1-S1', elCodeTextarea.value);
+});
+elCodeTextarea?.addEventListener('scroll', () => {
+  if (elCodeGutter) elCodeGutter.scrollTop = elCodeTextarea.scrollTop;
+});
+elCodeTextarea?.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Tab') {
+    ev.preventDefault();
+    const s = elCodeTextarea.selectionStart;
+    const e = elCodeTextarea.selectionEnd;
+    elCodeTextarea.value = elCodeTextarea.value.slice(0, s) + '\t' + elCodeTextarea.value.slice(e);
+    elCodeTextarea.selectionStart = elCodeTextarea.selectionEnd = s + 1;
+    updateCodeGutter();
+    saveCodeDraft('1-S1', elCodeTextarea.value);
+  }
+});
+
+$('#btn-open-go-branch')?.addEventListener('click', openCodeBranchPanel);
+$('#btn-code-close')?.addEventListener('click', closeCodeBranchPanel);
+$('#btn-code-reset')?.addEventListener('click', () => {
+  elCodeTextarea.value = GO_LRU_TEMPLATE;
+  updateCodeGutter();
+  saveCodeDraft('1-S1', elCodeTextarea.value);
+});
+$('#btn-code-ref')?.addEventListener('click', () => {
+  elCodeTextarea.value = GO_LRU_REFERENCE;
+  updateCodeGutter();
+  saveCodeDraft('1-S1', elCodeTextarea.value);
+});
+$('#btn-code-run')?.addEventListener('click', () => {
+  const src = elCodeTextarea.value;
+  saveCodeDraft('1-S1', src);
+  const res = judgeGoLru(src);
+
+  elCodeSummary.className = `code-result-summary ${res.passed ? 'is-pass' : 'is-fail'}`;
+  elCodeSummary.textContent = res.summary;
+
+  if (res.avgSteps > 0) {
+    elCodeMetrics.hidden = false;
+    elCodeMetrics.innerHTML = `
+      <div class="code-metric-pill ${res.passed ? 'is-good' : 'is-bad'}">
+        <span class="cm-k">算法复杂度</span>
+        <span class="cm-v">${res.complexity}</span>
+      </div>
+      <div class="code-metric-pill ${res.passed ? 'is-good' : 'is-bad'}">
+        <span class="cm-k">step-v1 均摊步数</span>
+        <span class="cm-v">${res.avgSteps} steps/op</span>
+      </div>
+      <div class="code-metric-pill ${res.passed ? 'is-good' : 'is-bad'}">
+        <span class="cm-k">单次缓存耗时</span>
+        <span class="cm-v">${res.cacheLatencyMs} ms</span>
+      </div>
+      <div class="code-metric-pill ${res.passed ? 'is-good' : 'is-bad'}">
+        <span class="cm-k">接入 1-2 全链路 p99</span>
+        <span class="cm-v">${res.simP99Ms.toFixed(1)} ms</span>
+      </div>
+    `;
+  } else {
+    elCodeMetrics.hidden = true;
+  }
+
+  elCodeTests.innerHTML = (res.tests || [])
+    .map(
+      (t) => `
+      <li class="code-test-row ${t.pass ? '' : 'is-fail'}">
+        <span>[${t.pass ? 'PASS' : 'FAIL'}] ${t.name}</span>
+        <span class="code-test-detail">${t.detail}</span>
+      </li>`
+    )
+    .join('');
+
+  if (res.passed) {
+    saveCodeClear('1-S1', src, res);
+    syncGoBranchBadge();
+    renderInspector();
+  }
+});
+
 // Boot
+syncGoBranchBadge();
 loadLevel(state.levelId, false);
 if (state.levelId === '1-1' && !localStorage.getItem(TUTORIAL_DONE_KEY)) {
   openTutorial(0);

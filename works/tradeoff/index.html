@@ -18,6 +18,7 @@
         <div class="topbar-left">
           <a class="tb-btn tb-ghost" href="../../" title="返回 3D 星海地图">[&lt;- 星海]</a>
           <button type="button" class="tb-btn" id="btn-chapter-dag">[CH.01 关卡图]</button>
+          <button type="button" class="tb-btn tb-go-btn" id="btn-open-go-branch" title="第二层 Go 代码支线：1-S1 手写 O(1) LRU 缓存">[GO · 1-S1 LRU]</button>
           <span class="level-badge" id="level-code">1-1</span>
           <h1 class="level-title" id="level-name">周一早上</h1>
           <span class="problem-tag" id="problem-tag" hidden>容量问题</span>
@@ -237,6 +238,37 @@
         <button type="button" class="tb-btn tb-xs" id="settle-close">[关闭]</button>
       </div>
       <div class="drawer-body" id="settlement-body"></div>
+    </aside>
+
+    <!-- V5 第二层 Go 代码支线内嵌分屏（左 40% 只读运行画布 + 右 60% 羊皮纸护眼编辑器） -->
+    <aside class="code-split-panel" id="code-split-panel" hidden>
+      <div class="code-split-head">
+        <div class="code-head-left">
+          <span class="code-badge">GO · 1-S1</span>
+          <span class="code-title">手写 O(1) LRU 缓存 · <code>cache.evictor.v1</code></span>
+        </div>
+        <div class="code-head-actions">
+          <button type="button" class="tb-btn tb-xs tb-ghost" id="btn-code-reset">[重置 O(n) 模板]</button>
+          <button type="button" class="tb-btn tb-xs" id="btn-code-ref">[载入 O(1) 参考解]</button>
+          <button type="button" class="tb-btn tb-xs tb-primary" id="btn-code-run">[&gt;&gt; 单测 &amp; 接入模拟器验收]</button>
+          <button type="button" class="tb-btn tb-xs tb-ghost" id="btn-code-close">[返回架构画布]</button>
+        </div>
+      </div>
+
+      <div class="code-brief-strip" id="code-brief-strip"></div>
+
+      <div class="code-editor-wrap">
+        <div class="code-gutter" id="code-gutter" aria-hidden="true">1</div>
+        <textarea class="code-textarea" id="code-textarea" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+      </div>
+
+      <div class="code-result-dock" id="code-result-dock">
+        <div class="code-result-summary" id="code-result-summary">
+          点击上方 [&gt;&gt; 单测 &amp; 接入模拟器验收]，观察 O(n) 切片扫描 vs O(1) 双向链表在 5,000 QPS 下的真实 p99 延迟差异。
+        </div>
+        <div class="code-metrics-row" id="code-metrics-row" hidden></div>
+        <ul class="code-tests-list" id="code-tests-list"></ul>
+      </div>
     </aside>
 
     <!-- V2 章节关卡图（DAG 视图） -->

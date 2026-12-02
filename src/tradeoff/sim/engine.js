@@ -473,20 +473,23 @@ export function runSimulation(level, design, seed) {
             let worstCacheLat = 1.0;
             for (const c of caches) {
               const spec = getTierSpec('cache', c.tier);
-              const u = opsPerCache / spec.capacity;
-              const cLat = queueingLatencyMs(spec.baseLatencyMs, u, timeoutMs);
+              const isGo = !!c.config?.customGoLru;
+              const effCap = isGo ? spec.capacity * 1.18 : spec.capacity;
+              const effBaseLat = isGo ? 0.6 : spec.baseLatencyMs;
+              const u = opsPerCache / effCap;
+              const cLat = queueingLatencyMs(effBaseLat, u, timeoutMs);
               worstCacheLat = Math.max(worstCacheLat, cLat);
               if (u > 1.0) {
-                secAvailability *= Math.max(0.2, spec.capacity / opsPerCache);
-                recordFailure('OVERLOAD_CACHE', '缓存节点过载', `${c.id} 请求量 ${Math.round(opsPerCache)} ops/s 超过上限 ${spec.capacity}。`, t);
+                secAvailability *= Math.max(0.2, effCap / opsPerCache);
+                recordFailure('OVERLOAD_CACHE', '缓存节点过载', `${c.id} 请求量 ${Math.round(opsPerCache)} ops/s 超过上限 ${Math.round(effCap)}。`, t);
               }
               nodeMetrics[c.id] = {
                 util: u,
                 qps: Math.round(opsPerCache),
-                queueDepth: u > 1 ? Math.round((u - 1) * spec.capacity) : 0,
+                queueDepth: u > 1 ? Math.round((u - 1) * effCap) : 0,
                 status: u > 0.98 ? 'overload' : u > 0.85 ? 'warn' : 'ok',
                 hitRate,
-                note: `${Math.round(u * 100)}% · hit ${Math.round(hitRate * 100)}%`,
+                note: `${Math.round(u * 100)}% · hit ${Math.round(hitRate * 100)}%${isGo ? ' · GO' : ''}`,
               };
             }
             cacheLatAvg = worstCacheLat;

@@ -17,7 +17,7 @@ function loadState() {
   } catch {
     // ignore
   }
-  return { cleared: {}, firstRunDone: {} };
+  return { cleared: {}, firstRunDone: {}, codeCleared: {}, codeDrafts: {} };
 }
 
 function saveState(state) {
@@ -68,4 +68,33 @@ export function getInheritedDesign(level, progress = loadState()) {
   const parent = progress.cleared[level.serialParent];
   if (!parent?.lastDesign) return null;
   return JSON.parse(JSON.stringify(parent.lastDesign));
+}
+
+export function saveCodeDraft(questId, source) {
+  const state = loadState();
+  if (!state.codeDrafts) state.codeDrafts = {};
+  state.codeDrafts[questId] = source;
+  saveState(state);
+}
+
+export function getSavedCodeDraft(questId) {
+  return loadState().codeDrafts?.[questId] || null;
+}
+
+export function saveCodeClear(questId, source, metrics) {
+  const state = loadState();
+  if (!state.codeCleared) state.codeCleared = {};
+  if (!state.codeDrafts) state.codeDrafts = {};
+  state.codeDrafts[questId] = source;
+  state.codeCleared[questId] = {
+    complexity: metrics.complexity,
+    avgSteps: metrics.avgSteps,
+    simP99Ms: metrics.simP99Ms,
+    clearedAt: Date.now(),
+  };
+  saveState(state);
+}
+
+export function isCodeCleared(questId, progress = loadState()) {
+  return !!progress.codeCleared?.[questId];
 }

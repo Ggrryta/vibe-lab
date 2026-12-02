@@ -1149,7 +1149,7 @@ body {
 .dag-canvas {
   position: relative;
   width: 100%;
-  height: 320px;
+  height: 356px;
   background-color: var(--bg-canvas);
   background-image:
     linear-gradient(to right, rgba(140, 122, 96, 0.16) 1px, transparent 1px),
@@ -1497,4 +1497,232 @@ body {
   font-size: 11.5px;
   line-height: 1.45;
   color: var(--ink);
+}
+
+
+/* ==================== V5 第二层 Go 代码支线分屏 (60% 暖纸护眼编辑器) ==================== */
+.tb-go-btn {
+  border-color: var(--blue);
+  color: var(--blue);
+  background: var(--blue-soft);
+  font-weight: 600;
+}
+.tb-go-btn:hover {
+  background: var(--blue) !important;
+  color: #faf6ee !important;
+}
+.tb-go-btn.is-cleared {
+  border-color: var(--green);
+  color: var(--green);
+  background: var(--green-soft);
+}
+
+.code-split-panel {
+  position: fixed;
+  top: 48px;
+  right: 0;
+  bottom: 0;
+  width: min(60vw, 880px);
+  min-width: 560px;
+  z-index: 45;
+  background: #f8f3e9;
+  border-left: 2px solid var(--ink);
+  box-shadow: -12px 0 36px rgba(35, 31, 26, 0.22);
+  display: flex;
+  flex-direction: column;
+}
+.code-split-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border-strong);
+  flex-shrink: 0;
+}
+.code-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.code-badge {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 2px;
+  background: var(--blue);
+  color: #faf6ee;
+  flex-shrink: 0;
+}
+.code-title {
+  font-family: var(--serif);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.code-title code {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.code-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.code-brief-strip {
+  padding: 8px 14px;
+  background: #fbf8f1;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink);
+  flex-shrink: 0;
+}
+.code-editor-wrap {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  background: #fbf8f0;
+  border-bottom: 1.5px solid var(--ink);
+  overflow: hidden;
+}
+.code-gutter {
+  padding: 12px 8px 12px 0;
+  background: #efe7d8;
+  border-right: 1px solid var(--border);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.58;
+  color: var(--text-dim);
+  text-align: right;
+  white-space: pre;
+  overflow: hidden;
+  user-select: none;
+}
+.code-textarea {
+  width: 100%;
+  height: 100%;
+  padding: 12px 14px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: #231f1a;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.58;
+  tab-size: 4;
+  white-space: pre;
+  overflow: auto;
+}
+.code-result-dock {
+  height: 215px;
+  flex-shrink: 0;
+  padding: 10px 14px;
+  background: var(--bg-panel);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+.code-result-summary {
+  padding: 7px 10px;
+  border-radius: 2px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elev);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.code-result-summary.is-pass {
+  border-color: var(--green);
+  background: #eef6f0;
+  color: #1c4b33;
+  font-weight: 600;
+}
+.code-result-summary.is-fail {
+  border-color: var(--red);
+  background: #fcece8;
+  color: #8f2614;
+  font-weight: 600;
+}
+.code-metrics-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.code-metric-pill {
+  padding: 5px 8px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  font-family: var(--mono);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.code-metric-pill .cm-k {
+  font-size: 9.5px;
+  color: var(--text-dim);
+}
+.code-metric-pill .cm-v {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.code-metric-pill.is-good .cm-v {
+  color: var(--green);
+}
+.code-metric-pill.is-bad .cm-v {
+  color: var(--red);
+}
+.code-tests-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.code-test-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 8px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--green);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.code-test-row.is-fail {
+  border-left-color: var(--red);
+  background: #fcece8;
+}
+.code-test-detail {
+  color: var(--text-muted);
+  font-size: 10.5px;
+  text-align: right;
+}
+
+/* DAG 视图中的 Go 代码支线节点 */
+.dag-node.is-code-branch {
+  border-style: dashed;
+  border-color: var(--blue);
+  background: #eef4fa;
+}
+.dag-node.is-code-branch.is-cleared {
+  border-style: solid;
+  border-color: var(--green);
+  background: #eef6f0;
 }
