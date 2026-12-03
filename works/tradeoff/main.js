@@ -1758,6 +1758,7 @@ function renderRunLogs(run, isFormal = false, judgeResult = null) {
           t: s.t,
           level: 'err',
           tag: 'NODE DOWN',
+          nodeId: nid,
           msg: `${nid} 离线（${nm.note || '宕机/重启'}），其余节点需接管流量`,
         });
       } else if (nm.status === 'overload' && !seenOverload.has(nid)) {
@@ -1766,6 +1767,7 @@ function renderRunLogs(run, isFormal = false, judgeResult = null) {
           t: s.t,
           level: 'err',
           tag: 'OVERLOAD',
+          nodeId: nid,
           msg: `${nid} 过载：利用率 ${Math.round(nm.util * 100)}%（吞吐 ${nm.qps.toLocaleString()} QPS，积压 ${nm.queueDepth}）`,
         });
       }
@@ -1789,6 +1791,32 @@ function renderRunLogs(run, isFormal = false, judgeResult = null) {
       tag: run.failure.tag,
       msg: run.failure.message,
     });
+  }
+
+  // Surface real DES single-request violation traces (up to 4 representative samples)
+  if (Array.isArray(run.traces) && run.traces.length > 0) {
+    const shown = [];
+    const seenKinds = { RYW: 0, MONOTONIC: 0 };
+    for (const tr of run.traces) {
+      const k = tr.kind || 'RYW';
+      if ((seenKinds[k] || 0) < 2 && shown.length < 4) {
+        seenKinds[k] = (seenKinds[k] || 0) + 1;
+        shown.push(tr);
+      }
+    }
+    for (const tr of shown) {
+      const desc =
+        tr.kind === 'RYW'
+          ? `用户#${tr.userId} 写入 v${tr.expectedLsn} 后读到 ${tr.nodeId} 旧版本 v${tr.actualLsn} (lag ${tr.lagMs}ms)`
+          : `用户#${tr.userId} 已见 v${tr.expectedLsn} 后落到 ${tr.nodeId} 退回 v${tr.actualLsn} (lag ${tr.lagMs}ms)`;
+      entries.push({
+        t: tr.t,
+        level: 'err',
+        tag: `TRACE · ${tr.kind}`,
+        nodeId: tr.nodeId,
+        msg: `${desc}\n路径: ${tr.path}`,
+      });
+    }
   }
 
   const failedGates = (run.gateResults || []).filter((g) => !g.pass);
@@ -1820,16 +1848,21 @@ function renderRunLogs(run, isFormal = false, judgeResult = null) {
   for (const item of entries) {
     const div = document.createElement('div');
     div.className = `log-entry ${item.level === 'err' ? 'is-err' : item.level === 'warn' ? 'is-warn' : item.level === 'ok' ? 'is-ok' : ''}`;
+    const safeMsg = String(item.msg).replace(/\n/g, '<br>');
     div.innerHTML = `
       <div class="log-entry-head">
         <span class="log-tag">[${item.tag}]</span>
         <span class="log-t">${String(Math.floor(item.t)).padStart(2, '0')}.0s 跳转</span>
       </div>
-      <div class="log-msg">${item.msg}</div>
+      <div class="log-msg">${safeMsg}</div>
     `;
     div.addEventListener('click', () => {
       state.playTime = Math.min(snaps.length - 1, Math.max(0, Math.floor(item.t)));
       state.mode = 'paused';
+      if (item.nodeId && state.design.nodes.some((n) => n.id === item.nodeId)) {
+        state.selected = { kind: 'node', id: item.nodeId };
+        renderCanvas();
+      }
       syncFrameUI();
     });
     elRunLogBody.appendChild(div);

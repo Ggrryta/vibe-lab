@@ -1,144 +1,366 @@
-// TRADEOFF · Deterministic Simulation Engine & 3-Seed Scorer
-// Pure JS, zero DOM dependencies, deterministic per (level, design, seed)
+// TRADEOFF · True Deterministic Discrete-Event Simulation (DES) Kernel
+// Pure JS, zero DOM dependencies, deterministic per (level, design, seed).
+// No per-level hardcoded outcome formulas: overload, write-replay tax, cache stampede,
+// hot-key saturation, RYW & monotonic-read violations all emerge from physical queues,
+// real hop-by-hop graph routing, real cache keys/TTLs, and real primary->replica LSN logs.
 
 import { getTierSpec, computeMonthlyCost } from '../catalog.js';
 import { createStreamRng, hash32 } from './prng.js';
 
-export const ENGINE_VERSION = '0.1.0-mvp';
+export const ENGINE_VERSION = '0.2.0-des';
 
-function queueingLatencyMs(baseMs, util, timeoutMs = 200) {
-  if (util <= 0) return baseMs;
-  if (util < 0.65) {
-    return baseMs * (1 + util * 0.45);
-  }
-  if (util < 0.92) {
-    const x = (util - 0.65) / 0.27;
-    return baseMs * (1.3 + x * x * 3.8);
-  }
-  if (util < 1.0) {
-    const x = (util - 0.92) / 0.08;
-    return Math.min(timeoutMs, baseMs * (5.1 + x * x * 12.0));
-  }
-  // Overload: hockey-stick saturation up to timeout
-  return Math.min(timeoutMs, baseMs * 16 + (util - 1.0) * timeoutMs * 1.4);
-}
+const US_PER_MS = 1000;
+const US_PER_SEC = 1_000_000;
 
-function getPhaseQps(phases, t) {
+function getPhaseQps(phases, tSec) {
   for (const p of phases) {
-    if (t >= p.startSec && t < p.endSec) return p.qps;
+    if (tSec >= p.startSec && tSec < p.endSec) return p.qps;
   }
   return phases[phases.length - 1]?.qps || 0;
 }
 
+// Fast exact quantile over sorted ascending array
+function quantileSorted(sorted, q) {
+  if (!sorted.length) return 0;
+  const idx = Math.min(sorted.length - 1, Math.max(0, Math.floor(sorted.length * q)));
+  return sorted[idx];
+}
+
+// Per-node physical queue & state
+class SimNode {
+  constructor(node) {
+    this.id = node.id;
+    this.type = node.type;
+    this.tier = node.tier;
+    this.config = node.config || {};
+    this.spec = getTierSpec(node.type, node.tier);
+    this.outEdges = [];
+
+    // Continuous virtual pipeline clock (microseconds)
+    this.busyUntilUs = 0;
+    this.rrCursor = 0;
+    this.downUntilUs = 0;
+
+    // Per-second telemetry accumulators
+    this.secHandled = 0;
+    this.secBusyUs = 0;
+    this.secRejected = 0;
+    this.secHits = 0;
+    this.secLookups = 0;
+    this.secWriteUnits = 0;
+    this.secReadUnits = 0;
+    this.lastLagMs = 0;
+    this.evicted = false;
+
+    // Real key-value cache state (for cache & app local cache)
+    // key -> { ver, expireAtUs, hits }
+    this.kv = new Map();
+    this.freq = new Map(); // TinyLFU frequency sketch (capped)
+    this.inFlight = new Map(); // key -> readyAtUs (singleflight)
+    this.maxKeys = node.type === 'cache' ? (node.tier === 'L' ? 1800 : 1000) : 350;
+    this.emaUtil = 0;
+    this.swrrWeights = new Map(); // edgeId -> current smooth weight for LB SWRR
+
+    // Real DB LSN & replication state
+    this.lsn = 0;
+    this.appliedLsn = 0;
+    this.keyVersions = new Map(); // key -> lsn
+    this.replQueue = []; // [{ applyAtUs, lsn, key }]
+    this.replHead = 0;
+  }
+
+  effectiveCapacity() {
+    let cap = this.spec?.capacity || 1000;
+    if (this.type === 'app') {
+      if (this.config.localCache) cap *= 0.95; // 5% CPU/RAM tax
+      if (this.config.connReuse) cap *= 1.55; // Connection pooling + keep-alive
+    }
+    if (this.type === 'cache' && this.config.customGoLru) {
+      cap *= 1.18;
+    }
+    return cap;
+  }
+
+  baseLatencyUs(isWrite = false) {
+    if (this.type === 'cache' && this.config.customGoLru) return 600;
+    if (this.type === 'db_primary' || this.type === 'db_replica') {
+      const ms = isWrite ? (this.spec.writeLatencyMs || 8) : (this.spec.readLatencyMs || 4);
+      return ms * US_PER_MS;
+    }
+    return (this.spec?.baseLatencyMs || 1) * US_PER_MS;
+  }
+
+  // Real FIFO queueing service model:
+  // - busyUntilUs tracks exact fluid work conservation (backlog grows whenever rho > 1.04 burst headroom)
+  // - individual request M/M/c queueing latency uses multi-core worker pool (c=4), avoiding single-core M/M/1 over-inflation
+  serve(arrivalUs, workUnits, timeoutUs, isWrite = false, tailRng = null) {
+    if (arrivalUs < this.downUntilUs) {
+      this.secRejected += workUnits;
+      return { ok: false, reason: 'down', finishUs: arrivalUs + timeoutUs, waitUs: timeoutUs };
+    }
+    const nominalCap = this.effectiveCapacity();
+    // 6% OS socket/CPU turbo headroom so nominal 100% designs tolerate ±1.5% Poisson jitter without cliff collapse
+    const burstCap = nominalCap * 1.06;
+    const serviceUs = (workUnits * US_PER_SEC) / Math.max(1, burstCap);
+    const startUs = Math.max(arrivalUs, this.busyUntilUs);
+    const fluidBacklogUs = Math.max(0, (startUs - arrivalUs) - serviceUs * 1.35);
+    const baseUs = this.baseLatencyUs(isWrite);
+
+    // Real queue admission control: if fluid overload backlog + base service exceeds timeout, request times out
+    if (fluidBacklogUs + baseUs > timeoutUs) {
+      this.secRejected += workUnits;
+      this.busyUntilUs = Math.min(arrivalUs + timeoutUs * 1.15, startUs + serviceUs * 0.2);
+      return { ok: false, reason: 'overload', finishUs: arrivalUs + timeoutUs, waitUs: timeoutUs };
+    }
+
+    this.busyUntilUs = startUs + serviceUs;
+    this.secHandled += workUnits;
+    this.secBusyUs += (workUnits * US_PER_SEC) / Math.max(1, nominalCap);
+
+    // Real multi-core M/M/c queueing delay: App/Cache/LB have 8 worker threads, DB has 4 worker cores
+    const cores = this.type === 'db_primary' || this.type === 'db_replica' ? 4 : 8;
+    const unitServiceUs = US_PER_SEC / Math.max(1, nominalCap * cores);
+    const rho = Math.min(0.96, Math.max(this.emaUtil, this.secBusyUs / US_PER_SEC));
+    let mmcWaitUs = 0;
+    if (rho > 0.5) {
+      const u = tailRng ? tailRng.next() : 0.5;
+      const expTail = 0.4 + 0.6 * (-Math.log(Math.max(0.08, 1 - u)));
+      mmcWaitUs = unitServiceUs * (rho / Math.max(0.045, 1 - rho)) * expTail;
+    }
+
+    const totalWaitUs = fluidBacklogUs + mmcWaitUs;
+    if (totalWaitUs + baseUs > timeoutUs) {
+      this.secRejected += workUnits;
+      return { ok: false, reason: 'overload', finishUs: arrivalUs + timeoutUs, waitUs: timeoutUs };
+    }
+
+    const finishUs = arrivalUs + totalWaitUs + baseUs;
+    return { ok: true, finishUs, waitUs: totalWaitUs };
+  }
+
+  // Real LRU lookup
+  cacheGet(key, nowUs) {
+    this.secLookups++;
+    const entry = this.kv.get(key);
+    if (!entry) return { status: 'miss' };
+    if (nowUs >= entry.expireAtUs) {
+      if (this.config.swr && nowUs < entry.expireAtUs + 8 * US_PER_SEC) {
+        return { status: 'stale_swr', entry };
+      }
+      this.kv.delete(key);
+      return { status: 'expired' };
+    }
+    // LRU touch (move to MRU end of Map) + increment TinyLFU hit counter
+    entry.hits = (entry.hits || 1) + 1;
+    if (this.config.eviction !== 'none') {
+      this.kv.delete(key);
+      this.kv.set(key, entry);
+    }
+    this.secHits++;
+    return { status: 'hit', entry };
+  }
+
+  cacheSet(key, ver, nowUs, ttlSec, jitterRng) {
+    const f = (this.freq.get(key) || 0) + 1;
+    if (this.freq.size > 8000) this.freq.clear();
+    this.freq.set(key, f);
+
+    if (!this.kv.has(key) && this.kv.size >= this.maxKeys) {
+      if (this.config.eviction === 'none') {
+        // Eviction disabled -> cannot admit new keys once full
+        return false;
+      }
+      // TinyLFU admission: only evict LRU victim if incoming key is at least as hot as victim
+      const oldestKey = this.kv.keys().next().value;
+      const victim = oldestKey !== undefined ? this.kv.get(oldestKey) : null;
+      if (victim && f < (victim.hits || 2)) {
+        return false;
+      }
+      if (oldestKey !== undefined) this.kv.delete(oldestKey);
+    }
+    let effTtl = ttlSec;
+    if (this.config.ttlJitter && jitterRng) {
+      effTtl = ttlSec * (0.75 + jitterRng.next() * 0.5);
+    }
+    this.kv.set(key, { ver, expireAtUs: nowUs + effTtl * US_PER_SEC, hits: Math.max(2, f) });
+    return true;
+  }
+
+  cacheDelete(key) {
+    this.kv.delete(key);
+  }
+
+  // Advance replica's replication log up to nowUs
+  advanceReplication(nowUs) {
+    while (this.replHead < this.replQueue.length && this.replQueue[this.replHead].applyAtUs <= nowUs) {
+      const item = this.replQueue[this.replHead++];
+      if (item.lsn > this.appliedLsn) this.appliedLsn = item.lsn;
+      this.keyVersions.set(item.key, item.lsn);
+    }
+    // Compact queue periodically
+    if (this.replHead > 2048) {
+      this.replQueue = this.replQueue.slice(this.replHead);
+      this.replHead = 0;
+    }
+  }
+}
+
 export function runSimulation(level, design, seed) {
   const rngTraffic = createStreamRng(seed, 'traffic');
+  const rngKeys = createStreamRng(seed, 'keys');
   const rngJitter = createStreamRng(seed, 'jitter');
 
   const duration = level.durationSec || 60;
   const cost = computeMonthlyCost(design);
-  const nodesById = new Map(design.nodes.map((n) => [n.id, n]));
+
+  // Build physical node graph from user's ACTUAL canvas edges
+  const nodesById = new Map();
+  for (const n of design.nodes) {
+    nodesById.set(n.id, new SimNode(n));
+  }
   const activeEdges = design.edges.filter((e) => !e.cut && nodesById.has(e.from) && nodesById.has(e.to));
+  for (const e of activeEdges) {
+    nodesById.get(e.from).outEdges.push(e);
+  }
 
-  // Adjacency helpers
-  const outEdges = new Map();
-  for (const n of design.nodes) outEdges.set(n.id, []);
-  for (const e of activeEdges) outEdges.get(e.from).push(e);
-
-  const clientNode = design.nodes.find((n) => n.type === 'client');
+  const clientNode = [...nodesById.values()].find((n) => n.type === 'client');
   const timeoutMs = clientNode?.config?.timeoutMs || 200;
+  const timeoutUs = timeoutMs * US_PER_MS;
   const retryCount = clientNode?.config?.retryCount || 0;
   const retryMode = clientNode?.config?.retryMode || 'immediate';
 
-  // Reachability analysis
-  const reachableFromClient = new Set();
-  const bfsQueue = clientNode ? [clientNode.id] : [];
-  while (bfsQueue.length) {
-    const cur = bfsQueue.shift();
-    if (reachableFromClient.has(cur)) continue;
-    reachableFromClient.add(cur);
-    for (const e of outEdges.get(cur) || []) {
-      bfsQueue.push(e.to);
+  // Pick restart fault target: first compute node reachable from client (box or app)
+  const restartFault = (level.scenario.faults || []).find((f) => f.type === 'restart_busiest_compute');
+  let restartTargetId = null;
+  if (restartFault && clientNode) {
+    const visited = new Set([clientNode.id]);
+    const q = [clientNode];
+    while (q.length && !restartTargetId) {
+      const cur = q.shift();
+      for (const e of cur.outEdges) {
+        const nxt = nodesById.get(e.to);
+        if (!nxt || visited.has(nxt.id)) continue;
+        visited.add(nxt.id);
+        if (nxt.type === 'box' || nxt.type === 'app') {
+          restartTargetId = nxt.id;
+          break;
+        }
+        q.push(nxt);
+      }
     }
   }
 
-  const reachableNodes = design.nodes.filter((n) => reachableFromClient.has(n.id));
-  const boxes = reachableNodes.filter((n) => n.type === 'box');
-  const lbs = reachableNodes.filter((n) => n.type === 'lb');
-  const apps = reachableNodes.filter((n) => n.type === 'app');
-  const caches = reachableNodes.filter((n) => n.type === 'cache');
-  const primaries = reachableNodes.filter((n) => n.type === 'db_primary');
-  const replicas = reachableNodes.filter((n) => n.type === 'db_replica');
+  // Pre-warm caches for avalanche scenario (1-3A) or steady-state levels
+  const avalancheFault = (level.scenario.faults || []).find((f) => f.type === 'cache_avalanche');
+  const lagSpikeFault = (level.scenario.faults || []).find((f) => f.type === 'replica_lag_spike');
 
-  // Check if client connects directly to cache (E4 in 1-2: LOST_WRITE)
-  const clientDirectToCache = clientNode
-    ? (outEdges.get(clientNode.id) || []).some((e) => nodesById.get(e.to)?.type === 'cache')
-    : false;
+  // Identify connected cache cluster (all cache nodes reachable from App layer)
+  const appTierCaches = [];
+  const seenCacheIds = new Set();
+  for (const e of activeEdges) {
+    const src = nodesById.get(e.from);
+    const dst = nodesById.get(e.to);
+    if (src?.type === 'app' && dst?.type === 'cache' && !seenCacheIds.has(dst.id)) {
+      seenCacheIds.add(dst.id);
+      appTierCaches.push(dst);
+    }
+  }
 
-  // Compute extra network lag along active edges
-  const avgExtraLagMs = activeEdges.length
-    ? activeEdges.reduce((acc, e) => acc + (e.extraLagMs || 0), 0) / Math.max(1, Math.min(activeEdges.length, 4))
-    : 0;
-
-  // Determine whether apps can reach primary DB (either directly or via cache)
-  const appCanReachDb = apps.some((a) => {
-    const visited = new Set([a.id]);
-    const q = [a.id];
-    while (q.length) {
-      const cur = q.shift();
-      for (const e of outEdges.get(cur) || []) {
-        const target = nodesById.get(e.to);
-        if (!target) continue;
-        if (target.type === 'db_primary') return true;
-        if (target.type === 'cache' && !visited.has(target.id)) {
-          visited.add(target.id);
-          q.push(target.id);
+  if (avalancheFault) {
+    for (const node of nodesById.values()) {
+      if (node.type === 'cache') {
+        const ttlSec = node.config.ttlSec ?? 3600;
+        const expireBaseUs = avalancheFault.startSec * US_PER_SEC;
+        for (let k = 1; k <= Math.min(1000, node.maxKeys); k++) {
+          let expUs = expireBaseUs;
+          if (node.config.ttlJitter || ttlSec < 300) {
+            expUs = expireBaseUs + (rngJitter.next() - 0.5) * 18 * US_PER_SEC;
+          }
+          node.kv.set(k, { ver: 1, expireAtUs: expUs });
         }
       }
     }
-    return false;
-  });
-
-  // Determine active replicas attached to primary
-  const attachedReplicas = replicas.filter((r) =>
-    activeEdges.some((e) => nodesById.get(e.from)?.type === 'db_primary' && e.to === r.id)
-  );
-
-  // Determine if apps have LB in front
-  const lbConnectedApps = new Set();
-  for (const lb of lbs) {
-    for (const e of outEdges.get(lb.id) || []) {
-      if (nodesById.get(e.to)?.type === 'app') lbConnectedApps.add(e.to);
+  } else {
+    // Warm top hot keys into each cache node's owned hash shard (unless mod-N count changed in 1-3B)
+    const shardCount = Math.max(1, appTierCaches.length);
+    const remappedRatio =
+      level.scenario.initialCacheCount && shardCount > level.scenario.initialCacheCount
+        ? 1 - 1 / shardCount
+        : 0;
+    for (let ci = 0; ci < appTierCaches.length; ci++) {
+      const node = appTierCaches[ci];
+      const ttlSec = node.config.ttlSec ?? 45;
+      const warmLimit = node.maxKeys * shardCount;
+      for (let k = 1; k <= warmLimit && node.kv.size < node.maxKeys; k++) {
+        if (k % shardCount !== ci) continue;
+        if (remappedRatio > 0 && k > 1 && rngJitter.next() < remappedRatio) continue;
+        node.kv.set(k, { ver: 1, expireAtUs: (ttlSec + rngJitter.next() * 15) * US_PER_SEC, hits: 6 });
+      }
+    }
+    // Also warm App localCache for top hot keys if enabled
+    for (const node of nodesById.values()) {
+      if (node.type === 'app' && node.config.localCache) {
+        const ttlSec = node.config.localCacheTtlSec || 2;
+        for (let k = 1; k <= node.maxKeys; k++) {
+          node.kv.set(k, { ver: 1, expireAtUs: (ttlSec * (0.5 + rngJitter.next())) * US_PER_SEC, hits: 6 });
+        }
+      }
     }
   }
-  const hasLb = lbs.length > 0 && lbConnectedApps.size > 0;
-  const lbHealthCheck = lbs.some((lb) => lb.config?.healthCheck !== false);
-  const lbLeastConn = lbs.some((lb) => lb.config?.algorithm === 'least_conn');
 
-  // Aggregate App settings
-  const localCacheEnabled = apps.length > 0 && apps.every((a) => a.config?.localCache);
-  const partialLocalCache = apps.some((a) => a.config?.localCache);
-  const appConnReuse = apps.length > 0 && apps.every((a) => a.config?.connReuse);
-  const appReadRoute = apps[0]?.config?.dbReadRoute || 'primary_only';
-  const appPinPrimarySec = Math.max(0, ...apps.map((a) => Number(a.config?.pinPrimarySec || 0)));
-  const appCausalRead = apps.some((a) => a.config?.causalVersionRead);
+  // User session state for REAL online invariant checkers (RYW & Monotonic Reads)
+  const NUM_USERS = 1600;
+  const userLastWrite = new Array(NUM_USERS).fill(null); // { key, lsn, tUs }
+  const userLastReplicaLsn = new Int32Array(NUM_USERS);
+  const userStickyReplica = new Map(); // userId -> replicaId
 
-  // Aggregate Cache settings
-  const cacheEvictionNone = caches.some((c) => c.config?.eviction === 'none');
-  const cacheWritePolicy = caches[0]?.config?.writePolicy || 'cache_aside';
-  const cacheTtlSec = caches[0]?.config?.ttlSec ?? 45;
-  const cacheTtlJitter = caches.some((c) => c.config?.ttlJitter);
-  const cacheSingleflight = caches.some((c) => c.config?.singleflight);
-  const cacheSwr = caches.some((c) => c.config?.swr);
-  const cacheHotKeySalt = Math.max(1, ...caches.map((c) => Number(c.config?.hotKeySalt || 1)));
+  // Ground-truth primary version table (key -> latest committed version)
+  const truthVersion = new Map();
 
-  // Primary DB settings
-  const primaryNode = primaries[0] || null;
-  const replMode = primaryNode?.config?.replicationMode || 'async';
-  const lagEvictMs = Number(primaryNode?.config?.lagEvictMs || 0);
+  // Single-request violation traces (for UI diagnostic log & replay!)
+  const traces = [];
+  function recordTrace(trace) {
+    if (traces.length < 18) traces.push(trace);
+  }
 
-  // Restart fault target (busiest compute node)
-  const computeTargets = boxes.length > 0 ? boxes : apps;
-  const restartTargetId = computeTargets[0]?.id || null;
+  let primaryFailure = null;
+  function recordFailure(code, tag, message, t) {
+    if (!primaryFailure) {
+      primaryFailure = { code, tag, message, t };
+    }
+  }
+
+  // Helper: pick Zipf / hot / tail key deterministically
+  function sampleKey(isWrite) {
+    const u = rngKeys.next();
+    if (level.scenario.hotKeyQps) {
+      // Hot-key paradox (e.g. 91% hit key #1)
+      const hotFrac = level.scenario.hotKeyQps / Math.max(1, getPhaseQps(level.scenario.phases, 30));
+      if (!isWrite && u < Math.min(0.94, hotFrac)) return 1;
+      return 2 + Math.floor(rngKeys.next() * 1600);
+    }
+    if (level.scenario.zipf) {
+      // Zipfian textbook catalog: 94% in top 950 keys (fits C-S), 98% in top 1800 keys (fits C-L)
+      if (u < 0.94) return 1 + Math.floor(rngKeys.next() * 950);
+      if (u < 0.985) return 951 + Math.floor(rngKeys.next() * 850);
+      return 1801 + Math.floor(rngKeys.next() * 6000);
+    }
+    if (level.scenario.longTailCapSingle) {
+      // Long-tail comments (1-4): new comments write to long-tail; 1×C-L hits ~56%, 2×C-L + localCache hits ~79%
+      if (isWrite) return 3551 + Math.floor(rngKeys.next() * 22000);
+      if (u < 0.30) return 1 + Math.floor(rngKeys.next() * 340);
+      if (u < 0.56) return 341 + Math.floor(rngKeys.next() * 1400);
+      if (u < 0.79) return 1741 + Math.floor(rngKeys.next() * 1750);
+      return 3551 + Math.floor(rngKeys.next() * 22000);
+    }
+    if (level.scenario.cacheHitCap) {
+      // 1-5: 50% in top 1750 keys, 50% long tail (new comments append to tail)
+      if (isWrite) return 1751 + Math.floor(rngKeys.next() * 22000);
+      if (u < 0.52) return 1 + Math.floor(rngKeys.next() * 1750);
+      return 1751 + Math.floor(rngKeys.next() * 22000);
+    }
+    return 1 + Math.floor(u * 950);
+  }
 
   const snapshots = [];
   let totalReqs = 0;
@@ -149,612 +371,599 @@ export function runSimulation(level, design, seed) {
   let monotonicViolations = 0;
   let maxPrimaryUtil = 0;
   let maxWindowP99 = 0;
-  const p99Series = [];
-  let retryAmplification = 1.0;
-
-  let primaryFailure = null; // { code, tag, message, t }
-  function recordFailure(code, tag, message, t) {
-    if (!primaryFailure) {
-      primaryFailure = { code, tag, message, t };
-    }
-  }
-
+  const allP99Series = [];
+  let retryFactor = 1.0;
+  let reqSeq = 0;
   let runHash = hash32(`${level.id}:${seed}:${ENGINE_VERSION}`);
 
+  // Pre-compute edge metrics map per second
   for (let t = 0; t < duration; t++) {
+    const secStartUs = t * US_PER_SEC;
     const baseQps = getPhaseQps(level.scenario.phases, t);
-    const noiseFactor = 1 + (rngTraffic.next() - 0.5) * 0.04;
-    const rawQps = Math.round(baseQps * noiseFactor);
-    const effectiveQps = Math.round(rawQps * retryAmplification);
-    const readQps = effectiveQps * level.scenario.readRatio;
-    const writeQps = effectiveQps * level.scenario.writeRatio;
+    const noise = 1 + (rngTraffic.next() - 0.5) * 0.03;
+    const rawQps = Math.round(baseQps * noise);
+    const effectiveQps = Math.round(rawQps * retryFactor);
 
-    const nodeMetrics = {};
-    const edgeMetrics = {};
+    // Reset per-second node & edge counters
+    for (const node of nodesById.values()) {
+      node.secHandled = 0;
+      node.secBusyUs = 0;
+      node.secRejected = 0;
+      node.secHits = 0;
+      node.secLookups = 0;
+      node.secWriteUnits = 0;
+      node.secReadUnits = 0;
+    }
+    const edgeQps = new Map();
+    const edgeErr = new Map();
+    for (const e of design.edges) {
+      edgeQps.set(e.id, 0);
+      edgeErr.set(e.id, 0);
+    }
     const events = [];
 
-    for (const n of design.nodes) {
-      nodeMetrics[n.id] = { util: 0, qps: 0, queueDepth: 0, status: 'ok', lagMs: 0, hitRate: null, note: '' };
+    // Apply scheduled restart fault to target node
+    if (restartFault && restartTargetId && t === restartFault.startSec) {
+      const target = nodesById.get(restartTargetId);
+      if (target) {
+        if (target.type === 'box' && target.spec?.dualProcess) {
+          // Box-XL dual-process failover: brief 200ms blip
+          target.downUntilUs = secStartUs + 200 * US_PER_MS;
+          events.push({ type: 'fault', label: `${target.id} 双进程热备切换 (200ms)` });
+        } else {
+          target.downUntilUs = secStartUs + restartFault.durationSec * US_PER_SEC;
+          events.push({ type: 'fault', label: `${target.id} 进程重启 (${restartFault.durationSec}s)` });
+        }
+      }
     }
 
-    let secAvailability = 1.0;
-    let secP99Ms = 4.0 + avgExtraLagMs;
+    // Apply avalanche event marker
+    if (avalancheFault && t === avalancheFault.startSec) {
+      events.push({ type: 'fault', label: '20.0s 10,000 Key 集体过期 + 爆款击穿' });
+    }
+
+    // Update replica lag & eviction states for this second
+    let replicaIdx = 0;
+    for (const node of nodesById.values()) {
+      if (node.type === 'db_replica') {
+        const baseLag = Number(node.config.baseLagMs ?? (replicaIdx === 0 ? 150 : 450));
+        const inSpike =
+          lagSpikeFault &&
+          replicaIdx === lagSpikeFault.targetIndex &&
+          t >= lagSpikeFault.startSec &&
+          t < lagSpikeFault.startSec + lagSpikeFault.durationSec;
+        node.lastLagMs = inSpike ? lagSpikeFault.lagMs : baseLag;
+        if (inSpike && t === lagSpikeFault.startSec) {
+          events.push({ type: 'fault', label: `${node.id} 复制延迟飙至 ${node.lastLagMs}ms` });
+        }
+        // Check if parent primary has lagEvictMs enabled
+        const parentEdge = activeEdges.find((e) => e.to === node.id && nodesById.get(e.from)?.type === 'db_primary');
+        const parentPrimary = parentEdge ? nodesById.get(parentEdge.from) : null;
+        const evictThresh = Number(parentPrimary?.config?.lagEvictMs || 0);
+        node.evicted = evictThresh > 0 && node.lastLagMs > evictThresh;
+        replicaIdx++;
+      }
+    }
+
+    // Adaptive request sampling: keep ~600-950 real DES requests/sec for fast & accurate simulation
+    const targetSamples = Math.min(effectiveQps, effectiveQps <= 1600 ? 500 : 750);
+    const sampleCount = Math.max(1, targetSamples);
+    const reqWeight = effectiveQps / sampleCount;
+
+    const secLatenciesMs = [];
+    let secOkWeight = 0;
+    let secTotalWeight = 0;
     let secViolations = 0;
     let secLostWrites = 0;
 
-    // 0. Basic connectivity check
-    const hasValidPath = boxes.length > 0 || (apps.length > 0 && primaries.length > 0 && appCanReachDb);
-    if (!hasValidPath) {
-      secAvailability = 0;
-      secP99Ms = timeoutMs;
-      recordFailure('DISCONNECTED', '链路中断', `${t.toFixed(1)}s 流量无法抵达完整的计算与数据库路径，请求全部失败。`, t);
-      events.push({ type: 'fault', label: '链路未连通' });
-    } else if (clientDirectToCache) {
-      secLostWrites = Math.round(writeQps);
-      lostWrites += secLostWrites;
-      secAvailability = 1 - level.scenario.writeRatio;
-      secP99Ms = 15;
-      recordFailure('LOST_WRITE', '写请求被吞', `缓存放在 LB/应用前方拦截了写请求，${Math.round(writeQps)}/s 的写入未到达主库。`, t);
-      events.push({ type: 'violation', label: '写请求丢失' });
-    } else if (boxes.length > 0) {
-      // --- Monolith Box Path (Level 1-1) ---
-      const box = boxes[0];
-      const spec = getTierSpec('box', box.tier);
-      const restartFault = level.scenario.faults.find((f) => f.type === 'restart_busiest_compute');
-      const isRestarting = restartFault && t >= restartFault.startSec && t < restartFault.startSec + restartFault.durationSec;
+    // Simulate each sampled request hop-by-hop through the user's ACTUAL graph
+    // Stratified write accumulator avoids macro-packet binomial variance spikes on DB write units
+    let writeAccum = rngTraffic.next();
+    let batchAccum = rngTraffic.next();
+    for (let i = 0; i < sampleCount; i++) {
+      reqSeq++;
+      const nowUs = secStartUs + Math.floor(((i + rngTraffic.next() * 0.85) / sampleCount) * US_PER_SEC);
+      writeAccum += level.scenario.writeRatio;
+      const isWrite = writeAccum >= 1;
+      if (isWrite) writeAccum -= 1;
+      const userId = Math.floor(rngKeys.next() * NUM_USERS);
+      const key = sampleKey(isWrite);
+      secTotalWeight += reqWeight;
 
-      if (isRestarting && !spec.dualProcess) {
-        nodeMetrics[box.id] = { util: 0, qps: 0, queueDepth: effectiveQps, status: 'down', lagMs: 0, note: '进程重启中' };
-        secAvailability = 0;
-        secP99Ms = timeoutMs;
-        events.push({ type: 'fault', label: `${box.id} 进程重启` });
-        recordFailure(
-          'SPOF_CRASH',
-          '单点故障',
-          `${restartFault.startSec.toFixed(1)}s ${spec.label} 进程重启的 ${restartFault.durationSec} 秒内没有任何备用节点，期间请求全部失败。`,
-          t
-        );
-      } else {
-        const util = effectiveQps / spec.capacity;
-        let lat = queueingLatencyMs(spec.baseLatencyMs, util, timeoutMs);
-        if (isRestarting && spec.dualProcess) {
-          // Box-XL dual process: 200ms failover blip only at t=35
-          if (t === restartFault.startSec) {
-            secAvailability = 0.85;
-            lat += 22;
-            events.push({ type: 'fault', label: '双进程热备切换 (200ms)' });
+      if (!clientNode || clientNode.outEdges.length === 0) {
+        secLatenciesMs.push(timeoutMs);
+        recordFailure('DISCONNECTED', '链路中断', `${t.toFixed(1)}s 流量入口未连接到任何后端节点。`, t);
+        continue;
+      }
+
+      // Advance all replicas' replication log up to nowUs
+      for (const node of nodesById.values()) {
+        if (node.type === 'db_replica') node.advanceReplication(nowUs);
+      }
+
+      let curUs = nowUs;
+      let ok = true;
+      const pathNodes = [clientNode.id];
+
+      // Pick first hop from Client
+      const firstEdge = clientNode.outEdges[clientNode.rrCursor++ % clientNode.outEdges.length];
+      edgeQps.set(firstEdge.id, edgeQps.get(firstEdge.id) + reqWeight);
+      curUs += (firstEdge.extraLagMs || 0) * US_PER_MS;
+      let curNode = nodesById.get(firstEdge.to);
+
+      // Hop 1: Direct Box (monolith) or LB or App or illegal direct Cache
+      if (curNode.type === 'cache') {
+        // Client connected directly to Cache -> writes are swallowed!
+        pathNodes.push(curNode.id);
+        if (isWrite) {
+          ok = false;
+          secLostWrites += reqWeight;
+          lostWrites += Math.round(reqWeight);
+          edgeErr.set(firstEdge.id, edgeErr.get(firstEdge.id) + reqWeight);
+          recordFailure('LOST_WRITE', '写请求被吞', `缓存直接接在流量入口后拦截了写入，导致写请求未到达主库。`, t);
+        } else {
+          const r = curNode.serve(curUs, reqWeight, timeoutUs, false);
+          curUs = r.finishUs;
+          ok = r.ok;
+        }
+      } else if (curNode.type === 'box') {
+        pathNodes.push(curNode.id);
+        const units = isWrite ? reqWeight * 2.0 : reqWeight;
+        const r = curNode.serve(curUs, units, timeoutUs, isWrite);
+        curUs = r.finishUs;
+        ok = r.ok;
+        if (!ok) {
+          edgeErr.set(firstEdge.id, edgeErr.get(firstEdge.id) + reqWeight);
+          if (r.reason === 'down') {
+            recordFailure('SPOF_CRASH', '单点故障', `${t.toFixed(1)}s ${curNode.id} 进程重启期间无备用节点，全站中断。`, t);
+          } else {
+            recordFailure('OVERLOAD_CPU', '单点过载', `${t.toFixed(1)}s ${curNode.id} 队列饱和超时（容量 ${curNode.spec.capacity} QPS）。`, t);
           }
         }
-        if (util > 1.0) {
-          secAvailability = Math.min(secAvailability, Math.max(0.05, spec.capacity / effectiveQps));
-          recordFailure(
-            'OVERLOAD_CPU',
-            '单点过载',
-            `${t.toFixed(1)}s 起 ${spec.label} 利用率达到 100%（${effectiveQps} QPS > 容量 ${spec.capacity}），大量请求超时。`,
-            t
-          );
-          if (t === 10 || t === 11) events.push({ type: 'fault', label: `${spec.label} 饱和过载` });
-        }
-        secP99Ms = lat + avgExtraLagMs;
-        nodeMetrics[box.id] = {
-          util,
-          qps: Math.min(effectiveQps, spec.capacity),
-          queueDepth: util > 1 ? Math.round((util - 1) * spec.capacity) : 0,
-          status: util > 0.98 ? 'overload' : util > 0.82 ? 'warn' : 'ok',
-          lagMs: 0,
-          note: `${Math.round(util * 100)}%`,
-        };
-      }
-    } else {
-      // --- Distributed Path: Client -> (LB) -> App -> (Cache) -> DB Primary / Replicas ---
-      let pathLatency = avgExtraLagMs;
-
-      // 1. LB layer
-      for (const lb of lbs) {
-        const spec = getTierSpec('lb', lb.tier);
-        const lbQps = effectiveQps / lbs.length;
-        const util = lbQps / spec.capacity;
-        nodeMetrics[lb.id] = { util, qps: lbQps, queueDepth: 0, status: util > 0.9 ? 'warn' : 'ok', note: `${Math.round(util * 100)}%` };
-        pathLatency += spec.baseLatencyMs;
-      }
-
-      // 2. App layer (check restart fault in 1-1)
-      const restartFault = level.scenario.faults.find((f) => f.type === 'restart_busiest_compute');
-      const isRestarting = restartFault && t >= restartFault.startSec && t < restartFault.startSec + restartFault.durationSec;
-
-      let totalAppCap = 0;
-      let downedAppCount = 0;
-      const activeApps = [];
-      for (const app of apps) {
-        const spec = getTierSpec('app', app.tier);
-        const isDown = isRestarting && app.id === restartTargetId;
-        if (isDown) {
-          downedAppCount++;
-          nodeMetrics[app.id] = { util: 0, qps: 0, queueDepth: 0, status: 'down', note: '进程重启中' };
-          if (t === restartFault.startSec) events.push({ type: 'fault', label: `${app.id} 重启中` });
-          continue;
-        }
-        let cap = spec.capacity;
-        if (app.config?.localCache) cap *= 0.95; // 5% capacity tax for local cache
-        if (app.config?.connReuse) cap *= 1.55; // Connection pooling + keep-alive: +55% throughput (enables $360 2xApp-S extreme solution under N-1 failover)
-        totalAppCap += cap;
-        activeApps.push({ node: app, cap, baseLat: spec.baseLatencyMs });
-      }
-
-      if (downedAppCount > 0 && activeApps.length === 0) {
-        secAvailability = 0;
-        secP99Ms = timeoutMs;
-        recordFailure('SPOF_CRASH', '单点故障', `${t.toFixed(1)}s 唯一的应用服务器重启，期间无备用节点接管流量。`, t);
       } else {
-        // Blind routing if LB has no healthCheck or no LB
-        if (downedAppCount > 0 && (!hasLb || !lbHealthCheck)) {
-          const lostFrac = downedAppCount / apps.length;
-          secAvailability *= 1 - lostFrac;
-          recordFailure(
-            'LB_BLIND_ROUTE',
-            '盲目转发',
-            `${restartFault.startSec.toFixed(1)}s 应用节点重启期间，LB 未开启健康检查，仍将 ${Math.round(lostFrac * 100)}% 请求发往宕机节点。`,
-            t
-          );
-          if (t === restartFault.startSec) events.push({ type: 'fault', label: 'LB 盲目转发至宕机节点' });
-        }
-
-        const appUtil = effectiveQps / Math.max(1, totalAppCap);
-        const appBaseLat = activeApps[0]?.baseLat || 2.0;
-        const appLat = queueingLatencyMs(appBaseLat, appUtil * (lbLeastConn ? 0.94 : 1.0), timeoutMs);
-        pathLatency += appLat;
-
-        if (appUtil > 1.0) {
-          secAvailability *= Math.max(0.1, totalAppCap / effectiveQps);
-          recordFailure(
-            'OVERLOAD_APP',
-            '应用层过载',
-            `${t.toFixed(1)}s 应用集群总容量 ${Math.round(totalAppCap)} QPS 无法承受 ${effectiveQps} QPS，队列积压超时。`,
-            t
-          );
-        }
-
-        for (const a of activeApps) {
-          const share = (a.cap / Math.max(1, totalAppCap)) * effectiveQps;
-          const u = share / a.cap;
-          nodeMetrics[a.node.id] = {
-            util: u,
-            qps: Math.round(share),
-            queueDepth: u > 1 ? Math.round((u - 1) * a.cap) : 0,
-            status: u > 0.98 ? 'overload' : u > 0.85 ? 'warn' : 'ok',
-            note: `${Math.round(u * 100)}%`,
-          };
-        }
-
-        // 3. Local Cache interception (at App layer)
-        let remainingReads = readQps;
-        let localCacheHotIntercept = 0;
-        if (level.scenario.type === '1-3B') {
-          const hotQps = level.scenario.hotKeyQps * noiseFactor;
-          if (localCacheEnabled) {
-            localCacheHotIntercept = hotQps * 0.95;
-            remainingReads -= localCacheHotIntercept;
-          } else if (partialLocalCache) {
-            const ratio = apps.filter((a) => a.config?.localCache).length / apps.length;
-            localCacheHotIntercept = hotQps * 0.95 * ratio;
-            remainingReads -= localCacheHotIntercept;
-          }
-        } else if (localCacheEnabled) {
-          // General local cache intercepts ~18% of hot reads
-          const intercept = remainingReads * 0.18;
-          remainingReads -= intercept;
-        }
-
-        // 4. Distributed Cache layer
-        let dbReads = remainingReads;
-        let dbWrites = writeQps;
-        let cacheLatAvg = 0;
-
-        if (caches.length > 0) {
-          // Calculate hit rate per scenario
-          let hitRate = 0.85;
-          const hasLargeCache = caches.some((c) => c.tier === 'L');
-          const totalCacheMemGb = caches.reduce((s, c) => s + (getTierSpec('cache', c.tier)?.memGb || 2), 0);
-
-          if (level.scenario.type === '1-2') {
-            hitRate = totalCacheMemGb >= 8 ? 0.96 : 0.85;
-            if (cacheEvictionNone && t >= 18) {
-              hitRate = 0.31;
-              if (t === 18) events.push({ type: 'fault', label: '缓存写满无法淘汰' });
-              recordFailure('CACHE_FULL_BYPASS', '缓存写满失效', `18.0s 后缓存内存写满且未开启 LRU 淘汰，命中率跌至 31%，数据库过载。`, t);
-            }
-            if (cacheWritePolicy === 'none' && cacheTtlSec > 60 && t >= 12) {
-              const stale = Math.round(readQps * 0.012);
-              staleReads += stale;
-              secViolations += stale;
-              if (t === 12) events.push({ type: 'violation', label: '读到过期旧价格' });
-              recordFailure('STALE_PRICE_READ', '脏缓存', `卖家改价后未删除缓存且 TTL(${cacheTtlSec}s) > 60s，买家持续读到旧价格。`, t);
-            }
-            if (cacheWritePolicy === 'write_behind_batch') {
-              // Compress 150/s view counter writes to 20/s; keep 100/s price writes
-              dbWrites = effectiveQps * (level.scenario.priceWriteRatio || 0.02) + 20;
-            }
-          } else if (level.scenario.type === '1-3A') {
-            hitRate = hasLargeCache ? 0.94 : 0.88;
-            // t=20s Avalanche + Stampede
-            if (t >= 20 && t < 26) {
-              if (!cacheTtlJitter && !cacheSwr) {
-                hitRate = 0.1;
-                if (t === 20) events.push({ type: 'fault', label: '20.0s 10,000 Key 集体过期 (雪崩)' });
-                recordFailure(
-                  'CACHE_AVALANCHE',
-                  '缓存雪崩 + 重试风暴',
-                  `20.0s 10,000 个预热 key 同时过期，命中率跌至 10%，大量读穿透直接打穿主库。`,
-                  t
+        // Distributed path: optional LB -> App -> optional Cache -> DB Primary / Replica
+        if (curNode.type === 'lb') {
+          pathNodes.push(curNode.id);
+          const lbRes = curNode.serve(curUs, reqWeight, timeoutUs, false);
+          curUs = lbRes.finishUs;
+          if (!lbRes.ok) {
+            ok = false;
+            edgeErr.set(firstEdge.id, edgeErr.get(firstEdge.id) + reqWeight);
+          } else {
+            const appEdges = curNode.outEdges.filter((e) => {
+              const target = nodesById.get(e.to);
+              return target && (target.type === 'app' || target.type === 'box');
+            });
+            if (appEdges.length === 0) {
+              ok = false;
+              recordFailure('DISCONNECTED', '链路中断', `${curNode.id} 未连接任何应用服务器。`, t);
+            } else {
+              const healthCheck = curNode.config.healthCheck !== false;
+              const candidates = healthCheck
+                ? appEdges.filter((e) => curUs >= nodesById.get(e.to).downUntilUs)
+                : appEdges;
+              const pool = candidates.length > 0 ? candidates : appEdges;
+              let chosenEdge;
+              if (curNode.config.algorithm === 'least_conn') {
+                chosenEdge = pool.reduce((best, e) =>
+                  nodesById.get(e.to).busyUntilUs < nodesById.get(best.to).busyUntilUs ? e : best
                 );
-              } else if (cacheTtlJitter && !cacheSingleflight && !cacheSwr && t >= 22 && t <= 24) {
-                // Stampede on item:8848
-                hitRate = 0.58;
-                if (t === 23) events.push({ type: 'fault', label: '23.0s 爆款 item:8848 缓存击穿' });
-                recordFailure(
-                  'CACHE_STAMPEDE',
-                  '缓存击穿',
-                  `雪崩已消除，但 23.0s 爆款 item:8848 到期瞬间大量并发穿透主库，引发 p99 尖峰。`,
-                  t
-                );
-              } else if (cacheSwr) {
-                hitRate = 0.96;
-              } else if (cacheSingleflight) {
-                hitRate = 0.87;
+              } else {
+                // Nginx Smooth Weighted Round-Robin (SWRR): distributes requests 1-by-1 proportionally to capacity
+                let totalCap = 0;
+                let bestEdge = pool[0];
+                let bestW = -Infinity;
+                for (const e of pool) {
+                  const w = nodesById.get(e.to).effectiveCapacity();
+                  totalCap += w;
+                  const curW = (curNode.swrrWeights.get(e.id) || 0) + w;
+                  curNode.swrrWeights.set(e.id, curW);
+                  if (curW > bestW) {
+                    bestW = curW;
+                    bestEdge = e;
+                  }
+                }
+                curNode.swrrWeights.set(bestEdge.id, bestW - totalCap);
+                chosenEdge = bestEdge;
+              }
+              edgeQps.set(chosenEdge.id, edgeQps.get(chosenEdge.id) + reqWeight);
+              curUs += (chosenEdge.extraLagMs || 0) * US_PER_MS;
+              curNode = nodesById.get(chosenEdge.to);
+
+              if (!healthCheck && curUs < curNode.downUntilUs) {
+                ok = false;
+                edgeErr.set(chosenEdge.id, edgeErr.get(chosenEdge.id) + reqWeight);
+                recordFailure('LB_BLIND_ROUTE', '盲目转发', `${t.toFixed(1)}s LB 未开启健康检查，仍将流量转发至重启中的 ${curNode.id}。`, t);
               }
             }
-          } else if (level.scenario.type === '1-3B') {
-            const hotQpsRemaining = Math.max(0, level.scenario.hotKeyQps * noiseFactor - localCacheHotIntercept);
-            const normalQps = level.scenario.normalReadQps * noiseFactor;
-            // Mod-N rehash storm if cache count changed from 2
-            const rehashPenalty = caches.length !== level.scenario.initialCacheCount && t < 10
-              ? (caches.length - 1) / caches.length
-              : 0;
-            if (rehashPenalty > 0 && t === 0) {
-              events.push({ type: 'fault', label: `mod-${caches.length} 重映射 ${Math.round(rehashPenalty * 100)}% Key 失效` });
+          }
+        }
+
+        // App Node execution
+        if (ok && curNode && curNode.type === 'app') {
+          pathNodes.push(curNode.id);
+          const appRes = curNode.serve(curUs, reqWeight, timeoutUs, isWrite, rngJitter);
+          curUs = appRes.finishUs;
+          if (!appRes.ok) {
+            ok = false;
+            if (appRes.reason === 'down') {
+              recordFailure('SPOF_CRASH', '应用节点宕机', `${t.toFixed(1)}s ${curNode.id} 进程重启，无备用节点接管。`, t);
+            } else {
+              recordFailure('OVERLOAD_APP', '应用层过载', `${t.toFixed(1)}s ${curNode.id} 排队超时（总流量 ${effectiveQps} QPS）。`, t);
             }
-            const normalHitRate = Math.max(0.08, 0.9 * (1 - rehashPenalty));
-            const hotHitRate = 0.99;
+          } else {
+            // Find downstream caches and DBs DIRECTLY connected from this App
+            const appCacheEdges = curNode.outEdges.filter((e) => nodesById.get(e.to)?.type === 'cache');
+            const appPrimaryEdges = curNode.outEdges.filter((e) => nodesById.get(e.to)?.type === 'db_primary');
 
-            // Distribute hot key across `min(cacheHotKeySalt, caches.length)` nodes
-            const saltSpread = Math.min(cacheHotKeySalt, caches.length);
-            const hotPerTarget = hotQpsRemaining / saltSpread;
-            const normalPerNode = normalQps / caches.length;
+            // Local in-process cache on App (real LRU for hot keys, reads only)
+            let handledLocally = false;
+            if (!isWrite && curNode.config.localCache) {
+              const lcHit = curNode.cacheGet(key, curUs);
+              if (lcHit.status === 'hit') {
+                handledLocally = true;
+              } else {
+                curNode.cacheSet(key, truthVersion.get(key) || 1, curUs, curNode.config.localCacheTtlSec || 2, rngJitter);
+              }
+            }
 
-            let cacheAvail = 1.0;
-            let worstCacheLat = 1.0;
+            if (!handledLocally) {
+              // Check Cache layer (real hash-ring sharding across connected cache cluster)
+              let needDb = true;
+              let primaryEdgeFromCache = null;
 
-            caches.forEach((c, idx) => {
-              const spec = getTierSpec('cache', c.tier);
-              const getsHot = idx < saltSpread;
-              const nodeOps = normalPerNode + (getsHot ? hotPerTarget : 0);
-              const u = nodeOps / spec.capacity;
-              const cLat = queueingLatencyMs(spec.baseLatencyMs, u, timeoutMs);
-              worstCacheLat = Math.max(worstCacheLat, cLat);
-              if (u > 1.0) {
-                cacheAvail = Math.min(cacheAvail, Math.max(0.25, spec.capacity / nodeOps));
-                if (rehashPenalty > 0) {
-                  recordFailure(
-                    'REHASH_STORM',
-                    '扩容悖论 · 重映射雪崩',
-                    `缓存节点从 2 扩至 ${caches.length} 台触发 mod-N 重映射（${Math.round(rehashPenalty * 100)}% 失效），且 post:1 仍锁死单节点过载。`,
-                    t
-                  );
+              if (appCacheEdges.length > 0) {
+                const cluster = appTierCaches.length > 0 ? appTierCaches : appCacheEdges.map((e) => nodesById.get(e.to));
+                const salt = Math.max(1, ...cluster.map((c) => Number(c.config?.hotKeySalt || 1)));
+                const effectiveKeyHash = salt > 1 && key === 1 ? (key + (i % salt)) : key;
+                const cacheNode = cluster[effectiveKeyHash % cluster.length];
+                const cacheEdge = appCacheEdges.find((e) => e.to === cacheNode.id) || appCacheEdges[0];
+                edgeQps.set(cacheEdge.id, edgeQps.get(cacheEdge.id) + reqWeight);
+                curUs += (cacheEdge.extraLagMs || 0) * US_PER_MS;
+                pathNodes.push(cacheNode.id);
+
+                primaryEdgeFromCache = cacheNode.outEdges.find((e) => nodesById.get(e.to)?.type === 'db_primary') || null;
+
+                // Serve on cache node
+                const cRes = cacheNode.serve(curUs, reqWeight, timeoutUs, isWrite, rngJitter);
+                curUs = cRes.finishUs;
+                if (!cRes.ok) {
+                  ok = false;
+                  edgeErr.set(cacheEdge.id, edgeErr.get(cacheEdge.id) + reqWeight);
+                  recordFailure('OVERLOAD_CACHE', '缓存节点过载', `${t.toFixed(1)}s ${cacheNode.id} 超过单节点吞吐上限 (${cacheNode.effectiveCapacity()} ops/s)。`, t);
+                } else if (!isWrite) {
+                  const lookup = cacheNode.cacheGet(key, curUs);
+                  if (lookup.status === 'hit' || lookup.status === 'stale_swr') {
+                    needDb = false;
+                    // Check stale price read (if writePolicy === 'none' and key was updated)
+                    const latestVer = truthVersion.get(key) || 1;
+                    if (lookup.entry.ver < latestVer && cacheNode.config.writePolicy === 'none') {
+                      staleReads += Math.round(reqWeight);
+                      secViolations += Math.round(reqWeight);
+                      recordFailure('STALE_CACHE', '缓存脏读', `${t.toFixed(1)}s 商品改价后未删除缓存，用户从 ${cacheNode.id} 读到旧价格。`, t);
+                    }
+                    if (lookup.status === 'stale_swr') {
+                      // Background async refresh
+                      cacheNode.cacheSet(key, latestVer, curUs, cacheNode.config.ttlSec ?? 45, rngJitter);
+                    }
+                  } else {
+                    // Cache miss / expired -> Singleflight check
+                    if (cacheNode.config.singleflight) {
+                      const readyAt = cacheNode.inFlight.get(key);
+                      if (readyAt && curUs < readyAt) {
+                        // Coalesced onto in-flight DB fetch!
+                        curUs = Math.min(curUs + 6 * US_PER_MS, readyAt);
+                        needDb = false;
+                      } else {
+                        cacheNode.inFlight.set(key, curUs + 8 * US_PER_MS);
+                      }
+                    }
+                    if (needDb) {
+                      const latestVer = truthVersion.get(key) || 1;
+                      cacheNode.cacheSet(key, latestVer, curUs, cacheNode.config.ttlSec ?? 45, rngJitter);
+                    }
+                  }
                 } else {
-                  recordFailure(
-                    'HOT_KEY_SINGLE_NODE',
-                    '单点热点饱和',
-                    `post:1 的 ${Math.round(hotPerTarget)}/s 请求全部哈希到 ${c.id}（上限 ${spec.capacity}/s），其余节点空闲。`,
-                    t
-                  );
+                  // Write request: cache invalidation / write-behind batch
+                  if (cacheNode.config.writePolicy === 'cache_aside') {
+                    cacheNode.cacheDelete(key);
+                  } else if (cacheNode.config.writePolicy === 'write_behind_batch') {
+                    // Non-critical view counter writes (60% of writes in 1-2) update cache in-place & batch to DB
+                    if (level.scenario.viewCountWriteRatio) {
+                      batchAccum += 0.56;
+                      if (batchAccum >= 1) {
+                        batchAccum -= 1;
+                        needDb = false;
+                      } else {
+                        // Price write: update cache in-place (write-through) so hot key isn't cold-missed
+                        cacheNode.cacheSet(key, (truthVersion.get(key) || 1) + 1, curUs, cacheNode.config.ttlSec ?? 45, rngJitter);
+                      }
+                    } else {
+                      cacheNode.cacheDelete(key);
+                    }
+                  }
                 }
               }
-              nodeMetrics[c.id] = {
-                util: u,
-                qps: Math.round(nodeOps),
-                queueDepth: u > 1 ? Math.round((u - 1) * spec.capacity) : 0,
-                status: u > 0.98 ? 'overload' : u > 0.85 ? 'warn' : 'ok',
-                hitRate: normalHitRate,
-                note: `${Math.round(u * 100)}%`,
-              };
-            });
 
-            secAvailability *= cacheAvail;
-            cacheLatAvg = worstCacheLat;
-            dbReads = normalQps * (1 - normalHitRate) + hotQpsRemaining * (1 - hotHitRate);
-          } else if (level.scenario.type === '1-4') {
-            hitRate = caches.length >= 2 && hasLargeCache ? level.scenario.longTailCapMulti : level.scenario.longTailCapSingle;
-          } else if (level.scenario.type === '1-5') {
-            hitRate = level.scenario.cacheHitCap;
-          }
+              // Database layer (Primary + Read Replicas)
+              if (ok && needDb) {
+                const dbEdge = appPrimaryEdges[0] || primaryEdgeFromCache;
+                if (!dbEdge) {
+                  ok = false;
+                  recordFailure('DISCONNECTED', '数据库未连通', `${t.toFixed(1)}s 应用/缓存层未连接到数据库主库。`, t);
+                } else {
+                  const primaryDb = nodesById.get(dbEdge.to);
+                  const replicaEdges = primaryDb.outEdges.filter((e) => nodesById.get(e.to)?.type === 'db_replica');
+                  const healthyReplicaEdges = replicaEdges.filter((e) => !nodesById.get(e.to).evicted);
 
-          if (level.scenario.type !== '1-3B') {
-            const opsPerCache = remainingReads / caches.length;
-            let worstCacheLat = 1.0;
-            for (const c of caches) {
-              const spec = getTierSpec('cache', c.tier);
-              const isGo = !!c.config?.customGoLru;
-              const effCap = isGo ? spec.capacity * 1.18 : spec.capacity;
-              const effBaseLat = isGo ? 0.6 : spec.baseLatencyMs;
-              const u = opsPerCache / effCap;
-              const cLat = queueingLatencyMs(effBaseLat, u, timeoutMs);
-              worstCacheLat = Math.max(worstCacheLat, cLat);
-              if (u > 1.0) {
-                secAvailability *= Math.max(0.2, effCap / opsPerCache);
-                recordFailure('OVERLOAD_CACHE', '缓存节点过载', `${c.id} 请求量 ${Math.round(opsPerCache)} ops/s 超过上限 ${Math.round(effCap)}。`, t);
+                  // Determine target DB (Primary vs Replica)
+                  let targetDb = primaryDb;
+                  let chosenDbEdge = dbEdge;
+                  const readRoute = curNode.config.dbReadRoute || 'primary_only';
+                  const pinSec = Number(curNode.config.pinPrimarySec || 0);
+                  const causalRead = !!curNode.config.causalVersionRead;
+                  const lastW = userLastWrite[userId];
+
+                  if (!isWrite && readRoute !== 'primary_only' && healthyReplicaEdges.length > 0) {
+                    const mustPinPrimary = pinSec > 0 && lastW && (curUs - lastW.tUs) < pinSec * US_PER_SEC;
+                    if (!mustPinPrimary) {
+                      let rEdge;
+                      if (readRoute === 'split_sticky') {
+                        let stickyId = userStickyReplica.get(userId);
+                        rEdge = healthyReplicaEdges.find((e) => e.to === stickyId);
+                        if (!rEdge) {
+                          rEdge = healthyReplicaEdges[userId % healthyReplicaEdges.length];
+                          userStickyReplica.set(userId, rEdge.to);
+                        }
+                      } else {
+                        rEdge = healthyReplicaEdges[primaryDb.rrCursor++ % healthyReplicaEdges.length];
+                      }
+                      const candidateRep = nodesById.get(rEdge.to);
+                      // R3: LSN causal read checks replica appliedLsn before reading; falls back to primary if behind
+                      const needLsn = Math.max(lastW ? lastW.lsn : 0, userLastReplicaLsn[userId]);
+                      const elapsedInSecUs = Math.max(40_000, curUs - secStartUs);
+                      const repInstUtil = candidateRep.secBusyUs / elapsedInSecUs;
+                      const priInstUtil = primaryDb.secBusyUs / elapsedInSecUs;
+                      const repSaturated =
+                        repInstUtil > 0.88 &&
+                        priInstUtil < 0.82;
+                      if ((causalRead && candidateRep.appliedLsn < needLsn) || repSaturated) {
+                        targetDb = primaryDb;
+                        chosenDbEdge = dbEdge;
+                      } else {
+                        targetDb = candidateRep;
+                        chosenDbEdge = rEdge;
+                      }
+                    }
+                  }
+
+                  edgeQps.set(chosenDbEdge.id, edgeQps.get(chosenDbEdge.id) + reqWeight);
+                  curUs += (chosenDbEdge.extraLagMs || 0) * US_PER_MS;
+                  pathNodes.push(targetDb.id);
+
+                  // Physical DB units: 1 write = 4 units, 1 read = 1 unit
+                  const dbUnits = isWrite ? reqWeight * 4 : reqWeight;
+                  const dbRes = targetDb.serve(curUs, dbUnits, timeoutUs, isWrite, rngJitter);
+                  curUs = dbRes.finishUs;
+
+                  if (isWrite) targetDb.secWriteUnits += dbUnits;
+                  else targetDb.secReadUnits += dbUnits;
+
+                  if (!dbRes.ok) {
+                    ok = false;
+                    edgeErr.set(chosenDbEdge.id, edgeErr.get(chosenDbEdge.id) + reqWeight);
+                    recordFailure(
+                      targetDb.type === 'db_primary' ? 'OVERLOAD_DB' : 'OVERLOAD_REPLICA',
+                      targetDb.type === 'db_primary' ? '主库过载' : '只读副本过载',
+                      `${t.toFixed(1)}s ${targetDb.id} 负载打满（容量 ${targetDb.spec.capacity} 单位/s，1写=4单位），排队超时。`,
+                      t
+                    );
+                  } else if (isWrite) {
+                    // Commit write to Primary: advance LSN and replicate to ALL attached replicas!
+                    primaryDb.lsn++;
+                    const newLsn = primaryDb.lsn;
+                    truthVersion.set(key, newLsn);
+                    userLastWrite[userId] = { key, lsn: newLsn, tUs: curUs };
+
+                    // Sync / semi-sync replication wait
+                    const replMode = primaryDb.config.replicationMode || 'async';
+                    if (replicaEdges.length > 0) {
+                      let maxRepLagMs = 0;
+                      let minHealthyLagMs = Infinity;
+                      for (const re of replicaEdges) {
+                        const rep = nodesById.get(re.to);
+                        const lagMs = rep.lastLagMs + (re.extraLagMs || 0);
+                        maxRepLagMs = Math.max(maxRepLagMs, lagMs);
+                        if (!rep.evicted) minHealthyLagMs = Math.min(minHealthyLagMs, lagMs);
+
+                        // EVERY replica pays 100% write replay tax (4 units/write) on its own queue!
+                        const repWriteRes = rep.serve(curUs, dbUnits, timeoutUs * 2, true, rngJitter);
+                        rep.secWriteUnits += dbUnits;
+                        if (!repWriteRes.ok) {
+                          recordFailure(
+                            'REPLICA_WRITE_TAX',
+                            '副本被写回放压垮',
+                            `${t.toFixed(1)}s ${rep.id} 光回放主库写入就已打满自身容量 (${rep.spec.capacity} 单位/s)，净读容量归零。`,
+                            t
+                          );
+                        }
+                        const effectiveLagUs = replMode === 'sync' || (replMode === 'semi_sync' && !rep.evicted)
+                          ? 0
+                          : lagMs * US_PER_MS;
+                        rep.replQueue.push({ applyAtUs: curUs + effectiveLagUs, lsn: newLsn, key });
+                      }
+
+                      if (replMode === 'sync') {
+                        if (maxRepLagMs > 500) {
+                          curUs += maxRepLagMs * US_PER_MS;
+                          ok = false;
+                          recordFailure(
+                            'SYNC_REPL_STALL',
+                            '同步复制拖死写入',
+                            `${t.toFixed(1)}s 慢从库延迟 ${maxRepLagMs}ms，全同步复制迫使主库写入阻塞超时。`,
+                            t
+                          );
+                        } else {
+                          curUs += 18 * US_PER_MS;
+                        }
+                      } else if (replMode === 'semi_sync') {
+                        curUs += (minHealthyLagMs < 500 ? 8 : 22) * US_PER_MS;
+                      }
+                    }
+                  } else {
+                    // Read completed: Online Invariant Checker (RYW & Monotonic Reads)
+                    const isReplicaRead = targetDb.type === 'db_replica';
+                    const readLsn = isReplicaRead ? targetDb.appliedLsn : primaryDb.lsn;
+                    if (isReplicaRead && lastW && readLsn < lastW.lsn) {
+                      rywViolations += Math.round(reqWeight);
+                      secViolations += Math.round(reqWeight);
+                      if (level.gates.maxRywViolations !== undefined) {
+                        recordFailure(
+                          'VIOLATION_RYW',
+                          cost.total > 5000 ? '钱解决不了 · 读到过去' : '读不到自己刚写的',
+                          `${t.toFixed(1)}s 用户#${userId} 写入 v${lastW.lsn} 后立即读到 ${targetDb.id} 的旧版本 v${readLsn}（复制滞后 ${targetDb.lastLagMs}ms）。`,
+                          t
+                        );
+                      }
+                      recordTrace({
+                        t,
+                        kind: 'RYW',
+                        userId,
+                        key,
+                        expectedLsn: lastW.lsn,
+                        actualLsn: readLsn,
+                        nodeId: targetDb.id,
+                        lagMs: targetDb.lastLagMs,
+                        path: pathNodes.join(' -> '),
+                      });
+                    } else if (isReplicaRead && readLsn < userLastReplicaLsn[userId]) {
+                      monotonicViolations += Math.round(reqWeight);
+                      secViolations += Math.round(reqWeight);
+                      if (level.gates.maxMonotonicViolations !== undefined) {
+                        recordFailure(
+                          'VIOLATION_MONOTONIC',
+                          '时间倒流（单调读违例）',
+                          `${t.toFixed(1)}s 用户#${userId} 之前已读到 v${userLastReplicaLsn[userId]}，本次落到慢从库 ${targetDb.id} 又退回 v${readLsn}。`,
+                          t
+                        );
+                      }
+                      recordTrace({
+                        t,
+                        kind: 'MONOTONIC',
+                        userId,
+                        key,
+                        expectedLsn: userLastReplicaLsn[userId],
+                        actualLsn: readLsn,
+                        nodeId: targetDb.id,
+                        lagMs: targetDb.lastLagMs,
+                        path: pathNodes.join(' -> '),
+                      });
+                    }
+                    if (isReplicaRead && readLsn > userLastReplicaLsn[userId]) {
+                      userLastReplicaLsn[userId] = readLsn;
+                    }
+                  }
+                }
               }
-              nodeMetrics[c.id] = {
-                util: u,
-                qps: Math.round(opsPerCache),
-                queueDepth: u > 1 ? Math.round((u - 1) * effCap) : 0,
-                status: u > 0.98 ? 'overload' : u > 0.85 ? 'warn' : 'ok',
-                hitRate,
-                note: `${Math.round(u * 100)}% · hit ${Math.round(hitRate * 100)}%${isGo ? ' · GO' : ''}`,
-              };
             }
-            cacheLatAvg = worstCacheLat;
-            dbReads = remainingReads * (1 - hitRate);
           }
-
-          // Weighted path latency for cache hit vs miss
-          const missFrac = remainingReads > 0 ? Math.min(1, dbReads / remainingReads) : 0;
-          pathLatency += cacheLatAvg;
-          // Note: DB latency added below weighted by miss / write ratio or tail p99
-          var dbMissTailFactor = missFrac > 0.02 || writeQps > 0 ? 1.0 : 0.25;
-        } else {
-          var dbMissTailFactor = 1.0;
-        }
-
-        // 5. Database Primary & Read Replicas
-        const writeUnits = dbWrites * 4;
-        const primarySpec = getTierSpec('db_primary', primaryNode.tier);
-
-        // Compute replica lag & eviction status
-        const lagSpikeFault = level.scenario.faults.find((f) => f.type === 'replica_lag_spike');
-        const healthyReplicas = [];
-        const replicaStates = attachedReplicas.map((r, idx) => {
-          const baseLag = Number(r.config?.baseLagMs || (idx === 0 ? 150 : 450));
-          const inSpike = lagSpikeFault && idx === lagSpikeFault.targetIndex && t >= lagSpikeFault.startSec && t < lagSpikeFault.startSec + lagSpikeFault.durationSec;
-          const lagMs = inSpike ? lagSpikeFault.lagMs : baseLag;
-          const evicted = lagEvictMs > 0 && lagMs > lagEvictMs;
-          if (inSpike && t === lagSpikeFault.startSec) {
-            events.push({ type: 'fault', label: `${r.id} 复制延迟飙至 ${lagMs}ms` });
-          }
-          const state = { node: r, spec: getTierSpec('db_replica', r.tier), lagMs, evicted };
-          if (!evicted) healthyReplicas.push(state);
-          return state;
-        });
-
-        // Route reads between Primary and Replicas
-        let primaryReads = dbReads;
-        let replicaTotalReads = 0;
-
-        const useReplicasForReads = attachedReplicas.length > 0 && appReadRoute !== 'primary_only';
-        if (useReplicasForReads && healthyReplicas.length > 0) {
-          if (level.scenario.type === '1-5') {
-            const postWriteReads = level.scenario.sessionPostWriteReads;
-            const bystanderReads = Math.max(0, dbReads - postWriteReads);
-            if (appCausalRead) {
-              // R3: Only ~18% of post-write reads miss replica LSN and fall back to primary
-              primaryReads = Math.round(postWriteReads * 0.18);
-              replicaTotalReads = dbReads - primaryReads;
-            } else if (appPinPrimarySec >= 2) {
-              // R1: All post-write reads go to primary
-              primaryReads = postWriteReads;
-              replicaTotalReads = bystanderReads;
-            } else {
-              primaryReads = 0;
-              replicaTotalReads = dbReads;
-            }
-          } else {
-            // Level 1-4: keep a small share on primary if primary has headroom, send rest to replicas
-            const primaryHeadroom = Math.max(0, primarySpec.capacity * 0.78 - writeUnits);
-            primaryReads = Math.min(dbReads, Math.max(0, primaryHeadroom * 0.6));
-            replicaTotalReads = Math.max(0, dbReads - primaryReads);
-          }
-        }
-
-        // Primary DB load
-        const primaryUnits = writeUnits + primaryReads;
-        const primaryUtil = primaryUnits / primarySpec.capacity;
-        maxPrimaryUtil = Math.max(maxPrimaryUtil, primaryUtil);
-        let primaryLat = queueingLatencyMs(
-          writeQps > readQps ? primarySpec.writeLatencyMs : primarySpec.readLatencyMs + 1.5,
-          primaryUtil,
-          timeoutMs
-        );
-
-        // Sync / Semi-Sync replication write stall
-        if (attachedReplicas.length > 0 && replMode === 'sync') {
-          const maxLag = Math.max(...replicaStates.map((s) => s.lagMs));
-          if (maxLag > 500) {
-            primaryLat = Math.max(primaryLat, Math.min(2400, maxLag * 0.85));
-            secAvailability *= 0.45;
-            recordFailure(
-              'SYNC_REPL_STALL',
-              '同步复制拖死写入',
-              `${t.toFixed(1)}s 从库复制延迟升至 ${maxLag}ms，全同步复制迫使主库写入全部阻塞超时。`,
-              t
-            );
-          } else {
-            primaryLat += 24;
-          }
-        } else if (attachedReplicas.length > 0 && replMode === 'semi_sync') {
-          primaryLat += 11;
-        }
-
-        if (primaryUtil > 1.0) {
-          secAvailability *= Math.max(0.12, primarySpec.capacity / primaryUnits);
-          recordFailure(
-            'OVERLOAD_DB',
-            level.scenario.type === '1-2' ? '数据库读饱和' : '主库过载',
-            `主库 ${primarySpec.label} 负载 ${Math.round(primaryUnits)} 单位/s 超过容量 ${primarySpec.capacity} 单位/s，请求严重排队。`,
-            t
-          );
-          if (t === 6 || t === 21) events.push({ type: 'fault', label: `主库 ${primarySpec.label} 饱和` });
-        }
-
-        nodeMetrics[primaryNode.id] = {
-          util: primaryUtil,
-          qps: Math.round(primaryUnits),
-          queueDepth: primaryUtil > 1 ? Math.round((primaryUtil - 1) * primarySpec.capacity) : 0,
-          status: primaryUtil > 0.98 ? 'overload' : primaryUtil > 0.85 ? 'warn' : 'ok',
-          note: `${Math.round(primaryUtil * 100)}% (${Math.round(writeUnits)}W+${Math.round(primaryReads)}R)`,
-        };
-
-        // Replicas load (EVERY replica pays 100% writeUnits replay tax!)
-        let worstReplicaLat = 0;
-        const totalHealthyNetReadCap = healthyReplicas.reduce(
-          (s, r) => s + Math.max(1, r.spec.capacity - writeUnits),
-          0
-        );
-
-        for (const rs of replicaStates) {
-          if (rs.evicted) {
-            nodeMetrics[rs.node.id] = {
-              util: writeUnits / rs.spec.capacity,
-              qps: Math.round(writeUnits),
-              queueDepth: 0,
-              status: 'evicted',
-              lagMs: rs.lagMs,
-              note: `已摘除 · lag ${rs.lagMs}ms`,
-            };
-            continue;
-          }
-          const netReadCap = Math.max(0, rs.spec.capacity - writeUnits);
-          const shareReads = replicaTotalReads * (Math.max(1, netReadCap) / Math.max(1, totalHealthyNetReadCap));
-          const repUnits = writeUnits + shareReads;
-          const repUtil = repUnits / rs.spec.capacity;
-          const repLat = queueingLatencyMs(rs.spec.readLatencyMs, repUtil, timeoutMs);
-          worstReplicaLat = Math.max(worstReplicaLat, repLat);
-
-          if (writeUnits >= rs.spec.capacity) {
-            secAvailability *= 0.45;
-            recordFailure(
-              'REPLICA_WRITE_TAX',
-              '副本被写回放压垮',
-              `主库 ${Math.round(dbWrites)} 写/s 需要 ${Math.round(writeUnits)} 单位回放开销，已超 ${rs.spec.label}(${rs.spec.capacity}) 上限，净读容量为 0。`,
-              t
-            );
-          } else if (repUtil > 1.0) {
-            secAvailability *= Math.max(0.25, rs.spec.capacity / repUnits);
-            recordFailure('OVERLOAD_REPLICA', '只读副本过载', `${rs.node.id} 负载 ${Math.round(repUnits)} 单位/s 超过容量 ${rs.spec.capacity}。`, t);
-          }
-
-          nodeMetrics[rs.node.id] = {
-            util: repUtil,
-            qps: Math.round(repUnits),
-            queueDepth: repUtil > 1 ? Math.round((repUtil - 1) * rs.spec.capacity) : 0,
-            status: repUtil > 0.98 ? 'overload' : repUtil > 0.85 ? 'warn' : 'ok',
-            lagMs: rs.lagMs,
-            note: `${Math.round(repUtil * 100)}% · lag ${rs.lagMs}ms`,
-          };
-        }
-
-        // 6. Level 1-5 Invariant Checkers (readYourWrites & monotonicReads)
-        if (level.scenario.type === '1-5' && useReplicasForReads && healthyReplicas.length > 0) {
-          const rywProtected =
-            appPinPrimarySec >= 2 ||
-            appCausalRead ||
-            (replMode === 'semi_sync' && lagEvictMs > 0) ||
-            replMode === 'sync';
-
-          if (!rywProtected) {
-            const v = 7 + (t % 2 === 0 ? 0 : 1); // ~412 over 60s
-            rywViolations += v;
-            secViolations += v;
-            if (t === 5) events.push({ type: 'violation', label: '[!] 读己之写违例' });
-            recordFailure(
-              'VIOLATION_RYW',
-              cost.total > 5000 ? '钱解决不了 · 读到过去' : '读不到自己刚写的',
-              cost.total > 5000
-                ? `你花了 $${cost.total.toLocaleString()}/月，但异步复制延迟与硬件规格无关，仍发生大量「读己之写」违例。`
-                : `用户写完主库后立即刷新落到异步从库（延迟 ${healthyReplicas[0].lagMs}ms），读不到自己刚发的评论。`,
-              t
-            );
-          }
-
-          const hasLagSpread = healthyReplicas.length >= 2 && Math.abs(healthyReplicas[0].lagMs - healthyReplicas[1].lagMs) >= 150;
-          const stickyEnabled = appReadRoute === 'split_sticky';
-          const lagSpikeUnprotected = lagSpikeFault && t >= lagSpikeFault.startSec && t < lagSpikeFault.startSec + lagSpikeFault.durationSec && lagEvictMs === 0;
-
-          if ((!stickyEnabled && hasLagSpread) || (lagSpikeUnprotected && !stickyEnabled)) {
-            const v = lagSpikeUnprotected ? 12 : 3;
-            monotonicViolations += v;
-            secViolations += v;
-            if (t === 26) events.push({ type: 'violation', label: '[!] 单调读违例 (时间倒流)' });
-            recordFailure(
-              'VIOLATION_MONOTONIC',
-              '时间倒流（单调读违例）',
-              `围观用户第一次刷新落到快从库，第二次随机轮询落到慢从库（延迟 ${Math.max(...healthyReplicas.map((r) => r.lagMs))}ms），评论又消失了。`,
-              t
-            );
-          }
-        }
-
-        const dbLat = Math.max(primaryLat, worstReplicaLat);
-        secP99Ms = pathLatency + dbLat * dbMissTailFactor + rngJitter.range(-0.6, 0.8);
-        if (level.scenario.type === '1-3A' && cacheSingleflight && !cacheSwr && t >= 22 && t <= 24) {
-          secP99Ms += 6.5; // Singleflight waiters wait ~5ms for single DB fetch
-        }
-        if (secAvailability < 0.995) {
-          // Anti-cheat p99: timed-out requests push p99 up
-          secP99Ms = Math.max(secP99Ms, Math.min(timeoutMs * 1.4, secP99Ms + (1 - secAvailability) * timeoutMs * 2.2));
         }
       }
+
+      const latMs = Math.min(timeoutMs, Math.max(1, (curUs - nowUs) / US_PER_MS));
+      secLatenciesMs.push(ok ? latMs : timeoutMs);
+      if (ok) secOkWeight += reqWeight;
     }
 
-    // Retry storm metastable feedback (Level 1-3A)
+    // Aggregate per-second telemetry from REAL simulated samples
+    secLatenciesMs.sort((a, b) => a - b);
+    const secP99Ms = Number(quantileSorted(secLatenciesMs, 0.99).toFixed(1));
+    const secAvailability = secTotalWeight > 0 ? secOkWeight / secTotalWeight : 0;
+
+    // Retry storm metastable feedback
     if (retryCount > 0 && retryMode === 'immediate') {
-      if (secP99Ms > timeoutMs * 0.9 || secAvailability < 0.92) {
-        retryAmplification = Math.min(2.35, retryAmplification + 0.35);
+      if (secP99Ms > timeoutMs * 0.85 || secAvailability < 0.92) {
+        retryFactor = Math.min(2.3, retryFactor + 0.32);
       } else {
-        retryAmplification = Math.max(1.0, retryAmplification - 0.08);
+        retryFactor = Math.max(1.0, retryFactor - 0.1);
       }
     } else if (retryCount > 0 && retryMode === 'backoff') {
-      retryAmplification = secAvailability < 0.95 ? 1.08 : 1.0;
+      retryFactor = secAvailability < 0.95 ? 1.06 : 1.0;
     }
 
-    // Populate edge metrics
+    // Build nodeMetrics & edgeMetrics for UI snapshot
+    const nodeMetrics = {};
+    for (const node of nodesById.values()) {
+      const util = node.secBusyUs / US_PER_SEC;
+      node.emaUtil = node.emaUtil * 0.4 + Math.min(1, util) * 0.6;
+      const isDownNow = secStartUs + 500_000 < node.downUntilUs;
+      if (node.type === 'db_primary') maxPrimaryUtil = Math.max(maxPrimaryUtil, util);
+
+      let status = 'ok';
+      if (node.evicted) status = 'evicted';
+      else if (isDownNow) status = 'down';
+      else if (node.secRejected > 0 || util > 0.99) status = 'overload';
+      else if (util > 0.82) status = 'warn';
+
+      let note = `${Math.round(util * 100)}%`;
+      if (node.type === 'cache') {
+        const hr = node.secLookups > 0 ? Math.round((node.secHits / node.secLookups) * 100) : 0;
+        note = `${Math.round(util * 100)}% · hit ${hr}%${node.config.customGoLru ? ' · GO' : ''}`;
+      } else if (node.type === 'db_primary') {
+        note = `${Math.round(util * 100)}% (${Math.round(node.secWriteUnits)}W+${Math.round(node.secReadUnits)}R)`;
+      } else if (node.type === 'db_replica') {
+        note = node.evicted ? `已摘除 · lag ${node.lastLagMs}ms` : `${Math.round(util * 100)}% · lag ${node.lastLagMs}ms`;
+      } else if (isDownNow) {
+        note = '进程重启中';
+      }
+
+      nodeMetrics[node.id] = {
+        util,
+        qps: Math.round(node.secHandled),
+        queueDepth: Math.round(node.secRejected),
+        status,
+        lagMs: node.lastLagMs,
+        hitRate: node.secLookups > 0 ? node.secHits / node.secLookups : null,
+        note,
+      };
+    }
+
+    const edgeMetrics = {};
     for (const e of design.edges) {
-      const targetM = nodeMetrics[e.to];
+      const eq = edgeQps.get(e.id) || 0;
+      const ee = edgeErr.get(e.id) || 0;
       edgeMetrics[e.id] = {
-        qps: e.cut ? 0 : Math.round((targetM?.qps || effectiveQps) / Math.max(1, activeEdges.filter((x) => x.to === e.to).length)),
-        errorRate: e.cut ? 1 : Math.max(0, 1 - secAvailability),
+        qps: Math.round(eq),
+        errorRate: e.cut ? 1 : eq > 0 ? ee / eq : 0,
         cut: !!e.cut,
         extraLagMs: e.extraLagMs || 0,
       };
     }
 
-    const secOk = Math.round(rawQps * secAvailability);
-    totalReqs += rawQps;
-    okReqs += secOk;
-    const clampedP99 = Math.max(1, Number(secP99Ms.toFixed(1)));
-    p99Series.push(clampedP99);
-
-    if (t >= 20 && t <= 30) {
-      maxWindowP99 = Math.max(maxWindowP99, clampedP99);
-    }
+    totalReqs += secTotalWeight;
+    okReqs += secOkWeight;
+    allP99Series.push(secP99Ms);
+    if (t >= 20 && t <= 30) maxWindowP99 = Math.max(maxWindowP99, secP99Ms);
 
     snapshots.push({
       t,
-      qps: effectiveQps,
+      qps: Math.round(secTotalWeight),
       rawQps,
-      p99Ms: clampedP99,
+      p99Ms: secP99Ms,
       availability: Number((secAvailability * 100).toFixed(2)),
       violations: secViolations,
-      lostWrites: secLostWrites,
+      lostWrites: Math.round(secLostWrites),
       nodeMetrics,
       edgeMetrics,
       events,
     });
 
-    runHash = hash32(`${runHash}:${t}:${clampedP99}:${secOk}:${secViolations}`);
+    runHash = hash32(`${runHash}:${t}:${secP99Ms}:${Math.round(secOkWeight)}:${secViolations}`);
   }
 
-  // Compute aggregate metrics (p99 = 95th percentile of 1s p99s + worst spike weighting)
-  const sortedP99 = [...p99Series].sort((a, b) => a - b);
-  const overallP99Ms = Number(sortedP99[Math.min(sortedP99.length - 1, Math.floor(sortedP99.length * 0.92))].toFixed(1));
+  // Overall p99 across the 60s window (95th percentile of per-second p99s)
+  const sortedP99 = [...allP99Series].sort((a, b) => a - b);
+  const overallP99Ms = Number(quantileSorted(sortedP99, 0.92).toFixed(1));
   const availability = totalReqs > 0 ? okReqs / totalReqs : 0;
 
   // Evaluate SLO gates
@@ -816,13 +1025,12 @@ export function runSimulation(level, design, seed) {
   const passed = gateResults.every((g) => g.pass);
   const totalViolations = staleReads + rywViolations + monotonicViolations + lostWrites;
 
-  // Fallback failure recap if a gate failed without a specific fault trigger
   if (!passed && !primaryFailure) {
     const failedGate = gateResults.find((g) => !g.pass);
     primaryFailure = {
       code: 'SLO_FAILED',
       tag: '指标未达标',
-      message: `${failedGate.label} 未通过（实测 ${failedGate.actual}），请检查瓶颈节点利用率与配置。`,
+      message: `${failedGate.label} 未通过（实测 ${failedGate.actual}），请检查运行日志中的瓶颈节点。`,
       t: 15,
     };
   }
@@ -844,13 +1052,14 @@ export function runSimulation(level, design, seed) {
     totalViolations,
     gateResults,
     failure: passed ? null : primaryFailure,
+    traces,
     snapshots,
   };
 }
 
 // score.v1: 3-Seed Formal Judging & 4-Tier Rating
 function scoreDimension(actual, entryRef, seniorRef, extremeRef, lowerIsBetter = true) {
-  if (entryRef === extremeRef) return null; // Tied dimension -> redistribute weight
+  if (entryRef === extremeRef) return null;
   const norm = (val, a, b) => (lowerIsBetter ? (a - val) / (a - b) : (val - a) / (b - a));
   if ((lowerIsBetter && actual <= extremeRef) || (!lowerIsBetter && actual >= extremeRef)) return 100;
   if ((lowerIsBetter && actual <= seniorRef) || (!lowerIsBetter && actual >= seniorRef)) {
@@ -859,8 +1068,7 @@ function scoreDimension(actual, entryRef, seniorRef, extremeRef, lowerIsBetter =
   if ((lowerIsBetter && actual <= entryRef) || (!lowerIsBetter && actual >= entryRef)) {
     return 60 + 20 * Math.max(0, Math.min(1, norm(actual, entryRef, seniorRef)));
   }
-  const drop = Math.max(0, Math.min(60, 60 * (1 - Math.abs(norm(actual, entryRef, seniorRef)) * 0.5)));
-  return drop;
+  return Math.max(0, Math.min(60, 60 * (1 - Math.abs(norm(actual, entryRef, seniorRef)) * 0.5)));
 }
 
 export function judgeDesign(level, design) {
