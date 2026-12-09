@@ -240,46 +240,19 @@ function injectStyles() {
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-const PERSONA_DRAWER_LABELS = {
-  explorer: '💡 核心原理一分钟揭秘',
-  builder: '📐 交互算法与架构图解',
-  interviewer: '⌘ 架构拆解 & Go 1.23 源码',
-};
-
 export function mountTechDrawer(spec) {
   injectStyles();
 
   const accent = spec.accent || '#ffb800';
   const posStyle = spec.position || 'bottom: 22px; right: 24px;';
-
-  const getBtnLabel = (personaId) => {
-    if (spec.personaLabels && spec.personaLabels[personaId]) {
-      return spec.personaLabels[personaId];
-    }
-    return PERSONA_DRAWER_LABELS[personaId] || '技术架构拆解';
-  };
-
-  const initialPersona =
-    document.documentElement.dataset.persona || document.body?.dataset?.persona || 'explorer';
+  const btnLabel = spec.buttonLabel || '技术架构拆解';
 
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'vibe-tech-btn';
   btn.id = 'tech-drawer-toggle';
   btn.style.cssText = `${posStyle} --tech-accent: ${accent};`;
-  btn.innerHTML = `<span class="dot"></span><span class="vibe-tech-btn-label">${esc(getBtnLabel(initialPersona))}</span>`;
-
-  const updateBtnLabel = (personaId) => {
-    const labelEl = btn.querySelector('.vibe-tech-btn-label');
-    if (labelEl) {
-      labelEl.textContent = getBtnLabel(personaId);
-    }
-  };
-
-  window.addEventListener('vibe:persona-change', (e) => {
-    const nextPersona = e.detail?.persona || document.documentElement.dataset.persona || 'explorer';
-    updateBtnLabel(nextPersona);
-  });
+  btn.innerHTML = `<span class="dot"></span><span class="vibe-tech-btn-label">${esc(btnLabel)}</span>`;
 
   const backdrop = document.createElement('div');
   backdrop.className = 'vibe-tech-backdrop';

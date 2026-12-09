@@ -6,7 +6,6 @@ import './style.css';
 import { site } from '../site.js';
 import { works } from '../works.js';
 import { KEY_ARRIVE, KEY_RETURN } from '../shared/transition.js';
-import { initPersona, getPersona, setPersona, onPersonaChange, PERSONAS } from '../shared/persona.js';
 import { createSkyScene } from './sky/scene.js';
 import { createSound } from './sound.js';
 
@@ -32,89 +31,15 @@ addEventListener(
   { capture: true, passive: true }
 );
 
-// 文案填充与三态身份系统初始化
+// 文案填充
 document.title = site.name;
 $$('[data-site-name]').forEach((el) => (el.textContent = site.name));
 $$('[data-site-about]').forEach((el) => (el.textContent = site.about));
+$$('[data-site-tagline]').forEach((el) => (el.textContent = site.tagline));
 
 const slotTotal = Math.max(7, works.length);
 const unlitCount = Math.max(0, slotTotal - works.length);
-
-const HUB_PERSONA_COPY = {
-  explorer: {
-    tagline: '把冷冰冰的后端算法与图形数学，装进人人都能玩懂的深空电影宇宙。',
-    meta: `✦ 漫游视角已就绪 · ${pad(works.length)} 座互动故事星系 · 02 颗奇观天体`,
-    routeLabel: '🚀 开启 60 秒星际漫游路线（先看：14万粒子星系大片）',
-    banner: '当前以【✦ 漫游视角】浏览：生活故事隐喻 & 电影级导览',
-  },
-  builder: {
-    tagline: '动手改参数、亲手搞崩分布式集群 —— 在看得见的因果律里吃透计算机原理。',
-    meta: `⚡ 闯关视角已就绪 · 6 个互动破局挑战 · 实时着色器与协议沙盒`,
-    routeLabel: '🎯 开启闯关路线：去共识竞技场挑战“3步搞垮集群”',
-    banner: '当前以【⚡ 闯关视角】浏览：分步原理拆解 & 互动破局挑战',
-  },
-  interviewer: {
-    tagline: '2027 届 Go 后端 & 产品工程师作品集：高并发分布式共识仿真引擎与 140K 粒子零 GC 渲染架构。',
-    meta: `⌘ 架构验货模式 · Go 1.23 · Raft/Paxos/PBFT/Gossip · GLSL SIMD`,
-    routeLabel: '⌘ 30 秒核心架构验货：直达分布式共识全谱压测台 →',
-    banner: '当前以【⌘ 面试官验货视角】浏览：全量状态矩阵 & Go 1.23 架构源码',
-  },
-};
-
-const CELESTIAL_PERSONA_COPY = {
-  blackhole: {
-    explorer: {
-      cardDesc: '“电影《星际穿越》同款巨型黑洞。”注意看黑洞上下两圈发亮的金色光环 —— 那其实是被恐怖引力像哈哈镜一样掰弯的同一个吸积盘。',
-      cardFoot: '电影级引力奇观 · 360° 环绕机位',
-      inspectDesc:
-        '“电影《星际穿越》同款巨型黑洞。”注意看黑洞上下两圈发亮的金色光环 —— 那其实是被恐怖引力像哈哈镜一样掰弯的同一个吸积盘。点击下方按钮一键切换最佳摄影机位！',
-      spec: '电影引力奇观 · 360° 环绕',
-      presetLabels: ['电影正面特写', '高空俯瞰全貌', '极热蓝光暴走'],
-    },
-    builder: {
-      cardDesc: '“为什么黑洞下半圈也有吸积盘的像？”切换观测倾角与温度，直观观察引力透镜如何把黑洞背面的光线弯折到你眼前，以及左侧朝你飞来的物质为何变蓝。',
-      cardFoot: '引力光线弯折 · 多普勒冷暖频移',
-      inspectDesc:
-        '“为什么黑洞下半圈也有吸积盘的像？”切换观测倾角与温度，直观观察引力透镜如何把黑洞背面的光线弯折到你眼前，以及左侧朝你飞来的物质为何因多普勒效应变蓝。',
-      spec: '引力透镜拆解 · 多普勒蓝移',
-      presetLabels: ['观察背面光线弯折', '俯视光子环', '触发多普勒8200K蓝移'],
-    },
-    interviewer: {
-      cardDesc: '“实时测地线光线步进与屏幕空间引力透镜。”Fragment Shader 60 步 Raymarching 解算史瓦西度规光子环（38 rs）、黑体辐射色表与相对论多普勒束流。',
-      cardFoot: 'GLSL 60-Step Raymarching · 视界 38 rs',
-      inspectDesc:
-        '“实时测地线光线步进与屏幕空间引力透镜。”Fragment Shader 60 步 Raymarching 解算史瓦西度规光子环（38 rs）、黑体辐射色表（5200K~8200K）与相对论多普勒束流。',
-      spec: '视界 38 rs · 60-Step Raymarching',
-      presetLabels: ['掠射吸积盘 (5200K)', '高倾角光子环', '相对论极热态 (8200K)'],
-    },
-  },
-  planet: {
-    explorer: {
-      cardDesc: '“拥有巨大冰晶光环的深空巨行星。”绕到它背对恒星的黑暗夜半球，你能看到极地高空常年跳动的青绿色极光环与风暴气旋眼。',
-      cardFoot: '冰晶星环 · 夜半球极光机位',
-      inspectDesc:
-        '“拥有巨大冰晶光环的深空巨行星。”绕到它背对恒星的黑暗夜半球，你能看到极地高空常年跳动的青绿色极光环与风暴气旋眼。点击下方按钮立即绕到背面看极光！',
-      spec: '冰晶星环 · 夜半球极光',
-      presetLabels: ['逆光星环大片', '绕去背面看极光', '贴着冰晶环飞行'],
-    },
-    builder: {
-      cardDesc: '“行星光环上的黑色弧形阴影是怎么实时算出来的？”切到夜半球机位，观察巨大的行星球体如何在自己的冰晶环上投下整齐的本影，以及晨昏线的大气散射。',
-      cardFoot: '行星本影投射 · 大气散射几何',
-      inspectDesc:
-        '“行星光环上的黑色弧形阴影是怎么实时算出来的？”切到夜半球机位，观察巨大的行星球体如何在自己的冰晶环上投下整齐的本影，以及晨昏线的大气散射。',
-      spec: '几何本影遮挡 · 瑞利大气散射',
-      presetLabels: ['观察晨昏线大气散射', '观察行星本影与极光', '近距观察风暴眼'],
-    },
-    interviewer: {
-      cardDesc: '“3D FBM 湍流风带与射线-球体解析本影求交。”球面多层 FBM 噪声驱动纬向流场；星环 Pass 通过解析几何求交计算硬本影衰减，夜半球叠加磁纬极光发射谱。',
-      cardFoot: 'Procedural 3D FBM · Ray-Sphere 解析本影',
-      inspectDesc:
-        '“3D FBM 湍流风带与射线-球体解析本影求交。”球面多层 FBM 噪声驱动纬向流场；星环 Pass 通过解析几何求交计算硬本影衰减，夜半球叠加磁纬极光发射谱。',
-      spec: '3D FBM 流场 · 解析本影求交',
-      presetLabels: ['晨昏侧逆光 · 卡西尼缝', '行星本影求交 · 极光', '低轨环面 · 气旋眼'],
-    },
-  },
-};
+$('#site-meta').textContent = `${pad(works.length)} WORKS · ${pad(unlitCount)} UNLIT`;
 
 const hintEl = $('#hint');
 const defaultHintText = isCoarse
@@ -129,24 +54,12 @@ hintEl.textContent = defaultHintText;
 const panel = $('#list-panel');
 const listToggle = $('#list-toggle');
 const listClose = $('#list-close');
-const panelPersonaBanner = $('#panel-persona-banner');
-const routeCtaBtn = $('#route-cta');
-const routeCtaText = $('#route-cta-text');
 let lastFocus = null;
 
-function renderPanelWorks(personaId = getPersona()) {
-  const hubCopy = HUB_PERSONA_COPY[personaId] || HUB_PERSONA_COPY.explorer;
-  $$('[data-site-tagline]').forEach((el) => (el.textContent = hubCopy.tagline));
-  $('#site-meta').textContent = hubCopy.meta;
-  if (routeCtaText) routeCtaText.textContent = hubCopy.routeLabel;
-  if (panelPersonaBanner) panelPersonaBanner.textContent = hubCopy.banner;
-
+function renderPanelWorks() {
   $('#panel-works').innerHTML = works
-    .map((w, i) => {
-      const pCopy = w.personaCopy?.[personaId];
-      const desc = pCopy?.cardDesc || w.description;
-      const highlight = pCopy?.listHighlight || '';
-      return `
+    .map(
+      (w, i) => `
   <li class="panel-work">
     <a href="works/${esc(w.slug)}/">
       <div class="panel-work-top">
@@ -154,23 +67,16 @@ function renderPanelWorks(personaId = getPersona()) {
         <span class="panel-name">${esc(w.title)}</span>
         <span class="panel-zh">${esc(w.titleZh || '')}</span>
       </div>
-      <p class="panel-desc">${esc(desc)}</p>
-      ${highlight ? `<div class="panel-highlight">${esc(highlight)}</div>` : ''}
+      <p class="panel-desc">${esc(w.description)}</p>
       <div class="panel-meta">${w.tech.map(esc).join(' · ')} · ${esc(w.year)}</div>
       ${w.cover ? `<img class="panel-thumb" src="${esc(w.cover)}" alt="${esc(w.title)}" loading="lazy" />` : ''}
     </a>
-  </li>`;
-    })
+  </li>`
+    )
     .join('');
 }
 
-initPersona({
-  mountPill: true,
-  pillContainer: $('.bar-actions'),
-  showGateOnFirstVisit: true,
-  gateDelayMs: staticMode ? 0 : 750,
-});
-renderPanelWorks(getPersona());
+renderPanelWorks();
 
 $('#panel-links').innerHTML = site.links
   .map((l) => `<li><a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a></li>`)
@@ -603,29 +509,23 @@ if (sky) {
     }
   }
 
-  function renderStarCardContent(t, personaId = getPersona()) {
+  function renderStarCardContent(t) {
     if (!t) return;
     if (t.type === 'work') {
       const w = t.star.work;
-      const pCopy = w.personaCopy?.[personaId] || {};
-      const desc = pCopy.cardDesc || w.description;
-      const footText = pCopy.cardFoot || w.tech.join(' · ');
-      const enterLabel = pCopy.cardEnter || '跃迁观测';
-      const directLabel = pCopy.cardDirect || '直接进入';
-
       card.innerHTML = `
         <div class="card-num">STAR SYSTEM · ${pad(t.star.index + 1)}</div>
         <div class="card-title">${esc(w.title)}</div>
         ${w.titleZh ? `<div class="card-zh">${esc(w.titleZh)}</div>` : ''}
-        <p class="card-desc">${esc(desc)}</p>
+        <p class="card-desc">${esc(w.description)}</p>
         <div class="card-foot">
-          <span>${esc(footText)}</span>
+          <span>${esc(w.tech.join(' · '))}</span>
           <div class="card-actions">
             <button type="button" class="card-enter">
-              <span>${esc(enterLabel)}</span>
+              <span>跃迁观测</span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
             </button>
-            <button type="button" class="card-direct">${esc(directLabel)}</button>
+            <button type="button" class="card-direct">直接进入</button>
           </div>
         </div>
       `;
@@ -639,17 +539,13 @@ if (sky) {
       });
     } else if (t.type === 'blackhole' || t.type === 'planet') {
       const cfg = t.inspectConfig;
-      const cCopy = CELESTIAL_PERSONA_COPY[t.type]?.[personaId] || {};
-      const desc = cCopy.cardDesc || cfg.desc;
-      const footText = cCopy.cardFoot || cfg.spec;
-
       card.innerHTML = `
         <div class="card-num">${esc(cfg.kicker)}</div>
         <div class="card-title">${esc(cfg.title)}</div>
         <div class="card-zh">${esc(cfg.sub)}</div>
-        <p class="card-desc">${esc(desc)}</p>
+        <p class="card-desc">${esc(cfg.desc)}</p>
         <div class="card-foot">
-          <span>${esc(footText)}</span>
+          <span>${esc(cfg.spec)}</span>
           <button type="button" class="card-enter">
             <span>超光速跃迁</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
@@ -692,7 +588,7 @@ if (sky) {
 
     if (idx !== cardIndex) {
       cardIndex = idx;
-      renderStarCardContent(t, getPersona());
+      renderStarCardContent(t);
     }
 
     card.classList.add('is-on');
@@ -763,44 +659,24 @@ if (sky) {
     return best;
   }
 
-  function populateInspectHud(target, personaId = getPersona()) {
+  function populateInspectHud(target) {
     if (!target || !target.inspectConfig) return;
     const cfg = target.inspectConfig;
     document.documentElement.style.setProperty('--accent', cfg.accent);
     inspectKicker.textContent = cfg.kicker;
     inspectTitle.textContent = cfg.title;
     inspectSub.textContent = cfg.sub;
-
-    let desc = cfg.desc;
-    let specText = cfg.spec;
-    let presetLabels = cfg.presets.map((p) => p.label);
-    let enterBtnLabel = '进入作品空间 →';
-
-    if (target.type === 'work' && target.star?.work) {
-      const pCopy = target.star.work.personaCopy?.[personaId] || {};
-      desc = pCopy.inspectDesc || cfg.desc;
-      specText = pCopy.teleSpec || cfg.spec;
-      enterBtnLabel = pCopy.inspectEnter || '进入作品空间 →';
-    } else if (target.type === 'blackhole' || target.type === 'planet') {
-      const cCopy = CELESTIAL_PERSONA_COPY[target.type]?.[personaId] || {};
-      desc = cCopy.inspectDesc || cfg.desc;
-      specText = cCopy.spec || cfg.spec;
-      if (Array.isArray(cCopy.presetLabels)) {
-        presetLabels = cCopy.presetLabels;
-      }
-    }
-
-    inspectDesc.textContent = desc;
-    teleSpec.textContent = specText;
+    inspectDesc.textContent = cfg.desc;
+    teleSpec.textContent = cfg.spec;
 
     const enterSpan = $('span', inspectEnterBtn);
-    if (enterSpan) enterSpan.textContent = enterBtnLabel;
+    if (enterSpan) enterSpan.textContent = '进入作品空间 →';
 
     const currentPresetIdx = inspect.presetIdx || 0;
     inspectPresets.innerHTML = cfg.presets
       .map(
         (p, idx) =>
-          `<button type="button" class="preset-btn${idx === currentPresetIdx ? ' is-active' : ''}" data-preset="${idx}">${esc(presetLabels[idx] || p.label)}</button>`
+          `<button type="button" class="preset-btn${idx === currentPresetIdx ? ' is-active' : ''}" data-preset="${idx}">${esc(p.label)}</button>`
       )
       .join('');
 
@@ -828,8 +704,7 @@ if (sky) {
       inspect.radius = p.radius;
     }
     if (p.spec) {
-      const cCopy = CELESTIAL_PERSONA_COPY[t.type]?.[getPersona()];
-      teleSpec.textContent = cCopy?.spec || p.spec;
+      teleSpec.textContent = p.spec;
     }
     if (t.type === 'blackhole' && p.temp) {
       blackHole.uniforms.uTempScale.value = p.temp;
@@ -945,37 +820,6 @@ if (sky) {
       startDive(inspect.target.star);
     }
   });
-
-  if (routeCtaBtn) {
-    routeCtaBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (mode === 'intro') finishIntroInstant();
-      if (mode !== 'idle' && mode !== 'inspect') return;
-      const personaId = getPersona();
-      if (personaId === 'explorer') {
-        const galaxyTarget = findTarget('galaxy');
-        if (galaxyTarget) startWarp(galaxyTarget);
-      } else if (personaId === 'builder') {
-        const raftTarget = findTarget('raft');
-        if (raftTarget) startWarp(raftTarget);
-      } else {
-        const raftTarget = findTarget('raft');
-        if (raftTarget && raftTarget.star) {
-          startDive(raftTarget.star);
-        }
-      }
-    });
-  }
-
-  onPersonaChange(({ persona }) => {
-    renderPanelWorks(persona);
-    if (activeIndex >= 0 && targets[activeIndex]) {
-      renderStarCardContent(targets[activeIndex], persona);
-    }
-    if (inspect.target) {
-      populateInspectHud(inspect.target, persona);
-    }
-  }, { immediate: false });
 
   function startDive(star) {
     if (!star || !star.lit || mode === 'diving') return;

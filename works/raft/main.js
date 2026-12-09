@@ -3,7 +3,6 @@ import '@fontsource/jetbrains-mono/700.css';
 import './style.css';
 import { initWork } from '../../src/shared/transition.js';
 import { mountTechDrawer } from '../../src/shared/techDrawer.js';
-import { initPersona, getPersona, setPersona, onPersonaChange } from '../../src/shared/persona.js';
 import { createRaftCluster } from './raftEngine.js';
 import { createPaxosCluster, createPbftCluster, createGossipCluster } from './protocols.js';
 
@@ -104,12 +103,9 @@ func (n *PBFTNode) OnPrepare(msg PrepareMsg) {
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 
-// 初始化全局三态身份胶囊，挂载到 .topbar 内的 #persona-mount
-initPersona({
-  mountPill: !coverMode,
-  pillContainer: $('#persona-mount'),
-  showGateOnFirstVisit: false,
-});
+const getPersona = () => 'interviewer';
+document.documentElement.dataset.persona = 'interviewer';
+document.body.dataset.persona = 'interviewer';
 
 const eventListEl = $('#event-list');
 const logMatrixEl = $('#log-matrix');
@@ -1449,25 +1445,6 @@ if (sgcNextProtoBtn) {
 $$('.sgc-step-pill').forEach((pill) => {
   pill.addEventListener('click', () => selectStoryStep(Number(pill.dataset.step)));
 });
-if (sgcBridgeBuilderBtn) {
-  sgcBridgeBuilderBtn.addEventListener('click', () => {
-    setPersona('builder', { source: 'story-bridge' });
-  });
-}
-
-// 绑定 Builder Challenge Quest Card 交互
-if (bqcActionBtn) {
-  bqcActionBtn.addEventListener('click', () => {
-    const q = BUILDER_QUESTS[activeProto];
-    if (q) q.runNextAction();
-  });
-}
-if (bqcBridgeInterviewerBtn) {
-  bqcBridgeInterviewerBtn.addEventListener('click', () => {
-    setPersona('interviewer', { source: 'quest-bridge' });
-  });
-}
-
 // 绑定 Interviewer Quick-Verify Bar 交互
 if (ivbCase0Btn) {
   ivbCase0Btn.addEventListener('click', () => runVerifyCase(0));
@@ -1531,16 +1508,6 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 });
 
-// 监听全局 Persona 切换：零重置无缝热切换 (Zero-Reset Hot-Swap)
-onPersonaChange(() => {
-  layoutNodes();
-  updateTelemetryDom();
-  drawCanvas(performance.now());
-});
-
-// ============================================================================
-// 画布数据包气泡与节点标签三态实时转译器
-// ============================================================================
 function translatePacketLabel(p, fromNode, persona) {
   let col = '#ffb800';
   let label = '';
@@ -2060,9 +2027,6 @@ requestAnimationFrame(loop);
 
 // 暴露自动化测试与调试钩子
 window.__raft = {
-  setPersona: (p) => setPersona(p, { source: 'automation' }),
-  getPersona: () => getPersona(),
-  runStoryStep: (stepIdx) => runStoryStep(stepIdx),
   runVerifyCase: (idx) => runVerifyCase(idx),
   switchProtocol: (p) => switchProtocol(p),
   setSpeed: (s) => {

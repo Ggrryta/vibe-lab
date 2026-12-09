@@ -11,7 +11,6 @@ import './style.css';
 import { galaxyVertex, galaxyFragment } from './shaders.js';
 import { initWork } from '../../src/shared/transition.js';
 import { mountTechDrawer } from '../../src/shared/techDrawer.js';
-import { initPersona, getPersona, setPersona, onPersonaChange } from '../../src/shared/persona.js';
 
 initWork('galaxy');
 
@@ -20,23 +19,11 @@ const isCoarse = matchMedia('(pointer: coarse)').matches;
 const coverMode = new URLSearchParams(location.search).has('cover');
 const reduce = coverMode || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// 初始化三态身份胶囊（挂载于右上角 #persona-mount）
-initPersona({
-  mountPill: !coverMode,
-  pillContainer: document.getElementById('persona-mount'),
-  showGateOnFirstVisit: false,
-});
-
 const techDrawer = mountTechDrawer({
   kicker: 'ENGINEERING BREAKDOWN · WORK 01',
   title: 'Galaxy · 14万粒子零GC并行渲染架构',
   accent: '#7fb2ff',
   position: 'bottom: 22px; right: 24px;',
-  personaLabels: {
-    explorer: '💡 为什么 14 万颗星星不会卡？',
-    builder: '📐 螺线方程与 GLSL 逐行注释',
-    interviewer: '⌘ 架构拆解 & Go 1.23 源码',
-  },
   tags: ['SIMD 并行计算', 'Zero-Allocation 零内存分配', 'GLSL 顶点着色器', '空间射线投射'],
   metrics: [
     { value: '140,000', label: '单帧实时演化粒子数' },
@@ -349,8 +336,7 @@ function buildGalaxy() {
     scene.remove(galaxy);
   }
 
-  const persona = getPersona();
-  const activeStage = persona === 'builder' ? currentBuildStage : 3;
+  const activeStage = 3;
 
   // Stage 1: 纯极坐标对数螺线骨架（零随机散射、零核球，全部粒子吸附在锋利的几何对数螺线上）
   const isSkeletonStage = activeStage === 1;
@@ -433,18 +419,8 @@ function buildGalaxy() {
   uniforms.uRadius.value = R;
   if (countLabel) countLabel.textContent = n.toLocaleString('zh-CN');
 
-  // 根据当前阶段应用 Bloom 辉光
-  if (persona === 'builder') {
-    if (currentBuildStage === 1) {
-      bloom.strength = 0.06;
-    } else if (currentBuildStage === 2) {
-      bloom.strength = 0.18;
-    } else {
-      bloom.strength = params.bloomStrength;
-    }
-  } else {
-    bloom.strength = params.bloomStrength;
-  }
+  // 应用 Bloom 辉光
+  bloom.strength = params.bloomStrength;
   bloom.radius = params.bloomRadius;
   bloom.threshold = params.bloomThreshold;
 
@@ -922,8 +898,7 @@ function applyPersonaMode(personaId) {
 }
 
 // ---------- 绑定 DOM 事件 ----------
-function bindPersonaControls() {
-  // Explorer 预设按钮
+function bindDirectorControls() {
   document.querySelectorAll('.preset-pill').forEach((btn) => {
     btn.addEventListener('click', () => {
       const idx = Number(btn.getAttribute('data-preset'));
@@ -931,7 +906,6 @@ function bindPersonaControls() {
     });
   });
 
-  // Explorer 镜头深空巡航
   const cruiseBtn = document.getElementById('btn-camera-cruise');
   if (cruiseBtn) {
     cruiseBtn.addEventListener('click', () => {
@@ -939,153 +913,37 @@ function bindPersonaControls() {
     });
   }
 
-  // Explorer 触发引力冲击波
   const shockBtn = document.getElementById('btn-trigger-shock');
   if (shockBtn) {
     shockBtn.addEventListener('click', () => {
       triggerShockwave(0, 0);
     });
   }
-
-  // Explorer -> Builder 桥接按钮
-  const bridgeToBuilder = document.getElementById('btn-bridge-to-builder');
-  if (bridgeToBuilder) {
-    bridgeToBuilder.addEventListener('click', () => {
-      setPersona('builder', { source: 'galaxy-bridge' });
-      setBuildStage(1);
-    });
-  }
-
-  // Builder 3 步 Tab
-  document.querySelectorAll('.lab-step-tab').forEach((tab) => {
-    tab.addEventListener('click', () => {
-      const stage = Number(tab.getAttribute('data-build-stage'));
-      setBuildStage(stage);
-    });
-  });
-
-  // Builder Stage 1 滑块: branches & spin
-  const ctrlBranches = document.getElementById('ctrl-branches');
-  if (ctrlBranches) {
-    ctrlBranches.addEventListener('input', (e) => {
-      params.branches = Number(e.target.value);
-      syncAllControlViews();
-      rebuild(false);
-    });
-  }
-  const ctrlSpin = document.getElementById('ctrl-spin');
-  if (ctrlSpin) {
-    ctrlSpin.addEventListener('input', (e) => {
-      params.spin = Number(e.target.value);
-      syncAllControlViews();
-      rebuild(false);
-    });
-  }
-
-  // Builder Stage 2 滑块: power & randomness
-  const ctrlPower = document.getElementById('ctrl-power');
-  if (ctrlPower) {
-    ctrlPower.addEventListener('input', (e) => {
-      params.randomnessPower = Number(e.target.value);
-      syncAllControlViews();
-      rebuild(false);
-    });
-  }
-  const ctrlRandomness = document.getElementById('ctrl-randomness');
-  if (ctrlRandomness) {
-    ctrlRandomness.addEventListener('input', (e) => {
-      params.randomness = Number(e.target.value);
-      syncAllControlViews();
-      rebuild(false);
-    });
-  }
-
-  // Builder Stage 3 控件: mouseMode & bloomStrength
-  document.querySelectorAll('[data-mouse-mode]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      params.mouseMode = btn.getAttribute('data-mouse-mode') || '排斥';
-      // 激活虚拟力场点便于立刻看到旋臂末端坍缩/推开效果
-      if (!hasMouse) {
-        mouseWorld.set(2.4, 0, 1.8);
-        mouseTarget.copy(mouseWorld);
-        hasMouse = true;
-      }
-      activeTarget = 1;
-      uniforms.uMouseActive.value = 1;
-      syncAllControlViews();
-      checkBuilderQuest();
-    });
-  });
-
-  const ctrlBloom = document.getElementById('ctrl-bloom');
-  if (ctrlBloom) {
-    ctrlBloom.addEventListener('input', (e) => {
-      params.bloomStrength = Number(e.target.value);
-      bloom.strength = params.bloomStrength;
-      syncAllControlViews();
-      checkBuilderQuest();
-    });
-  }
-
-  // Builder -> Interviewer 桥接按钮
-  const bridgeToInterviewer = document.getElementById('btn-bridge-to-interviewer');
-  if (bridgeToInterviewer) {
-    bridgeToInterviewer.addEventListener('click', () => {
-      setPersona('interviewer', { source: 'galaxy-bridge' });
-    });
-  }
-
-  // Interviewer 3 档粒子规模压测按钮
-  document.querySelectorAll('[data-stress-count]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const count = Number(btn.getAttribute('data-stress-count'));
-      setParticleCount(count);
-    });
-  });
-
-  // Interviewer 打开 Go 1.23 SoA 源码抽屉
-  const openGoBtn = document.getElementById('btn-open-go-code');
-  if (openGoBtn) {
-    openGoBtn.addEventListener('click', () => {
-      techDrawer.open();
-    });
-  }
 }
 
 addEventListener('keydown', (e) => {
   if (e.key === 'h' || e.key === 'H') {
-    const hidden = document.body.classList.toggle('ui-hidden');
-    if (getPersona() === 'interviewer') {
-      gui.show(!hidden);
-    }
+    document.body.classList.toggle('ui-hidden');
   }
 });
 
 // 初始化星系与事件绑定
+gui.domElement.style.display = 'none';
 buildGalaxy();
 const stars = buildStars();
-bindPersonaControls();
+bindDirectorControls();
 syncAllControlViews();
-
-onPersonaChange(({ persona }) => {
-  applyPersonaMode(persona);
-});
 
 // ---------- 暴露自动化测试与验收接口 (window.__galaxy) ----------
 window.__galaxy = {
-  setPersona: (p) => setPersona(p, { source: 'automation' }),
   selectPreset: (idOrIdx) => selectPreset(idOrIdx, { instantCamera: true }),
-  setBuildStage: (stage) => setBuildStage(stage),
   triggerShockwave: (x = 0, z = 0) => triggerShockwave(x, z),
   setParticleCount: (count) => setParticleCount(count),
   getState: () => ({
-    persona: getPersona(),
     presetIndex: currentPresetIdx,
-    buildStage: currentBuildStage,
     particleCount: params.count,
     bloomStrength: bloom.strength,
     mouseMode: params.mouseMode,
-    builderQuestDone,
   }),
 };
 

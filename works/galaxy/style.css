@@ -36,36 +36,6 @@ body {
   cursor: crosshair;
 }
 
-/* 声明式三态显隐兜底规则（与 src/shared/persona.js 协同） */
-html[data-persona='explorer'] [data-persona-only]:not([data-persona-only~='explorer']),
-body[data-persona='explorer'] [data-persona-only]:not([data-persona-only~='explorer']) {
-  display: none !important;
-}
-html[data-persona='builder'] [data-persona-only]:not([data-persona-only~='builder']),
-body[data-persona='builder'] [data-persona-only]:not([data-persona-only~='builder']) {
-  display: none !important;
-}
-html[data-persona='interviewer'] [data-persona-only]:not([data-persona-only~='interviewer']),
-body[data-persona='interviewer'] [data-persona-only]:not([data-persona-only~='interviewer']) {
-  display: none !important;
-}
-
-/* 顶部右侧 Persona Pill 挂载容器 */
-.hud-top-right {
-  position: fixed;
-  top: 18px;
-  right: 20px;
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  pointer-events: auto;
-  transition: opacity 0.35s;
-}
-.hud-top-right #persona-pill {
-  position: static !important;
-}
-
 .hud-top,
 .hud-hint {
   position: fixed;
@@ -91,9 +61,7 @@ body[data-persona='interviewer'] [data-persona-only]:not([data-persona-only~='in
   color: rgba(238, 242, 255, 0.45);
 }
 
-/* 在 explorer 和 builder 模式下底部有大型居中控制台，隐藏左下角旧提示避免视觉干扰 */
-body[data-persona='explorer'] .hud-hint,
-body[data-persona='builder'] .hud-hint {
+.hud-hint {
   display: none;
 }
 
