@@ -100,4 +100,14 @@ export const works = [
       },
     },
   },
+  {
+    slug: 'manor',
+    title: 'MANOR 100B',
+    titleZh: '千亿打工人庄园',
+    year: 2026,
+    tech: ['Pixel Canvas', '50 World Celebrities', 'Kairosoft Combos', 'Web Audio BGM'],
+    description: '把世界名人抽卡、星露谷风像素庄园、开罗建筑相性、职业转职增减益与寿命/伙食/转会经济融为一体的独立网页经营游戏。',
+    accent: '#f4b41a',
+    cover: 'covers/manor.png',
+  },
 ];
