@@ -1,7 +1,7 @@
 // 庄园职业系统：6大基础职业 + 4大高阶转职 + 满级精通永久被动 + 名人专属职业增益/减益（Buff & Debuff）
 
 export const MAX_JOB_LEVEL = 5;
-export const JOB_EXP_PER_LEVEL = [0, 4, 9, 16, 25]; // Lv.1->2 需4次结算，Lv.4->5 累计25次
+export const JOB_EXP_PER_LEVEL = [0, 6, 15, 28, 45]; // Lv.1->2 需6次结算，Lv.4->5 累计45次
 
 export const JOBS = {
   apprentice: {
@@ -160,7 +160,7 @@ const CELEBRITY_AFFINITY_OVERRIDES = {
     buff: { jobs: ['farmer', 'agro_tycoon', 'artisan'], label: '苹果与力学', desc: '产出 +35%、暴击率 +12%', goldMult: 1.35, critChance: 0.12, expMult: 1.4 },
     debuff: { jobs: ['innkeeper'], label: '社恐科学家', desc: '不爱应酬：产出 -25%、声望 -2', goldMult: 0.75, repBonus: -2 },
   },
-  // 袁隆平
+  // 神农氏
   3: {
     buff: { jobs: ['farmer', 'agro_tycoon'], label: '天命农神', desc: '产出 +45%、职业升级 ×1.6', goldMult: 1.45, expMult: 1.6 },
     debuff: { jobs: ['slacker'], label: '根本闲不住', desc: '强行摸鱼反而不自在：产出 -25%', goldMult: 0.75 },
@@ -190,12 +190,12 @@ const CELEBRITY_AFFINITY_OVERRIDES = {
     buff: { jobs: ['innkeeper', 'culture_godfather', 'slacker'], label: '诗仙坐镇', desc: '酒馆/文艺产出 +40%、声望 +6', goldMult: 1.40, repBonus: 6, expMult: 1.5 },
     debuff: { jobs: ['miner', 'steward'], label: '文人算账头疼', desc: '产出 -25%、体力消耗 +30%', goldMult: 0.75, staminaMult: 1.30 },
   },
-  // 马斯克
+  // 万户
   13: {
     buff: { jobs: ['steward', 'industry_titan'], label: '硬核狂人', desc: '产出 +35%、速度 +20%', goldMult: 1.35, speedMult: 1.20, expMult: 1.4 },
     debuff: { jobs: ['farmer'], label: '火箭种地', desc: '过度设计：产出 -20%、饭量 +25%', goldMult: 0.80, foodMult: 1.25 },
   },
-  // 巴菲特
+  // 范蠡
   15: {
     buff: { jobs: ['steward', 'agro_tycoon'], label: '复利大师', desc: '产出 +35%、暴击率 +15%', goldMult: 1.35, critChance: 0.15, expMult: 1.4 },
     debuff: { jobs: ['miner', 'artisan'], label: '股神搬砖', desc: '体力消耗 +35%、产出 -25%', goldMult: 0.75, staminaMult: 1.35 },

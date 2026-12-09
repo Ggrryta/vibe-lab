@@ -234,18 +234,16 @@ export class ManorUI {
       const parsed = decodeShareCode(input.value);
       if (!parsed) {
         sfx.cancel();
-        this.showToast('分享码格式无效（示例：MW-41-1S）', 'info');
+        this.showToast('档案码格式无效（示例：MW-41-16）', 'info');
         return;
       }
-      const w = generateWorkerById(parsed.personId, parsed.forcedRarity, parsed.age);
-      this.engine.workers.unshift(w);
-      this.engine.unlockedCelebrityIds.add(w.personId);
-      this.engine.notifyChange();
-      this.engine.save();
-      sfx.rarity(w.rarity);
-      this.showToast(`✨ 通过分享码成功召唤【${w.rarity} · ${w.name}】！`, 'combo');
+      const preview = generateWorkerById(parsed.personId, parsed.forcedRarity, parsed.age);
+      sfx.click();
+      this.showToast(
+        `📜 档案查询：【${preview.rarity} · ${preview.name}】（${preview.era}）— ${preview.origin}（请通过卡包招募入园）`,
+        'info'
+      );
       input.value = '';
-      this.renderCodexGrid();
     });
 
     // 成就/相性 Tab 切换 & 重置存档
@@ -281,10 +279,15 @@ export class ManorUI {
       );
     });
 
-    // 监听引擎回调
+    // 监听引擎回调（对检查面板做节流，避免 3 倍速频繁重建 DOM 导致按钮点不中）
+    this._lastInspectorRefresh = 0;
     this.engine.onChange = () => {
       this.updateHUD();
-      this.refreshInspectorIfOpen();
+      const now = performance.now();
+      if (now - this._lastInspectorRefresh >= 650) {
+        this._lastInspectorRefresh = now;
+        this.refreshInspectorIfOpen();
+      }
     };
     this.engine.onToast = (msg, type) => this.showToast(msg, type);
     this.engine.onAnnualAward = (data) => this.showAnnualAward(data);
@@ -1122,7 +1125,7 @@ export class ManorUI {
     // 标题与星级
     ctx.fillStyle = '#4a250d';
     ctx.font = 'bold 28px "Microsoft YaHei", sans-serif';
-    ctx.fillText('《千亿打工人庄园》· 庄园主战报', 38, 66);
+    ctx.fillText('《群星打工人庄园》· 庄园主战报', 38, 66);
 
     ctx.fillStyle = '#b45309';
     ctx.font = 'bold 18px "Microsoft YaHei", sans-serif';

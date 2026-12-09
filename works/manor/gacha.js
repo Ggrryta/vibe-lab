@@ -3,7 +3,7 @@ import { PACKS, RARITIES, TRAITS, WISH_TEMPLATES } from './data.js';
 import { CELEBRITIES, CELEBRITY_TRAITS } from './celebrities.js';
 import { JOBS, getJobAffinity, getJobInfo } from './jobs.js';
 
-export const POPULATION_POOL = 100_000_000_000;
+export const POPULATION_POOL = 50;
 const RARITY_ORDER = ['N', 'R', 'SR', 'SSR', 'UR'];
 
 function hashSeed(id, salt = 0) {
@@ -51,14 +51,10 @@ export function formatPersonId(id) {
 }
 
 function computePercentile(stats, rarity) {
+  const tierLabels = { N: '民间奇才', R: '历史名士', SR: '文化名家', SSR: '时代巨擘', UR: '传奇群星' };
   const vals = Object.values(stats);
-  const logSum = vals.reduce((acc, v) => acc + Math.log(Math.max(1, 101 - v) / 100), 0);
-  const geoRank = Math.exp(logSum / vals.length);
-  const tierFactor = { N: 0.35, R: 0.12, SR: 0.035, SSR: 0.005, UR: 0.0003 }[rarity] || 0.4;
-  const pct = Math.max(0.0001, Math.min(99.9, geoRank * tierFactor * 100));
-  if (pct < 0.01) return `TOP ${pct.toFixed(4)}%`;
-  if (pct < 1) return `TOP ${pct.toFixed(2)}%`;
-  return `TOP ${pct.toFixed(1)}%`;
+  const avg = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : 60;
+  return `${tierLabels[rarity] || '名士'} · 综评 ${avg}`;
 }
 
 // 根据名人 ID 生成完整打工人角色对象（若传入任意旧编号，则确定性映射到 50 位世界名人之一）
@@ -76,11 +72,11 @@ export function generateWorkerById(personId, forcedRarity = null, forcedAge = nu
   const age = forcedAge || celeb.age;
   const wish = WISH_TEMPLATES[Math.floor(rng() * WISH_TEMPLATES.length)];
 
-  // 寿命上限：基础余寿 14~26 年，受体力与养生词条加成
+  // 任期/退休年龄上限：基础可干 24~38 年（配合 20s/月，从容培养，不轻易离开）
   const staBonus = Math.floor((celeb.stats.sta || 60) / 10);
   const longevityTraitBonus =
-    celeb.traitIds.includes('medical_care') || celeb.traitIds.includes('tao_wuwei') ? 8 : 0;
-  const maxAge = age + 12 + staBonus + longevityTraitBonus + Math.floor(Math.random() * 5);
+    celeb.traitIds.includes('medical_care') || celeb.traitIds.includes('tao_wuwei') ? 10 : 0;
+  const maxAge = age + 24 + staBonus + longevityTraitBonus + Math.floor(Math.random() * 6);
 
   return {
     uid: `celeb_${celeb.id}_${Date.now().toString(36)}_${Math.floor(Math.random() * 9999)}`,
@@ -158,36 +154,36 @@ export function getWorkerMonthlyWage(worker) {
   return Math.round(wage);
 }
 
-// 动态身价估值：综合稀有度、六维能力、词条数、愿望、职业品阶、精通数量、以及剩余寿命比例！
+// 动态身价估值：刚抽出的裸卡卖价低于卡包成本（杜绝买包卖卡刷钱），但经过转职/精通/创收培养后可溢价转会！
 export function evaluateWorkerPrice(worker) {
-  const baseByRarity = { N: 45, R: 95, SR: 220, SSR: 520, UR: 1150 };
-  const base = baseByRarity[worker.rarity] || 50;
+  const baseByRarity = { N: 8, R: 18, SR: 45, SSR: 120, UR: 280 };
+  const base = baseByRarity[worker.rarity] || 15;
 
   // 1. 六维平均能力加成
   const vals = Object.values(worker.stats || {});
   const avgStat = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 60;
-  const statMult = 0.65 + (avgStat / 100) * 0.85;
+  const statMult = 0.7 + (avgStat / 100) * 0.65;
 
   // 2. 词条数量与愿望加成
-  const traitMult = 1 + (worker.traitIds?.length || 1) * 0.22;
-  const wishMult = worker.wish?.fulfilled ? 1.2 : 1.0;
+  const traitMult = 1 + Math.max(0, (worker.traitIds?.length || 1) - 1) * 0.14;
+  const wishMult = worker.wish?.fulfilled ? 1.25 : 1.0;
 
-  // 3. 职业品阶 + 精通职业数量身价倍增（支持“青训卖人流”！）
+  // 3. 职业品阶 + 精通职业数量身价倍增（支持“青训培养卖人流”！）
   const curJob = getJobInfo(worker.jobId);
-  const jobMult = (curJob.priceMult || 1.0) * (1 + (worker.masteredJobs?.length || 0) * 0.14);
+  const jobMult = (curJob.priceMult || 1.0) * (1 + (worker.masteredJobs?.length || 0) * 0.25);
 
-  // 4. 剩余寿命系数（壮年溢价，垂暮大幅折价）
+  // 4. 剩余任期系数（壮年溢价，临近退休折价）
   const startAge = worker.startAge ?? Math.max(18, (worker.age || 30) - 5);
-  const maxAge = worker.maxAge ?? (startAge + 20);
+  const maxAge = worker.maxAge ?? (startAge + 28);
   const totalSpan = Math.max(1, maxAge - startAge);
   const leftYears = Math.max(0, maxAge - (worker.age || startAge));
   const lifeRatio = Math.max(0, Math.min(1, leftYears / totalSpan));
-  const lifeMult = 0.22 + lifeRatio * 0.93;
+  const lifeMult = 0.35 + lifeRatio * 0.65;
 
-  // 5. 历史创收履历加成（最高 +25%）
-  const trackBonus = 1 + Math.min(0.25, (worker.totalEarned || 0) / 4000);
+  // 5. 历史创收履历加成（最高 +60%，真正奖励“养熟再转会”）
+  const trackBonus = 1 + Math.min(0.6, (worker.totalEarned || 0) / 3000);
 
-  return Math.max(15, Math.round(base * statMult * traitMult * wishMult * jobMult * lifeMult * trackBonus));
+  return Math.max(10, Math.round(base * statMult * traitMult * wishMult * jobMult * lifeMult * trackBonus));
 }
 
 function rollRarity(weights) {

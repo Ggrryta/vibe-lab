@@ -1,13 +1,13 @@
-// 《千亿打工人庄园》核心数据表：建筑、相性、卡包、词条、传说角色与成就
+// 《群星庄园》核心数据表：建筑、相性、卡包、词条与成就
 
 export const GRID_SIZE = 10;
 
 export const RARITIES = {
-  N:   { key: 'N',   label: 'N',   name: '普通名宿', color: '#7f8c8d', bg: '#ecf0f1', glow: 'rgba(127,140,141,0.35)', mult: 1.0 },
-  R:   { key: 'R',   label: 'R',   name: '历史名士', color: '#2980b9', bg: '#dff1ff', glow: 'rgba(41,128,185,0.45)',  mult: 1.18 },
-  SR:  { key: 'SR',  label: 'SR',  name: '文化名家', color: '#8e44ad', bg: '#f4e6ff', glow: 'rgba(142,68,173,0.55)',  mult: 1.42 },
-  SSR: { key: 'SSR', label: 'SSR', name: '时代巨擘', color: '#e67e22', bg: '#fff3d6', glow: 'rgba(243,156,18,0.75)',  mult: 1.75 },
-  UR:  { key: 'UR',  label: 'UR',  name: '人类群星', color: '#e74c3c', bg: '#ffe8ec', glow: 'rgba(255,80,140,0.85)',  mult: 2.25 },
+  N:   { key: 'N',   label: 'N',   name: '民间奇才', color: '#7f8c8d', bg: '#ecf0f1', glow: 'rgba(127,140,141,0.35)', mult: 1.0 },
+  R:   { key: 'R',   label: 'R',   name: '历史名士', color: '#2980b9', bg: '#dff1ff', glow: 'rgba(41,128,185,0.45)',  mult: 1.2 },
+  SR:  { key: 'SR',  label: 'SR',  name: '文化名家', color: '#8e44ad', bg: '#f4e6ff', glow: 'rgba(142,144,173,0.55)',  mult: 1.45 },
+  SSR: { key: 'SSR', label: 'SSR', name: '时代巨擘', color: '#e67e22', bg: '#fff3d6', glow: 'rgba(243,156,18,0.75)',  mult: 1.8 },
+  UR:  { key: 'UR',  label: 'UR',  name: '传奇群星', color: '#e74c3c', bg: '#ffe8ec', glow: 'rgba(255,80,140,0.85)',  mult: 2.3 },
 };
 
 export const STAT_KEYS = [
@@ -227,7 +227,7 @@ export const BUILDABLE_IDS = Object.values(BUILDINGS)
   .filter((b) => b.buildable)
   .map((b) => b.id);
 
-// 开罗经典：建筑相邻相性组合
+// 经典建筑相邻相性组合
 export const BUILDING_COMBOS = [
   {
     id: 'golden_bakery',
@@ -317,7 +317,7 @@ export const PACKS = [
   {
     id: 'crossover',
     name: '群星璀璨盲盒',
-    subtitle: '李白、马斯克、巴菲特等时代巨擘云集',
+    subtitle: '李白、范蠡、万户、毕昇等时代巨擘云集',
     cost: 1100,
     count: 5,
     badge: '5连·保底 SR+',
@@ -329,8 +329,8 @@ export const PACKS = [
   },
   {
     id: 'legend',
-    name: '人类群星闪耀包',
-    subtitle: '爱因斯坦、牛顿、袁隆平、诸葛亮、达芬奇高爆！',
+    name: '传奇群星闪耀包',
+    subtitle: '爱因斯坦、牛顿、神农氏、诸葛亮、达·芬奇高爆！',
     cost: 3200,
     count: 5,
     badge: '5连·保底 SSR+',
@@ -358,7 +358,7 @@ export const TRAITS = [
     name: '带薪摸鱼',
     tag: '鱼',
     color: '#9b59b6',
-    desc: '有概率原地摸鱼，但摸鱼时能捡到私房钱暴击！',
+    desc: '有概率摸鱼：一半机会摸到私房钱暴击，一半机会发呆回心情',
     slackChance: 0.24,
     slackBonus: 2.2,
   },
@@ -462,38 +462,6 @@ export const WISH_TEMPLATES = [
   { id: 'work_cycles_8', type: 'cycles', target: 8, text: '平安混完 8 个结算周期不挨骂', rewardGold: 150, rewardRep: 22 },
 ];
 
-export const SURNAMES = [
-  '王', '李', '张', '刘', '陈', '杨', '赵', '黄', '周', '吴',
-  '徐', '孙', '胡', '朱', '高', '林', '何', '郭', '马', '罗',
-  '梁', '宋', '郑', '谢', '韩', '唐', '冯', '于', '董', '萧',
-  '欧阳', '司马', '诸葛', '上官', '慕容', '东方',
-];
-
-export const GIVEN_NAMES = [
-  '大锤', '摸鱼', '卷卷', '阿强', '小美', '建国', '翠花', '铁柱', '富贵', '招财',
-  '发财', '咸鱼', '拿铁', '美式', '早八', '晚睡', '带薪', '暴富', '锦鲤', '搬砖',
-  '画饼', '加班', '清闲', '安逸', '明月', '星河', '子轩', '浩然', '思琪', '若曦',
-  '二狗', '旺财', '有才', '不卷', '躺平', '逆袭', '阿珍', '阿伟',
-];
-
-export const ORIGINS = [
-  '前互联网大厂 P7 降维种地',
-  '带薪如厕非物质文化遗产传人',
-  '祖传画饼手艺第三代掌门',
-  '咖啡因血液浓度 80% 资深打工人',
-  '隔壁村卷不动跑路过来的农学硕士',
-  '精通 Excel 表格种田的现代农夫',
-  '曾经在酒馆连喝三天不倒的传奇',
-  '被老板优化后悟道的田园哲学家',
-  '靠运气在菜市场抽中头奖的幸运儿',
-  '每天准时 17:59 关机的纪律委员',
-  '能同时给五个人画不同大饼的演说家',
-  '自称会用 Python 给麦田浇水的极客',
-  '在矿坑里也能睡出八小时深睡眠的狠人',
-  '从开罗平行宇宙穿越来的热心像素人',
-  '靠表情包社交走遍天下无敌手',
-];
-
 export const WORKER_QUIPS = {
   working: [
     '今天也在努力画饼！',
@@ -527,120 +495,16 @@ export const WORKER_QUIPS = {
   ],
 };
 
-// 精选传说 UR / SSR 特殊角色（彩蛋人物）
-export const LEGENDARY_CHARACTERS = [
-  {
-    id: 1,
-    rarity: 'UR',
-    name: '开罗君·像素之神',
-    origin: '来自开罗宇宙的金色传说，自带满屏相性光环',
-    age: 28,
-    stats: { sta: 94, frm: 92, crf: 96, biz: 98, slk: 85, lck: 97 },
-    traitIds: ['p7_arch', 'koi_luck', 'artisan'],
-    palette: { skin: '#f6d0b1', hair: '#ffd700', outfit: '#e74c3c', hat: 'crown', acc: 'aura' },
-  },
-  {
-    id: 7,
-    rarity: 'UR',
-    name: '诸葛亮·全自动架构师',
-    origin: '手搓木牛流马自动化产线的千古第一 CTO',
-    age: 36,
-    stats: { sta: 82, frm: 95, crf: 99, biz: 97, slk: 76, lck: 91 },
-    traitIds: ['p7_arch', 'pie_master', 'artisan'],
-    palette: { skin: '#f3d2b3', hair: '#2c3e50', outfit: '#ecf0f1', hat: 'scholar', acc: 'aura' },
-  },
-  {
-    id: 42,
-    rarity: 'UR',
-    name: '牛顿·果园暴击宗师',
-    origin: '在画饼果园被苹果砸中后直接悟出万有引力',
-    age: 24,
-    stats: { sta: 85, frm: 98, crf: 94, biz: 90, slk: 88, lck: 99 },
-    traitIds: ['green_thumb', 'koi_luck', 'caffeine_soul'],
-    palette: { skin: '#f7d8bc', hair: '#dfe6e9', outfit: '#34495e', hat: 'none', acc: 'aura' },
-  },
-  {
-    id: 996,
-    rarity: 'UR',
-    name: '卷王大帝·奥古斯都',
-    origin: '一天能干 25 小时活的永动机，连风车都转不过他',
-    age: 31,
-    stats: { sta: 99, frm: 91, crf: 95, biz: 94, slk: 20, lck: 92 },
-    traitIds: ['involution', 'iron_body', 'night_owl'],
-    palette: { skin: '#eec29b', hair: '#c0392b', outfit: '#f1c40f', hat: 'crown', acc: 'aura' },
-  },
-  {
-    id: 888,
-    rarity: 'UR',
-    name: '咸鱼仙人·莫得感情',
-    origin: '把带薪摸鱼练到飞升境界，躺着都能让庄园暴富',
-    age: 29,
-    stats: { sta: 78, frm: 88, crf: 86, biz: 95, slk: 99, lck: 99 },
-    traitIds: ['paid_slack', 'koi_luck', 'no_overtime'],
-    palette: { skin: '#f5d5b8', hair: '#3498db', outfit: '#9b59b6', hat: 'cap', acc: 'aura' },
-  },
-  {
-    id: 1024,
-    rarity: 'SSR',
-    name: '咖啡因大祭司·拿铁',
-    origin: '血管里流淌着双倍浓缩冰美式的续命大师',
-    age: 27,
-    stats: { sta: 88, frm: 78, crf: 92, biz: 91, slk: 80, lck: 85 },
-    traitIds: ['caffeine_soul', 'night_owl'],
-    palette: { skin: '#e8be9e', hair: '#5d4037', outfit: '#6d4c41', hat: 'chef', acc: 'glasses' },
-  },
-  {
-    id: 2048,
-    rarity: 'SSR',
-    name: '神农·百草试吃员',
-    origin: '尝遍庄园每颗麦穗与大饼果的农业老祖',
-    age: 45,
-    stats: { sta: 92, frm: 98, crf: 84, biz: 76, slk: 72, lck: 86 },
-    traitIds: ['green_thumb', 'iron_body'],
-    palette: { skin: '#ddb087', hair: '#4a3728', outfit: '#27ae60', hat: 'straw', acc: 'none' },
-  },
-  {
-    id: 3000,
-    rarity: 'SSR',
-    name: '鲁班·祖师级木匠',
-    origin: '随便敲两下就能让磨坊和铁匠铺产能翻倍',
-    age: 41,
-    stats: { sta: 90, frm: 80, crf: 99, biz: 82, slk: 65, lck: 84 },
-    traitIds: ['artisan', 'p7_arch'],
-    palette: { skin: '#e2b58e', hair: '#2f3640', outfit: '#d35400', hat: 'bandana', acc: 'none' },
-  },
-  {
-    id: 6666,
-    rarity: 'SSR',
-    name: '沈万三·庄园财神爷',
-    origin: '连麦麸都能卖出奢侈品溢价的顶级商才',
-    age: 38,
-    stats: { sta: 78, frm: 76, crf: 84, biz: 99, slk: 82, lck: 95 },
-    traitIds: ['pie_master', 'koi_luck'],
-    palette: { skin: '#f3cfa8', hair: '#1e272e', outfit: '#e67e22', hat: 'crown', acc: 'glasses' },
-  },
-  {
-    id: 9527,
-    rarity: 'SSR',
-    name: '华安·全能9527号',
-    origin: '表面是扫地低等杂役，实则全能满级的庄园扫地僧',
-    age: 26,
-    stats: { sta: 91, frm: 89, crf: 90, biz: 88, slk: 92, lck: 89 },
-    traitIds: ['no_overtime', 'social_butterfly'],
-    palette: { skin: '#f0c8a0', hair: '#2c3e50', outfit: '#2980b9', hat: 'cap', acc: 'none' },
-  },
-];
-
 export const ACHIEVEMENTS = [
-  { id: 'first_pull', name: '第一次剥削…招募！', desc: '开启你的第 1 个打工人卡包', rewardGold: 150, check: (s) => s.stats.packsOpened >= 1 },
-  { id: 'workers_5', name: '初具规模的草台班子', desc: '累计收集 5 名不同打工人', rewardGold: 220, check: (s) => s.workers.length >= 5 },
-  { id: 'workers_15', name: '千亿人才库初体验', desc: '累计收集 15 名不同打工人', rewardGold: 600, check: (s) => s.workers.length >= 15 },
+  { id: 'first_pull', name: '第一次开包招募！', desc: '开启你的第 1 个名士卡包', rewardGold: 150, check: (s) => s.stats.packsOpened >= 1 },
+  { id: 'workers_5', name: '初具规模的草台班子', desc: '累计收集 5 名不同名士', rewardGold: 220, check: (s) => s.workers.length >= 5 },
+  { id: 'workers_15', name: '群星人才库初体验', desc: '累计收集 15 名不同名士', rewardGold: 600, check: (s) => s.workers.length >= 15 },
   { id: 'first_build', name: '基建狂魔起步', desc: '在庄园内新建 3 座设施', rewardGold: 200, check: (s) => s.buildings.length >= 4 },
-  { id: 'first_combo', name: '开罗灵魂：相性大师', desc: '成功触发任意 1 个建筑相性组合', rewardGold: 350, check: (s) => s.activeCombos.length >= 1 },
+  { id: 'first_combo', name: '布局灵魂：相性大师', desc: '成功触发任意 1 个建筑相性组合', rewardGold: 350, check: (s) => s.activeCombos.length >= 1 },
   { id: 'combo_3', name: '风水布局大师', desc: '同时激活 3 个及以上建筑相性', rewardGold: 900, check: (s) => s.activeCombos.length >= 3 },
-  { id: 'pull_ssr', name: '欧皇降临！', desc: '抽到 1 名 SSR 或 UR 稀有度打工人', rewardGold: 500, check: (s) => s.workers.some((w) => w.rarity === 'SSR' || w.rarity === 'UR') },
-  { id: 'pull_ur', name: '千亿分之一！', desc: '抽到 1 名 UR 传说打工人', rewardGold: 1500, check: (s) => s.workers.some((w) => w.rarity === 'UR') },
-  { id: 'wish_1', name: '良心庄园主', desc: '帮 1 名打工人实现个人愿望', rewardGold: 300, check: (s) => s.stats.wishesFulfilled >= 1 },
+  { id: 'pull_ssr', name: '欧皇降临！', desc: '抽到 1 名 SSR 或 UR 稀有度名士', rewardGold: 500, check: (s) => s.workers.some((w) => w.rarity === 'SSR' || w.rarity === 'UR') },
+  { id: 'pull_ur', name: '传奇群星降临！', desc: '抽到 1 名 UR 传奇名士', rewardGold: 1200, check: (s) => s.workers.some((w) => w.rarity === 'UR') },
+  { id: 'wish_1', name: '良心庄园主', desc: '帮 1 名名士实现个人愿望', rewardGold: 300, check: (s) => s.stats.wishesFulfilled >= 1 },
   { id: 'gold_5000', name: '小目标达成', desc: '累计赚取 5,000 金币', rewardGold: 800, check: (s) => s.stats.totalGoldEarned >= 5000 },
 ];
 
@@ -671,7 +535,7 @@ export const ONBOARDING_QUESTS = [
   },
   {
     id: 'q_combo',
-    title: '③ 建造新设施并触发 1 个开罗相性',
+    title: '③ 建造新设施并触发 1 个建筑相性',
     hint: '在麦田旁建「画饼果园」或「大风车磨坊」',
     rewardGold: 260,
     check: (s) => s.activeCombos.length >= 1,

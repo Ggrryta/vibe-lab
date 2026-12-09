@@ -36,8 +36,9 @@ export class ManorEngine {
     this.year = 1;
     this.month = 1;
     this.monthTimer = 0;
-    this.monthDuration = 8; // 每 8 秒过 1 个月，3x 速下 ~32 秒过 1 年，能清晰体验衰老、伙食与转会！
+    this.monthDuration = 20; // 每 20 秒过 1 个月（1 分钟 1 个季节），节奏从容不频闪
     this.speed = 1; // 0, 1, 2, 3
+    this.pendingOfflineReport = null;
 
     this.buildings = []; // { uid, type, gx, gy, level }
     this.workers = [];   // 现存打工人卡片列表
@@ -300,7 +301,7 @@ export class ManorEngine {
     if (!silent && this.activeCombos.length > prevCount) {
       const newest = this.activeCombos[this.activeCombos.length - 1];
       sfx.combo();
-      this.emitToast(`✨ 触发开罗相性【${newest.name}】！${newest.desc}`, 'combo');
+      this.emitToast(`✨ 触发建筑相性【${newest.name}】！${newest.desc}`, 'combo');
     }
   }
 
@@ -564,29 +565,41 @@ export class ManorEngine {
     }
   }
 
-  // 每年全员增长 1 岁，到达寿命上限后去世离场（人没了，但图鉴永久保留）
+  // 每年全员增长 1 岁，临近退休提前提醒，到达任期上限后光荣退休（留下传承加成 + 退休礼金，图鉴永久保留）
+  getLegacyBonus() {
+    return Math.min(0.4, (this.stats.workersPassed || 0) * 0.02);
+  }
+
   processAnnualAging() {
-    const passed = [];
+    const retired = [];
     for (let i = this.workers.length - 1; i >= 0; i--) {
       const w = this.workers[i];
       w.age = (w.age || 30) + 1;
-      const maxAge = w.maxAge ?? ((w.startAge || w.age) + 20);
+      const maxAge = w.maxAge ?? ((w.startAge || w.age) + 28);
+      const yearsLeft = maxAge - w.age;
+      if (yearsLeft === 2 && (w.rarity === 'SSR' || w.rarity === 'UR')) {
+        this.emitToast(`⏳ 【${w.rarity} · ${w.name}】还有 2 年光荣退休，可在图鉴/详情中赠饮延寿茶续期！`, 'info');
+      }
       if (w.age >= maxAge) {
-        passed.push(w);
+        retired.push(w);
         this.workers.splice(i, 1);
       }
     }
 
-    if (passed.length > 0) {
+    if (retired.length > 0) {
       const hall = this.buildings.find((b) => b.type === 'manor_hall') || this.buildings[0];
-      for (const w of passed) {
+      for (const w of retired) {
         this.stats.workersPassed = (this.stats.workersPassed || 0) + 1;
-        const legacy = Math.max(20, Math.round(evaluateWorkerPrice(w) * 0.35));
-        this.gold += legacy;
+        const pension = Math.max(40, Math.round(evaluateWorkerPrice(w) * 0.65));
+        this.gold += pension;
+        this.reputation += 15;
         if (hall) {
-          this.spawnFloat(hall.gx, hall.gy, `🕯️ ${w.name} 享年${w.age}岁离世`, '#cfd8dc', true);
+          this.spawnFloat(hall.gx, hall.gy, `🎓 ${w.name} 光荣退休 +${pension}G`, '#ffe082', true);
         }
-        this.emitToast(`🕯️ 【${w.name}】享年 ${w.age} 岁安详离世，留下遗产 +${legacy}G（可重新抽卡招募）`, 'info');
+        this.emitToast(
+          `🎓 【${w.name}】在 ${w.age} 岁光荣退休！留下退休礼金 +${pension}G，并永久提升全园传承收益 +2%（当前 +${Math.round(this.getLegacyBonus() * 100)}%）`,
+          'combo'
+        );
       }
       this.syncAgents();
       this.save();
@@ -893,20 +906,22 @@ export class ManorEngine {
     const eventFarmMult =
       def.category === 'farm' && this.activeEvent?.farmMult ? this.activeEvent.farmMult : 1;
 
-    // 经济防膨胀核心：将建筑等级、相性、愿望、词条、职业、契合度收束进同一个【加法加成池】，杜绝 10 层连乘爆炸！
+    // 加法加成池：建筑等级、相性、星级、奇观、传承、愿望、词条、职业、契合度
     let bonusPool =
       1.0 +
       (b.level - 1) * 0.25 +
       combo.goldBonus +
       rankBonus +
       wonderBonus +
-      (w.wish?.fulfilled ? 0.2 : 0);
+      this.getLegacyBonus() +
+      (w.wish?.fulfilled ? 0.25 : 0);
 
     let staminaMult = 1;
     let repGain = Math.round(def.baseRep * (1 + combo.repBonus));
     let critChance = 0.05 + (w.stats.lck / 100) * 0.08;
     let critMult = 1.85;
     let slacked = false;
+    let slackBonusMult = 1.8;
 
     for (const tid of w.traitIds) {
       const t = getTraitById(tid);
@@ -915,8 +930,8 @@ export class ManorEngine {
       if (t.staminaMult) staminaMult *= t.staminaMult;
       if (t.repBonus) repGain += t.repBonus;
       if (t.critChance) {
-        critChance += t.critChance * 0.7;
-        critMult = Math.max(critMult, Math.min(2.4, t.critMult || 2.1));
+        critChance += t.critChance;
+        critMult = Math.max(critMult, Math.min(3.0, t.critMult || 2.2));
       }
       if (t.needsBuilding === 'coffee_house' && hasCoffee) {
         bonusPool += (t.condGoldMult || 1.3) - 1;
@@ -929,6 +944,7 @@ export class ManorEngine {
       }
       if (t.slackChance && Math.random() < t.slackChance) {
         slacked = true;
+        if (t.slackBonus) slackBonusMult = Math.max(slackBonusMult, t.slackBonus);
       }
     }
 
@@ -936,13 +952,13 @@ export class ManorEngine {
     const curJob = getJobInfo(w.jobId);
     const curJobLv = w.jobLevels?.[w.jobId] || 1;
     if (curJob.id !== 'apprentice') {
-      bonusPool += (curJobLv - 1) * 0.05;
+      bonusPool += (curJobLv - 1) * 0.06;
     }
     const je = curJob.effects || {};
     if (je.goldMult) bonusPool += je.goldMult - 1;
     if (je.staminaMult) staminaMult *= je.staminaMult;
     if (je.repBonus) repGain += je.repBonus;
-    if (je.critChance) critChance += je.critChance * 0.7;
+    if (je.critChance) critChance += je.critChance;
     if (je.favCategories && je.favCategories.includes(def.category)) {
       bonusPool += (je.favGoldMult || 1.25) - 1;
     }
@@ -954,8 +970,8 @@ export class ManorEngine {
     for (const mId of w.masteredJobs || []) {
       const m = JOBS[mId]?.mastery;
       if (!m) continue;
-      if (m.critChance) critChance += m.critChance * 0.7;
-      if (m.critMultBonus) critMult = Math.min(2.6, critMult + m.critMultBonus * 0.6);
+      if (m.critChance) critChance += m.critChance;
+      if (m.critMultBonus) critMult = Math.min(3.0, critMult + m.critMultBonus);
       if (m.repBonus) repGain += m.repBonus;
     }
 
@@ -964,7 +980,7 @@ export class ManorEngine {
     if (jobAff.goldMult) bonusPool += jobAff.goldMult - 1;
     if (jobAff.staminaMult) staminaMult *= jobAff.staminaMult;
     if (jobAff.repBonus) repGain = Math.max(0, repGain + jobAff.repBonus);
-    if (jobAff.critChance) critChance += jobAff.critChance * 0.7;
+    if (jobAff.critChance) critChance += jobAff.critChance;
     if (!slacked && jobAff.slackChance && Math.random() < jobAff.slackChance) {
       slacked = true;
     }
@@ -972,11 +988,26 @@ export class ManorEngine {
     // 保证 Debuff 不会把加成池扣成负数
     bonusPool = Math.max(0.4, bonusPool);
 
-    const isCrit = !slacked && Math.random() < Math.min(0.45, critChance);
-    const finalEventMult = slacked ? 1.8 : isCrit ? critMult : 1.0;
+    // 心情真实影响效率（0 心情 0.72x，65 心情 1.0x，100 心情 1.15x）
+    const moodVal = w.mood ?? 100;
+    const moodMult = 0.72 + (Math.max(0, Math.min(100, moodVal)) / 100) * 0.43;
 
-    // 0.45 基准收束系数，使前 10 年经济曲线精准贴合 1~5 星晋升与奇观消费节奏
-    const goldEarned = Math.max(4, Math.round(def.baseGold * 0.45 * rarityMult * statMult * bonusPool * eventFarmMult * finalEventMult));
+    // 摸鱼真实二元权衡：48% 捡到私房钱暴击，52% 带薪发呆（产出 0.45x，但免扣体力并回心情 +18）
+    const slackWindfall = slacked && Math.random() < 0.48;
+    const isCrit = !slacked && Math.random() < Math.min(0.5, critChance);
+    const finalEventMult = slacked
+      ? slackWindfall
+        ? slackBonusMult
+        : 0.45
+      : isCrit
+        ? critMult
+        : 1.0;
+
+    // 0.78 基准收益系数：让正常经营从开局就有健康正向现金流，经营与布局才是核心收入来源
+    const goldEarned = Math.max(
+      4,
+      Math.round(def.baseGold * 0.78 * rarityMult * statMult * moodMult * bonusPool * eventFarmMult * finalEventMult)
+    );
     this.gold += goldEarned;
     this.monthGrossIncome += goldEarned;
     this.reputation += repGain;
@@ -987,16 +1018,28 @@ export class ManorEngine {
     // 累积当前职业经验（满级解锁永久精通被动）
     this.gainJobExp(w, b, jobAff);
 
-    // 消耗体力
-    const drain = Math.max(2, (def.staminaDrain || 8) * staminaMult);
-    w.stamina = Math.max(0, w.stamina - drain);
+    // 消耗体力与心情微调
+    if (slacked && !slackWindfall) {
+      w.mood = Math.min(100, moodVal + 18);
+    } else {
+      const drain = Math.max(2, (def.staminaDrain || 8) * staminaMult);
+      w.stamina = Math.max(0, w.stamina - drain);
+      if (w.stamina < 25) {
+        w.mood = Math.max(0, moodVal - 4);
+      } else if (def.isRest) {
+        w.mood = Math.min(100, moodVal + 6);
+      }
+    }
 
     // 飘字 & 音效 & 气泡
-    if (slacked) {
+    if (slacked && slackWindfall) {
       this.spawnFloat(b.gx, b.gy, `摸鱼捡钱 +${goldEarned}G!`, '#e1bee7', true);
       this.spawnParticles(b.gx, b.gy, '#ce93d8', 6);
       this.setQuip(ag, 'slacking', w);
       sfx.critCoin();
+    } else if (slacked) {
+      this.spawnFloat(b.gx, b.gy, `带薪发呆 +${goldEarned}G 心情↑`, '#b39ddb', false);
+      this.setQuip(ag, 'slacking', w);
     } else if (isCrit) {
       this.spawnFloat(b.gx, b.gy, `★暴击 +${goldEarned}G!`, '#ffd700', true);
       this.spawnParticles(b.gx, b.gy, '#ffd700', 8);
@@ -1005,7 +1048,7 @@ export class ManorEngine {
     } else {
       this.spawnFloat(b.gx, b.gy, `+${goldEarned}G`, '#fff176', false);
       if (Math.random() < 0.35) this.setQuip(ag, 'working', w);
-      if (Math.random() < 0.35) sfx.coin();
+      if (Math.random() < 0.45) sfx.coin();
     }
 
     // 检查个人愿望
@@ -1067,10 +1110,10 @@ export class ManorEngine {
     let rank = '新锐草台庄园';
     let prize = 300;
     if (score >= 1600) {
-      rank = '传说级·开罗金奖庄园';
+      rank = '传说级·群星金奖庄园';
       prize = 1500;
     } else if (score >= 900) {
-      rank = '年度十佳卷王示范园';
+      rank = '年度十佳名流示范园';
       prize = 850;
     } else if (score >= 450) {
       rank = '区域明星摸鱼庄园';
@@ -1135,6 +1178,10 @@ export class ManorEngine {
         reputation: this.reputation,
         year: this.year,
         month: this.month,
+        monthTimer: this.monthTimer,
+        monthsUntilEvent: this.monthsUntilEvent,
+        monthGrossIncome: this.monthGrossIncome,
+        activeEvent: this.activeEvent,
         manorRank: this.manorRank,
         buildings: this.buildings,
         workers: this.workers,
@@ -1142,6 +1189,7 @@ export class ManorEngine {
         claimedAchievements: [...this.claimedAchievements],
         claimedQuests: [...this.claimedQuests],
         stats: this.stats,
+        lastSavedAt: Date.now(),
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
     } catch {
@@ -1159,6 +1207,10 @@ export class ManorEngine {
       this.reputation = data.reputation ?? 20;
       this.year = data.year ?? 1;
       this.month = data.month ?? 1;
+      this.monthTimer = data.monthTimer ?? 0;
+      this.monthsUntilEvent = data.monthsUntilEvent ?? 4;
+      this.monthGrossIncome = data.monthGrossIncome ?? 0;
+      this.activeEvent = data.activeEvent ?? null;
       this.manorRank = data.manorRank ?? 1;
       this.buildings = data.buildings;
       // 自动把旧存档里的无名路人升级成世界名人，并补齐寿命字段！
@@ -1189,6 +1241,42 @@ export class ManorEngine {
       this.stats = { ...this.stats, ...(data.stats || {}) };
       this.recomputeCombos(true);
       this.syncAgents();
+
+      // 计算离线挂机收益（离线超过 60 秒即生效，最高累计 8 小时，保底不亏钱）
+      if (data.lastSavedAt && Number.isFinite(data.lastSavedAt)) {
+        const offlineSec = Math.min(8 * 3600, Math.floor((Date.now() - data.lastSavedAt) / 1000));
+        if (offlineSec >= 60) {
+          let goldPerSec = 0;
+          let repPerSec = 0;
+          for (const w of this.workers) {
+            if (!w.assignedBuildingId) continue;
+            const b = this.getBuildingByUid(w.assignedBuildingId);
+            if (!b) continue;
+            const def = BUILDINGS[b.type];
+            if (!def || !def.workTicks) continue;
+            const rarityMult = RARITIES[w.rarity]?.mult || 1;
+            const combo = this.getBuildingComboBonus(b.uid);
+            const cycleGold = def.baseGold * 0.78 * rarityMult * (1 + (b.level - 1) * 0.25 + combo.goldBonus + this.getLegacyBonus());
+            goldPerSec += (cycleGold / def.workTicks) * 0.65; // 65% 离线折算（考虑休息时间）
+            repPerSec += (def.baseRep / def.workTicks) * 0.5;
+          }
+          const ledger = this.getMonthlyLedger();
+          const upkeepPerSec = ledger.total / this.monthDuration;
+          const netPerSec = Math.max(goldPerSec * 0.25, goldPerSec - upkeepPerSec);
+          const offGold = Math.round(netPerSec * offlineSec);
+          const offRep = Math.round(repPerSec * offlineSec);
+          if (offGold > 0) {
+            this.gold += offGold;
+            this.reputation += offRep;
+            this.stats.totalGoldEarned += offGold;
+            this.pendingOfflineReport = {
+              minutes: Math.floor(offlineSec / 60),
+              gold: offGold,
+              rep: offRep,
+            };
+          }
+        }
+      }
       return true;
     } catch {
       return false;

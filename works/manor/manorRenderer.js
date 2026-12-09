@@ -118,6 +118,16 @@ export class ManorRenderer {
     this.canvas.width = Math.floor(this.width * dpr);
     this.canvas.height = Math.floor(this.height * dpr);
     this.ctx.imageSmoothingEnabled = false;
+    this.vigGradient = this.ctx.createRadialGradient(
+      this.width / 2,
+      this.height / 2,
+      Math.min(this.width, this.height) * 0.36,
+      this.width / 2,
+      this.height / 2,
+      Math.max(this.width, this.height) * 0.75
+    );
+    this.vigGradient.addColorStop(0, 'rgba(0,0,0,0)');
+    this.vigGradient.addColorStop(1, 'rgba(38, 22, 8, 0.24)');
   }
 
   centerCamera() {
@@ -137,8 +147,21 @@ export class ManorRenderer {
 
   bindEvents() {
     window.addEventListener('resize', () => this.resize());
+    this.canvas.style.touchAction = 'none';
+    const activePtrs = new Map();
+    let pinchStartDist = 0;
+    let pinchStartZoom = this.zoom;
 
     this.canvas.addEventListener('pointerdown', (e) => {
+      activePtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePtrs.size === 2) {
+        const pts = [...activePtrs.values()];
+        pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        pinchStartZoom = this.zoom;
+        this.isDragging = false;
+        this.dragMoved = true;
+        return;
+      }
       this.isDragging = true;
       this.dragMoved = false;
       this.lastPtrX = e.clientX;
@@ -148,6 +171,22 @@ export class ManorRenderer {
     window.addEventListener('pointermove', (e) => {
       const rect = this.canvas.getBoundingClientRect();
       this.hoverTile = this.screenToGrid(e.clientX - rect.left, e.clientY - rect.top);
+
+      if (activePtrs.has(e.pointerId)) {
+        activePtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+      if (activePtrs.size === 2 && pinchStartDist > 10) {
+        const pts = [...activePtrs.values()];
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        const nextZoom = Math.max(0.65, Math.min(2.0, pinchStartZoom * (dist / pinchStartDist)));
+        const mx = (pts[0].x + pts[1].x) / 2 - rect.left;
+        const my = (pts[0].y + pts[1].y) / 2 - rect.top;
+        const ratio = nextZoom / this.zoom;
+        this.camX = mx - (mx - this.camX) * ratio;
+        this.camY = my - (my - this.camY) * ratio;
+        this.zoom = nextZoom;
+        return;
+      }
 
       if (this.isDragging) {
         const dx = e.clientX - this.lastPtrX;
@@ -160,7 +199,9 @@ export class ManorRenderer {
       }
     });
 
-    window.addEventListener('pointerup', (e) => {
+    const onPtrUp = (e) => {
+      activePtrs.delete(e.pointerId);
+      if (activePtrs.size < 2) pinchStartDist = 0;
       if (!this.isDragging) return;
       this.isDragging = false;
       if (!this.dragMoved && e.target === this.canvas) {
@@ -170,7 +211,9 @@ export class ManorRenderer {
           this.onTileClick(tile.gx, tile.gy);
         }
       }
-    });
+    };
+    window.addEventListener('pointerup', onPtrUp);
+    window.addEventListener('pointercancel', onPtrUp);
 
     this.canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
@@ -301,7 +344,9 @@ export class ManorRenderer {
     artPack.drawFenceV(ctx, mapPx + 4, 5.5 * CELL, 4.5 * CELL);
   }
 
-  render(timeSec) {
+  render(timeSec, dtRaw = 0.016) {
+    const stepDt = Math.min(0.05, Math.max(0, dtRaw));
+    const simDt = stepDt * this.engine.speed;
     const ctx = this.ctx;
     ctx.save();
     ctx.scale(this.dpr, this.dpr);
@@ -368,8 +413,8 @@ export class ManorRenderer {
       const y = gy * CELL;
       if (this.buildModeType) {
         const occupied = !!this.engine.getBuildingAt(gx, gy);
-        const def = BUILDINGS[this.buildModeType];
-        const ok = !occupied && this.engine.gold >= def.cost;
+        const actualCost = this.engine.getBuildingCost(this.buildModeType);
+        const ok = !occupied && this.engine.gold >= actualCost;
         ctx.fillStyle = ok ? 'rgba(76, 175, 80, 0.34)' : 'rgba(231, 76, 60, 0.38)';
         ctx.fillRect(x, y, CELL, CELL);
         ctx.strokeStyle = ok ? '#2ecc71' : '#e74c3c';
@@ -427,16 +472,18 @@ export class ManorRenderer {
       drawList.push({ sortY: (d.gy + 0.7) * CELL, kind: 'decor', d });
     }
     for (const a of this.ambientAnimals) {
-      if (a.pauseTimer > 0) {
-        a.pauseTimer -= 0.016 * Math.max(0.5, this.engine.speed);
-      } else {
-        a.x += a.dir * a.speed * 0.016 * Math.max(0.4, this.engine.speed);
-        if (a.x > a.maxX) {
-          a.dir = -1;
-          a.pauseTimer = 1.6 + Math.random() * 2.2; // 走到头停下来吃会儿草再转身！
-        } else if (a.x < a.minX) {
-          a.dir = 1;
-          a.pauseTimer = 1.6 + Math.random() * 2.2;
+      if (simDt > 0) {
+        if (a.pauseTimer > 0) {
+          a.pauseTimer -= simDt;
+        } else {
+          a.x += a.dir * a.speed * simDt;
+          if (a.x > a.maxX) {
+            a.dir = -1;
+            a.pauseTimer = 1.6 + Math.random() * 2.2;
+          } else if (a.x < a.minX) {
+            a.dir = 1;
+            a.pauseTimer = 1.6 + Math.random() * 2.2;
+          }
         }
       }
       drawList.push({ sortY: (a.y + 0.6) * CELL, kind: 'animal', a });
@@ -503,14 +550,25 @@ export class ManorRenderer {
         const spriteState = ag.state === 'work' ? 'work' : ag.state === 'rest' ? 'rest' : 'walk';
         artPack.drawWorkerSprite(ctx, w, sx, sy, ag.animTime, spriteState, ag.facing || 1);
 
+        // 稀有度标识名牌（在地图上一眼认出每位传奇名士）
+        const rarityColors = { UR: '#ff5252', SSR: '#ffb300', SR: '#ce93d8', R: '#81d4fa', N: '#eceff1' };
+        const nameCol = rarityColors[w.rarity] || '#ffffff';
+        ctx.font = w.rarity === 'UR' || w.rarity === 'SSR' ? 'bold 10px sans-serif' : 'bold 9px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#3b200c';
+        ctx.strokeText(w.name, sx, sy - 34);
+        ctx.fillStyle = nameCol;
+        ctx.fillText(w.name, sx, sy - 34);
+
         if (ag.state === 'rest') {
           ctx.font = 'bold 10px monospace';
           ctx.textAlign = 'center';
           ctx.lineWidth = 2.5;
           ctx.strokeStyle = '#4a2810';
-          ctx.strokeText('Zzz', sx + 10, sy - 34 - Math.sin(timeSec * 4) * 2);
+          ctx.strokeText('Zzz', sx + 14, sy - 44 - Math.sin(timeSec * 4) * 2);
           ctx.fillStyle = '#ffffff';
-          ctx.fillText('Zzz', sx + 10, sy - 34 - Math.sin(timeSec * 4) * 2);
+          ctx.fillText('Zzz', sx + 14, sy - 44 - Math.sin(timeSec * 4) * 2);
         } else if (ag.quip && ag.quipTimer > 0 && (!activeBubble || ag.quipTimer > activeBubble.timer)) {
           activeBubble = { text: ag.quip, sx, sy, timer: ag.quipTimer };
         }
@@ -525,16 +583,16 @@ export class ManorRenderer {
       ctx.fillRect(sx - 2, sy - 2, 5, 5);
     }
 
-    // 8. 飘字放在建筑下半区飘起，与头顶气泡上下错层，互不遮挡！
-    const visibleFloats = this.engine.floats.slice(-4);
+    // 8. 飘字放在建筑下半区飘起，最多同屏显示 10 条，爽感更足
+    const visibleFloats = this.engine.floats.slice(-10);
     visibleFloats.forEach((f, idx) => {
       const t = f.life / f.maxLife;
-      const jitterX = ((idx % 3) - 1) * 20;
+      const jitterX = ((idx % 3) - 1) * 18;
       const sx = (f.gx + 0.5) * CELL + jitterX;
-      const sy = (f.gy + 0.65) * CELL - t * 24;
+      const sy = (f.gy + 0.65) * CELL - t * 28;
       ctx.save();
       ctx.globalAlpha = Math.max(0, 1 - Math.pow(t, 2.2));
-      ctx.font = f.big ? 'bold 12px sans-serif' : 'bold 11px monospace';
+      ctx.font = f.big ? 'bold 14px sans-serif' : 'bold 12px monospace';
       ctx.textAlign = 'center';
       ctx.lineWidth = 3.5;
       ctx.strokeStyle = '#3b200c';
@@ -567,33 +625,27 @@ export class ManorRenderer {
     const moteColor = ['#ffd6e0', '#fff9c4', '#ffab40', '#ffffff'][season];
     ctx.fillStyle = moteColor;
     for (const m of this.ambientMotes) {
-      m.x = (m.x + m.vx * 0.016) % (this.width + 40);
-      m.y = (m.y + m.vy * 0.016) % (this.height + 40);
+      if (this.engine.speed > 0) {
+        m.x = (m.x + m.vx * stepDt) % (this.width + 40);
+        m.y = (m.y + m.vy * stepDt) % (this.height + 40);
+      }
       const swayX = Math.sin(timeSec * 1.6 + m.phase) * 10;
       ctx.globalAlpha = 0.65;
       ctx.fillRect(m.x + swayX - 20, m.y - 20, m.size, m.size);
     }
     ctx.globalAlpha = 1;
 
-    // 黄昏琥珀暖光滤镜（极柔和，像星露谷傍晚 5 点的阳光）
+    // 黄昏琥珀暖光滤镜（极柔和）
     if (sunsetFactor > 0.02) {
-      ctx.fillStyle = `rgba(255, 148, 56, ${sunsetFactor * 0.16})`;
+      ctx.fillStyle = `rgba(255, 148, 56, ${sunsetFactor * 0.12})`;
       ctx.fillRect(0, 0, this.width, this.height);
     }
 
-    // 柔和暖木暗角（聚焦视野中心，瞬间提升画面电影感）
-    const vig = ctx.createRadialGradient(
-      this.width / 2,
-      this.height / 2,
-      Math.min(this.width, this.height) * 0.36,
-      this.width / 2,
-      this.height / 2,
-      Math.max(this.width, this.height) * 0.75
-    );
-    vig.addColorStop(0, 'rgba(0,0,0,0)');
-    vig.addColorStop(1, 'rgba(38, 22, 8, 0.26)');
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, this.width, this.height);
+    // 缓存的暖木暗角（避免每帧重复创建 RadialGradient）
+    if (this.vigGradient) {
+      ctx.fillStyle = this.vigGradient;
+      ctx.fillRect(0, 0, this.width, this.height);
+    }
 
     ctx.restore();
   }
