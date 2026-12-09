@@ -731,7 +731,6 @@ if (sky) {
 
     if (target.type === 'blackhole') {
       blackHole.uniforms.uTempScale.value = 5200;
-      blackHole.uniforms.uSteps.value = isCoarse ? 68 : 110;
     }
     if (target.type === 'planet') planet.setLightPhase(0);
     populateInspectHud(target);
@@ -782,7 +781,6 @@ if (sky) {
 
   function startReturnWarp({ instant = false } = {}) {
     if (mode !== 'inspect' && mode !== 'warping') return;
-    blackHole.uniforms.uSteps.value = isCoarse ? 48 : 64;
     warp.dir = 'out';
     warp.start = performance.now();
     warp.duration = 1150;
@@ -1085,7 +1083,6 @@ if (sky) {
             gravLensDisabled = true;
             lensPass.uniforms.uStrength.value = 0;
             gravLensPass.uniforms.uThetaE.value = 0;
-            blackHole.uniforms.uSteps.value = 48;
           }
         }
       }
