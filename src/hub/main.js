@@ -408,6 +408,7 @@ if (sky) {
   let perfSum = 0;
   let lastAvgMs = 0;
   let lensDisabled = false;
+  let gravLensDisabled = false;
 
   function finishIntroInstant() {
     mode = 'idle';
@@ -728,7 +729,10 @@ if (sky) {
     inspect.radius = inspect.targetRadius = cfg.defaultRadius;
     inspect.presetIdx = 0;
 
-    if (target.type === 'blackhole') blackHole.uniforms.uTempScale.value = 5200;
+    if (target.type === 'blackhole') {
+      blackHole.uniforms.uTempScale.value = 5200;
+      blackHole.uniforms.uSteps.value = isCoarse ? 68 : 110;
+    }
     if (target.type === 'planet') planet.setLightPhase(0);
     populateInspectHud(target);
 
@@ -778,6 +782,7 @@ if (sky) {
 
   function startReturnWarp({ instant = false } = {}) {
     if (mode !== 'inspect' && mode !== 'warping') return;
+    blackHole.uniforms.uSteps.value = isCoarse ? 48 : 64;
     warp.dir = 'out';
     warp.start = performance.now();
     warp.duration = 1150;
@@ -1061,14 +1066,14 @@ if (sky) {
     const elapsed = now / 1000;
 
     // 性能自动降级（?hq 下跳过）
-    if (!isHq && !staticMode && mode === 'idle' && perfLevel < 2) {
+    if (!isHq && !staticMode && (mode === 'idle' || mode === 'intro') && perfLevel < 2) {
       perfFrames++;
       perfSum += rawDt * 1000;
-      if (perfFrames >= 90) {
+      if (perfFrames >= 30) {
         lastAvgMs = perfSum / perfFrames;
         perfFrames = 0;
         perfSum = 0;
-        if (lastAvgMs > 25) {
+        if (lastAvgMs > 22) {
           if (perfLevel === 0) {
             perfLevel = 1;
             resize(1);
@@ -1076,10 +1081,11 @@ if (sky) {
             finalPass.enabled = false;
           } else if (perfLevel === 1) {
             perfLevel = 2;
-            bloomPass.setSize(Math.max(1, Math.floor(innerWidth * 0.5)), Math.max(1, Math.floor(innerHeight * 0.5)));
             lensDisabled = true;
+            gravLensDisabled = true;
             lensPass.uniforms.uStrength.value = 0;
-            blackHole.uniforms.uSteps.value = 60;
+            gravLensPass.uniforms.uThetaE.value = 0;
+            blackHole.uniforms.uSteps.value = 48;
           }
         }
       }
@@ -1314,7 +1320,11 @@ if (sky) {
 
     camera.updateMatrixWorld();
     starLayers.uniforms.uCamPos.value.copy(camera.position);
-    blackHole.updateLens(camera, gravLensPass.uniforms, blackHole.uniforms.uReveal.value);
+    if (!gravLensDisabled) {
+      blackHole.updateLens(camera, gravLensPass.uniforms, blackHole.uniforms.uReveal.value);
+    } else {
+      gravLensPass.uniforms.uThetaE.value = 0;
+    }
 
     // 3. 投影与悬停拾取
     projectTargets();

@@ -25,7 +25,7 @@ export function createSkyScene(canvas, works, { coarse = false, still = false } 
     antialias: false,
     powerPreference: 'high-performance',
   });
-  const pixelRatio = Math.min(devicePixelRatio || 1, coarse ? 1.25 : 1.75);
+  const pixelRatio = Math.min(devicePixelRatio || 1, coarse ? 1.15 : 1.35);
   renderer.setPixelRatio(pixelRatio);
   renderer.setSize(innerWidth, innerHeight);
   renderer.setClearColor(0x020205, 1);
@@ -48,7 +48,7 @@ export function createSkyScene(canvas, works, { coarse = false, still = false } 
   const blackHole = createBlackHole({ coarse });
   scene.add(blackHole.mesh);
 
-  const nebulaLayers = createNebulaLayers();
+  const nebulaLayers = createNebulaLayers({ renderer });
   scene.add(nebulaLayers.group);
   toLayer(nebulaLayers.group, BG_LAYER);
 
@@ -88,7 +88,12 @@ export function createSkyScene(canvas, works, { coarse = false, still = false } 
   zoomBlurPass.enabled = false;
   composer.addPass(zoomBlurPass);
 
-  const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.7, 0.4, 0.85);
+  const bloomPass = new UnrealBloomPass(
+    new THREE.Vector2(Math.max(1, Math.floor(innerWidth * 0.5)), Math.max(1, Math.floor(innerHeight * 0.5))),
+    0.7,
+    0.4,
+    0.85
+  );
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
 
@@ -100,14 +105,14 @@ export function createSkyScene(canvas, works, { coarse = false, still = false } 
     const w = innerWidth;
     const h = innerHeight;
     const aspect = w / Math.max(1, h);
-    const pr = overridePR ?? Math.min(devicePixelRatio || 1, coarse ? 1.25 : 1.75);
+    const pr = overridePR ?? Math.min(devicePixelRatio || 1, coarse ? 1.15 : 1.35);
 
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(pr);
     renderer.setSize(w, h);
     composer.setSize(w, h);
-    bloomPass.setSize(w, h);
+    bloomPass.setSize(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5)));
 
     gravLensPass.uniforms.uAspect.value = aspect;
     lensPass.uniforms.uAspect.value = aspect;

@@ -188,8 +188,7 @@ body.is-title-in .intro-route {
   padding: 8px 18px;
   border-radius: 999px;
   border: 1px solid #38bdf8;
-  background: rgba(8, 13, 28, 0.82);
-  backdrop-filter: blur(12px);
+  background: rgba(8, 13, 28, 0.92);
   box-shadow: 0 0 22px rgba(56, 189, 248, 0.16);
   color: #eef4ff;
   font-family: var(--mono);
@@ -310,8 +309,7 @@ body.is-warping .star-link {
   width: min(310px, calc(100vw - 32px));
   padding: 16px 18px;
   border: 1px solid var(--line);
-  background: rgba(6, 8, 16, 0.82);
-  backdrop-filter: blur(14px);
+  background: rgba(6, 8, 16, 0.92);
   pointer-events: none;
   opacity: 0;
   transform: translateY(6px);
@@ -441,8 +439,7 @@ body.is-warping .warp-reticle {
   gap: 18px;
   padding: 10px 20px;
   border: 1px solid rgba(145, 195, 255, 0.28);
-  background: rgba(6, 10, 22, 0.72);
-  backdrop-filter: blur(10px);
+  background: rgba(6, 10, 22, 0.88);
   font-size: 11px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -481,8 +478,7 @@ body.is-inspecting .inspect-hud {
   align-items: center;
   gap: 10px;
   border: 1px solid var(--line);
-  background: rgba(6, 9, 20, 0.72);
-  backdrop-filter: blur(12px);
+  background: rgba(6, 9, 20, 0.88);
   color: var(--ink);
   font-family: var(--mono);
   font-size: 12px;
@@ -517,8 +513,7 @@ body.is-inspecting .inspect-back {
   width: min(430px, calc(100vw - 2 * var(--pad)));
   padding: 22px 24px;
   border: 1px solid var(--line);
-  background: rgba(6, 9, 20, 0.78);
-  backdrop-filter: blur(16px);
+  background: rgba(6, 9, 20, 0.9);
   transform: translateY(14px);
   transition: transform 0.5s var(--ease);
 }
@@ -665,8 +660,7 @@ body.is-warping .hint {
   width: min(440px, 100vw);
   padding: 24px 28px 40px;
   border-left: 1px solid var(--line);
-  background: rgba(6, 8, 16, 0.78);
-  backdrop-filter: blur(16px);
+  background: rgba(6, 8, 16, 0.92);
   overflow-y: auto;
 }
 .panel-head {

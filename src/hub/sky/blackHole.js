@@ -177,7 +177,7 @@ export function createBlackHole({ coarse = false } = {}) {
     uQuadSize: { value: 1277 },
     uTime: { value: 0 },
     uReveal: { value: 0 },
-    uSteps: { value: coarse ? 70 : 120 },
+    uSteps: { value: coarse ? 48 : 64 },
     uIntensity: { value: 1.0 },
     uDim: { value: 0 },
     uTempScale: { value: 5200.0 },

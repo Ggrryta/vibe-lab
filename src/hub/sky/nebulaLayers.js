@@ -86,7 +86,58 @@ void main() {
 }
 `;
 
-export function createNebulaLayers() {
+const BAKED_GLOW_FRAG = /* glsl */ `
+uniform sampler2D tTex;
+uniform float uReveal;
+varying vec2 vUv;
+void main() {
+  vec3 col = texture2D(tTex, vUv).rgb * uReveal;
+  gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+const BAKED_DUST_FRAG = /* glsl */ `
+uniform sampler2D tTex;
+uniform float uReveal;
+varying vec2 vUv;
+void main() {
+  vec4 tex = texture2D(tTex, vUv);
+  float a = tex.a * uReveal;
+  if (a < 0.01) discard;
+  gl_FragColor = vec4(tex.rgb, a);
+}
+`;
+
+function bakeLayerTexture(renderer, bakeMat, size = 384) {
+  const rt = new THREE.WebGLRenderTarget(size, size, {
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    format: THREE.RGBAFormat,
+    depthBuffer: false,
+    stencilBuffer: false,
+  });
+  const bakeScene = new THREE.Scene();
+  const bakeCam = new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, 0, 1);
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), bakeMat);
+  bakeScene.add(quad);
+
+  const prevTarget = renderer.getRenderTarget();
+  const prevClearColor = renderer.getClearColor(new THREE.Color());
+  const prevClearAlpha = renderer.getClearAlpha();
+
+  renderer.setRenderTarget(rt);
+  renderer.setClearColor(0x000000, 0);
+  renderer.clear();
+  renderer.render(bakeScene, bakeCam);
+
+  renderer.setRenderTarget(prevTarget);
+  renderer.setClearColor(prevClearColor, prevClearAlpha);
+  quad.geometry.dispose();
+  bakeMat.dispose();
+  return rt.texture;
+}
+
+export function createNebulaLayers({ renderer } = {}) {
   const shared = {
     uTime: { value: 0 },
     uReveal: { value: 0 },
@@ -103,20 +154,50 @@ export function createNebulaLayers() {
   ];
 
   for (const g of glows) {
-    const mat = new THREE.ShaderMaterial({
-      uniforms: {
-        ...shared,
-        uColorA: { value: new THREE.Color(g.a) },
-        uColorB: { value: new THREE.Color(g.b) },
-        uSeed: { value: g.seed },
-        uIntensity: { value: g.intensity },
-      },
-      vertexShader: VERTEX,
-      fragmentShader: GLOW_FRAG,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      transparent: true,
-    });
+    let mat;
+    if (renderer) {
+      const bakeMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uReveal: { value: 1 },
+          uColorA: { value: new THREE.Color(g.a) },
+          uColorB: { value: new THREE.Color(g.b) },
+          uSeed: { value: g.seed },
+          uIntensity: { value: g.intensity },
+        },
+        vertexShader: VERTEX,
+        fragmentShader: GLOW_FRAG,
+        blending: THREE.NoBlending,
+        depthWrite: false,
+      });
+      const tex = bakeLayerTexture(renderer, bakeMat, 384);
+      mat = new THREE.ShaderMaterial({
+        uniforms: {
+          tTex: { value: tex },
+          uReveal: shared.uReveal,
+        },
+        vertexShader: VERTEX,
+        fragmentShader: BAKED_GLOW_FRAG,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        transparent: true,
+      });
+    } else {
+      mat = new THREE.ShaderMaterial({
+        uniforms: {
+          ...shared,
+          uColorA: { value: new THREE.Color(g.a) },
+          uColorB: { value: new THREE.Color(g.b) },
+          uSeed: { value: g.seed },
+          uIntensity: { value: g.intensity },
+        },
+        vertexShader: VERTEX,
+        fragmentShader: GLOW_FRAG,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        transparent: true,
+      });
+    }
     const m = new THREE.Mesh(geo, mat);
     m.position.set(...g.pos);
     m.scale.set(g.size, g.size, 1);
@@ -133,18 +214,46 @@ export function createNebulaLayers() {
   ];
 
   for (const o of occluders) {
-    const mat = new THREE.ShaderMaterial({
-      uniforms: {
-        ...shared,
-        uSeed: { value: o.seed },
-      },
-      vertexShader: VERTEX,
-      fragmentShader: DUST_FRAG,
-      blending: THREE.NormalBlending,
-      depthTest: true,
-      depthWrite: false,
-      transparent: true,
-    });
+    let mat;
+    if (renderer) {
+      const bakeMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uReveal: { value: 1 },
+          uSeed: { value: o.seed },
+        },
+        vertexShader: VERTEX,
+        fragmentShader: DUST_FRAG,
+        blending: THREE.NoBlending,
+        depthWrite: false,
+      });
+      const tex = bakeLayerTexture(renderer, bakeMat, 384);
+      mat = new THREE.ShaderMaterial({
+        uniforms: {
+          tTex: { value: tex },
+          uReveal: shared.uReveal,
+        },
+        vertexShader: VERTEX,
+        fragmentShader: BAKED_DUST_FRAG,
+        blending: THREE.NormalBlending,
+        depthTest: true,
+        depthWrite: false,
+        transparent: true,
+      });
+    } else {
+      mat = new THREE.ShaderMaterial({
+        uniforms: {
+          ...shared,
+          uSeed: { value: o.seed },
+        },
+        vertexShader: VERTEX,
+        fragmentShader: DUST_FRAG,
+        blending: THREE.NormalBlending,
+        depthTest: true,
+        depthWrite: false,
+        transparent: true,
+      });
+    }
     const m = new THREE.Mesh(geo, mat);
     m.position.set(...o.pos);
     m.scale.set(o.size, o.size, 1);
