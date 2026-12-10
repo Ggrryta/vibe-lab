@@ -1,40 +1,114 @@
+// ============================================================================
+// 星谷庄园物语 — Application Bootstrap & Verification Hook
+// ============================================================================
+
 import './style.css';
 import { initWork } from '../../src/shared/transition.js';
-import { ManorEngine } from './manorEngine.js';
-import { ManorRenderer } from './manorRenderer.js';
-import { ManorUI } from './ui.js';
+import { SoundEngine } from './audio/soundEngine.js';
+import { SpriteAtlas } from './art/spriteAtlas.js';
+import { ManorEngine } from './game/engine.js';
+import { WorldRenderer } from './render/worldRenderer.js';
+import { ManorHUD } from './ui/hud.js';
 
 initWork('manor');
 
 const canvas = document.getElementById('manor-canvas');
+const sound = new SoundEngine();
+const atlas = new SpriteAtlas();
 const engine = new ManorEngine();
-const renderer = new ManorRenderer(canvas, engine);
-const ui = new ManorUI(engine, renderer);
 
-// 自动存档定时器
-setInterval(() => engine.save(), 10000);
+// Sync initial seasonal art & ambience
+atlas.setSeason(engine.state.season);
+sound.setSeason(engine.state.season);
+sound.setWeather(engine.state.weather);
 
-// 离线挂机收益报告或首次欢迎提示
-if (engine.pendingOfflineReport) {
-  const rep = engine.pendingOfflineReport;
-  engine.pendingOfflineReport = null;
-  setTimeout(() => {
-    ui.showToast(`🌙 离线挂机 ${rep.minutes} 分钟，庄园稳健净赚 +${rep.gold.toLocaleString()}G、声望 +${rep.rep}！`, 'combo');
-    ui.updateHUD();
-  }, 450);
-} else if (engine.stats.packsOpened === 0) {
-  setTimeout(() => {
-    ui.showToast('👋 欢迎庄园主！先点底部「🎴 抽打工人」撕一包卡，再建建筑触发相性吧！', 'combo');
-  }, 500);
+const renderer = new WorldRenderer(canvas, engine, atlas);
+const hud = new ManorHUD(engine, renderer, atlas, sound);
+
+// Ensure canvas fits viewport cleanly
+renderer.resize();
+renderer.centerOnPlayer(true);
+window.addEventListener('resize', () => renderer.resize());
+
+// Bind engine event bus (handles both positional args and payload-object forms)
+engine.on('sfx', (arg1, arg2) => {
+  if (typeof arg1 === 'string') {
+    sound.play(arg1, arg2 || {});
+  } else if (arg1 && typeof arg1 === 'object') {
+    sound.play(arg1.name || arg1.sfx, arg1);
+  }
+});
+
+engine.on('toast', (arg1, arg2) => {
+  if (typeof arg1 === 'string') {
+    hud.showToast(arg1, arg2 || 'info');
+  } else if (arg1 && typeof arg1 === 'object') {
+    hud.showToast(arg1.text || arg1.message || '', arg1.tone || 'info');
+  }
+});
+
+engine.on('openModal', (arg1, arg2) => {
+  if (typeof arg1 === 'string') {
+    hud.openModal(arg1, arg2 ?? null);
+  } else if (arg1 && typeof arg1 === 'object') {
+    hud.openModal(arg1.modal || arg1.modalName || arg1.name, arg1.data ?? arg1);
+  }
+});
+
+engine.on('dayStart', () => {
+  atlas.setSeason(engine.state.season);
+  sound.setSeason(engine.state.season);
+  sound.setWeather(engine.state.weather);
+  sound.play('rooster');
+  renderer.centerOnPlayer(false);
+});
+
+// Resume pending overnight summary if reloaded mid-sleep
+if (engine.state.pendingOvernightSummary) {
+  hud.openModal('shipping_summary', engine.state.pendingOvernightSummary);
 }
 
-// 60fps 主循环
+// Autosave every 15 seconds and on page leave
+setInterval(() => engine.save(), 15000);
+window.addEventListener('beforeunload', () => engine.save());
+
+// 60 FPS Main Loop with real dt
 let lastTime = performance.now();
 function loop(now) {
-  const dt = (now - lastTime) / 1000;
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
   lastTime = now;
   engine.update(dt);
   renderer.render(now / 1000, dt);
+  hud.update(dt);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+
+// Clean debug & verification hook
+window.__manor = {
+  engine,
+  renderer,
+  atlas,
+  hud,
+  sound,
+  openModal: (name, data) => hud.openModal(name, data),
+  closeModal: () => hud.closeModal(),
+  skipDay: () => {
+    engine.sleepAndAdvanceDay();
+    return engine.state.pendingOvernightSummary;
+  },
+  confirmDay: () => {
+    engine.confirmNewDay();
+    hud.closeModal();
+  },
+  openPack: (packId = 'meadow_pack') => engine.openPack(packId),
+  triggerFishing: () => {
+    // Move player to fishing pier & cast rod
+    engine.state.player.x = 10.5;
+    engine.state.player.y = 18.5;
+    engine.state.player.facing = 'left';
+    engine.selectHotbar(5);
+    engine.useSelectedTool();
+    return engine.state.fishing;
+  },
+};

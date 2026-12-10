@@ -32,12 +32,12 @@ export const works = [
   },
   {
     slug: 'manor',
-    title: 'STAR MANOR',
-    titleZh: '群星打工人庄园',
+    title: 'STARVALLEY MANOR',
+    titleZh: '星谷庄园物语 · 抽打工人田园RPG',
     year: 2026,
-    tech: ['Pixel Canvas', '50 Historical Legends', 'Adjacency Combos', 'Offline Idle'],
-    description: '收集 50 位跨时代历史名士，规划建筑相性与职业转职，平衡伙食、心情与世代传承的像素庄园经营游戏。',
-    accent: '#f4b41a',
+    tech: ['Pixel Valley RPG', '28 Cross-Era Workers', '4-Season Farming & Fishing', 'Web Audio BGM'],
+    description: '亲自操控庄园主探索四季昼夜像素山谷：拆火漆卡包招募 28 位跨时代打工人（保底与 1★→5★ 升星）派驻农田、码头、牧场与工坊，体验种田钓鱼、建筑相性与收集龛复兴。',
+    accent: '#6dc24b',
     cover: 'covers/manor.png',
   },
 ];

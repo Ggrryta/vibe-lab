@@ -2,308 +2,191 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>群星打工人庄园 · Manor</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>星谷庄园物语 · Stardew Manor</title>
   </head>
   <body>
+    <!-- 全屏像素世界画布 -->
     <canvas id="manor-canvas"></canvas>
 
-    <!-- 顶部庄园资源状态栏 -->
-    <header class="hud-top">
-      <div class="hud-group hud-brand">
-        <a class="px-btn px-btn-sm" href="../../" data-back title="返回作品集">←</a>
-        <div class="brand-title">
-          <span class="brand-main">群星打工人庄园</span>
-          <span class="brand-sub" id="hud-date">第1年 1月 · 春</span>
+    <!-- 左上角：极简返回星图 + 可折叠当前目标胶囊 -->
+    <div class="hud-tl">
+      <div class="hud-tl-row">
+        <a class="oak-btn oak-btn-sm back-link" href="../../" data-back title="返回作品星图">← 返回星图</a>
+        <button id="btn-center-player" class="oak-btn oak-btn-icon" title="视角回到农夫 (Home)">🎯</button>
+      </div>
+      <div id="objective-pill" class="objective-pill">
+        <div class="objective-header" id="objective-toggle" title="点击展开/收起目标">
+          <span class="objective-dot">✦</span>
+          <span id="objective-text" class="objective-text">开垦农田或前往招募酒馆招贤纳士</span>
+          <span class="objective-chevron">▾</span>
+        </div>
+        <div id="objective-detail" class="objective-detail hidden">
+          <p id="objective-sub"></p>
+          <div class="objective-actions">
+            <button id="btn-obj-gacha" class="parch-btn parch-btn-sm">🎴 招募酒馆</button>
+            <button id="btn-obj-bundles" class="parch-btn parch-btn-sm">✨ 星谷收集</button>
+          </div>
         </div>
       </div>
-
-      <div class="hud-group hud-stats">
-        <div class="stat-pill stat-gold" title="庄园金币">
-          <img class="px-ico" src="../../assets/manor/v2/ui/icon_gold.png" alt="金币" />
-          <span id="hud-gold" class="mono">360</span>
-        </div>
-        <div class="stat-pill stat-food" title="每月全员运营支出（口粮+月薪+维护+领主税）">
-          <img class="px-ico" src="../../assets/manor/v2/ui/icon_food.png" alt="口粮" />
-          <span id="hud-food" class="mono">-20/月</span>
-        </div>
-        <div class="stat-pill stat-rep" title="庄园声望（影响年度评选）">
-          <img class="px-ico" src="../../assets/manor/v2/ui/icon_rep.png" alt="声望" />
-          <span id="hud-rep" class="mono">20</span>
-        </div>
-        <div class="stat-pill stat-pop" title="在岗打工人 / 庄园容量上限">
-          <img class="px-ico" src="../../assets/manor/v2/ui/icon_pop.png" alt="人口" />
-          <span id="hud-pop" class="mono">2/6</span>
-        </div>
-        <div class="stat-pill stat-rank" id="btn-open-rank" title="点击查看庄园 5 星晋升目标">
-          <img class="px-ico" src="../../assets/manor/v2/ui/icon_rank.png" alt="星级" />
-          <span id="hud-rank">★1 草台小庄园</span>
-        </div>
-        <div class="stat-pill stat-combo" id="btn-show-combos" title="点击查看建筑相性">
-          <img class="px-ico" src="../../assets/manor/v2/ui/icon_combo.png" alt="相性" />
-          <span id="hud-combos" class="mono">0 相性</span>
-        </div>
-      </div>
-
-      <div class="hud-group hud-controls">
-        <div class="speed-group">
-          <button class="px-btn px-btn-sm" data-speed="0" title="暂停">⏸</button>
-          <button class="px-btn px-btn-sm active" data-speed="1">1x</button>
-          <button class="px-btn px-btn-sm" data-speed="2">2x</button>
-          <button class="px-btn px-btn-sm" data-speed="3">3x</button>
-        </div>
-        <button class="px-btn px-btn-sm" id="btn-bgm" title="开关田园背景音乐"><img class="px-ico" src="../../assets/manor/v2/ui/icon_bgm.png" alt="音乐" /></button>
-        <button class="px-btn px-btn-sm" id="btn-mute" title="开关全部音效">🔊</button>
-        <button class="px-btn px-btn-sm" id="btn-center" title="视角回中">🎯</button>
-      </div>
-    </header>
-
-    <!-- 新手 5 步引导条 & 破产急救 / 当前世界事件条 -->
-    <div id="quest-bar" class="quest-bar hidden">
-      <div class="quest-info">
-        <span id="quest-title" class="quest-title">① 撕开第 1 包世界名人卡</span>
-        <span id="quest-hint" class="quest-hint">点底部「抽打工人」买一包街角星探包</span>
-      </div>
-      <button id="btn-claim-quest" class="px-btn px-btn-sm px-btn-gold hidden">🎁 领取 +150G</button>
     </div>
 
-    <div id="event-pill" class="event-pill hidden"></div>
-    <button id="btn-rescue-work" class="px-btn px-btn-sm px-btn-gold rescue-btn hidden" title="金币紧张？庄园主亲自下地搬砖应急！">💪 亲自搬砖 +20G</button>
-
-    <!-- 建造模式提示条 -->
-    <div id="build-banner" class="build-banner hidden">
-      <span id="build-banner-text">点击空草地放置建筑（靠近相性建筑会亮金色连线）</span>
-      <button class="px-btn px-btn-sm px-btn-danger" id="btn-cancel-build">取消建造 (ESC)</button>
+    <!-- 建造/放置模式顶部提示条 -->
+    <div id="placement-banner" class="placement-banner hidden">
+      <div class="placement-info">
+        <strong id="placement-title">建造模式</strong>
+        <span id="placement-hint">点击草地空位放置（绿色可放，金色虚线显示相性连携）</span>
+      </div>
+      <button id="btn-cancel-placement" class="oak-btn oak-btn-sm oak-btn-danger">取消 (ESC)</button>
     </div>
 
-    <!-- 建筑选择抽屉 -->
-    <section id="build-drawer" class="build-drawer hidden">
-      <div class="drawer-header">
-        <span>🏗️ 庄园基建目录（相邻布局触发建筑相性！）</span>
-        <button class="px-btn px-btn-sm" id="btn-close-build-drawer">✕</button>
-      </div>
-      <div id="build-list" class="build-list"></div>
-    </section>
-
-    <!-- 建筑详情与派工侧边面板 -->
-    <aside id="inspector-panel" class="inspector-panel hidden">
-      <div class="panel-header">
-        <div>
-          <h3 id="insp-title">摸鱼麦田 Lv.1</h3>
-          <div id="insp-sub" class="insp-sub">主属性：农耕 · 基础产出 16G</div>
+    <!-- 右上角：星露谷经典橡木时钟盒 + 紧凑功能栏 -->
+    <aside class="hud-tr">
+      <div class="stardew-clock" id="stardew-clock">
+        <div class="clock-top">
+          <span id="hud-date" class="clock-date">🌸 春 第1日 周一</span>
+          <span id="hud-weather" class="clock-weather" title="今日天气">☀️ 晴朗</span>
         </div>
-        <button class="px-btn px-btn-sm" id="btn-close-inspector">✕</button>
+        <div class="clock-mid">
+          <span id="hud-time" class="clock-time">6:00 AM</span>
+          <span id="hud-year" class="clock-year">第1年</span>
+          <button id="btn-speed-toggle" class="clock-chip" title="切换时间流速 (1x / 2x)">1x</button>
+        </div>
+        <div class="clock-gold-row">
+          <span class="coin-spin" aria-hidden="true"></span>
+          <span id="hud-gold" class="clock-gold">520</span>
+          <span class="clock-gold-unit">G</span>
+        </div>
+        <div class="clock-mat-row">
+          <span title="木材库存">🪵 <b id="hud-wood">0</b></span>
+          <span title="石料库存">🪨 <b id="hud-stone">0</b></span>
+          <span title="在岗打工人 / 编制上限">👷 <b id="hud-worker-count">1/5</b></span>
+        </div>
       </div>
-      <div id="insp-combos" class="insp-combos"></div>
-      <div class="insp-actions">
-        <button class="px-btn px-btn-gold" id="btn-upgrade-building">⬆️ 升级</button>
-        <button class="px-btn px-btn-danger" id="btn-demolish-building">🧨 拆除</button>
+
+      <!-- 核心双主按钮：招募酒馆(抽卡) + 名士派工 -->
+      <div class="hud-core-btns">
+        <button id="btn-open-gacha" class="oak-btn oak-btn-wax" title="打开招募酒馆拆包抽打工人 (G)">
+          <span class="btn-ico">🎴</span>
+          <span>抽打工人</span>
+        </button>
+        <button id="btn-open-roster" class="oak-btn oak-btn-amber" title="查看名士派工与全图鉴 (R)">
+          <span class="btn-ico">👥</span>
+          <span>派工图鉴</span>
+          <span id="roster-badge" class="mini-badge">1/5</span>
+        </button>
       </div>
-      <div class="insp-section">
-        <div class="section-label">当前在岗打工人 (<span id="insp-slot-count">0/2</span>)</div>
-        <div id="insp-assigned-list" class="worker-mini-list"></div>
-      </div>
-      <div class="insp-section">
-        <div class="section-label">空闲待命打工人（点击派去干活）</div>
-        <div id="insp-idle-list" class="worker-mini-list"></div>
+
+      <!-- 紧凑图标工具行 -->
+      <div class="hud-icon-bar">
+        <button id="btn-open-backpack" class="oak-btn oak-btn-icon" title="庄园完整背包 27格 (B / I)">🎒</button>
+        <button id="btn-open-bundles" class="oak-btn oak-btn-icon" title="星谷收集龛与日志 (J)">📖</button>
+        <button id="btn-open-mail" class="oak-btn oak-btn-icon has-dot-wrap" title="庄园邮箱 (M)">
+          📬<span id="mail-unread-dot" class="unread-dot hidden"></span>
+        </button>
+        <button id="btn-toggle-pause" class="oak-btn oak-btn-icon" title="暂停/继续 (P)">⏸</button>
+        <button id="btn-toggle-mute" class="oak-btn oak-btn-icon" title="静音/取消静音">🔊</button>
+        <button id="btn-toggle-bgm" class="oak-btn oak-btn-icon" title="开关田园背景音乐">🎵</button>
+        <button id="btn-open-help" class="oak-btn oak-btn-icon" title="操作指南与玩法说明 (H)">❓</button>
       </div>
     </aside>
 
-    <!-- 底部主操作栏 -->
-    <nav class="hud-bottom">
-      <button class="px-btn px-btn-gacha" id="btn-open-gacha">
-        <img class="px-ico px-ico-lg" src="../../assets/manor/v2/ui/icon_gacha.png" alt="" />
-        <span>抽打工人</span>
-      </button>
-      <button class="px-btn px-btn-primary" id="btn-toggle-build">
-        <img class="px-ico" src="../../assets/manor/v2/ui/icon_build.png" alt="" />
-        <span>建造设施</span>
-      </button>
-      <button class="px-btn px-btn-green" id="btn-auto-assign">
-        <span class="btn-ico">⚡</span>
-        <span>一键上岗</span>
-      </button>
-      <button class="px-btn" id="btn-open-codex">
-        <img class="px-ico" src="../../assets/manor/v2/ui/icon_codex.png" alt="" />
-        <span>图鉴/分享码</span>
-      </button>
-      <button class="px-btn" id="btn-open-achievements">
-        <img class="px-ico" src="../../assets/manor/v2/ui/icon_trophy.png" alt="" />
-        <span>成就</span>
-        <span id="ach-badge" class="badge-dot hidden">0</span>
-      </button>
-    </nav>
+    <!-- 底部中央：新手欢迎条 + 交互提示 + 经典 9 格快捷栏 -->
+    <div class="hud-bottom-center">
+      <div id="welcome-hint" class="welcome-hint">
+        <span>🌾 <b>WASD</b> 移动 · <b>左键/空格</b> 耕种钓鱼 · <b>E/右键</b> 收获互动 · <b>1-9</b> 切工具 · <b>🎴 抽打工人</b> 壮大庄园！</span>
+        <button id="btn-dismiss-welcome" class="welcome-close" title="隐藏提示">✕</button>
+      </div>
+      <div id="context-hint" class="context-hint hidden"></div>
+      <div id="hotbar" class="stardew-hotbar" role="toolbar" aria-label="快捷工具栏"></div>
+    </div>
 
-    <!-- 抽卡室弹窗（选包 + 互动撕包 + 3D 全息翻牌） -->
-    <div id="gacha-modal" class="modal-backdrop hidden">
-      <div class="modal-box modal-gacha">
+    <!-- 悬浮物品提示卡（Hotbar / 背包悬停） -->
+    <div id="item-tooltip" class="item-tooltip hidden"></div>
+
+    <!-- 右下角：星露谷经典竖向体力条 -->
+    <div class="hud-energy" id="energy-widget" title="体力值（食用野果、作物或窑烤面包可恢复；回屋睡觉恢复满值）">
+      <div class="energy-cap">E</div>
+      <div class="energy-tube">
+        <div id="energy-fill" class="energy-fill" style="height: 100%"></div>
+      </div>
+      <div id="energy-label" class="energy-label">120/120</div>
+    </div>
+
+    <!-- 移动端触控虚拟手柄（仅 coarse pointer 触屏可见） -->
+    <div id="touch-controls" class="touch-controls" aria-hidden="true">
+      <div class="touch-dpad">
+        <button class="dpad-btn dpad-up" data-dir="up">▲</button>
+        <button class="dpad-btn dpad-left" data-dir="left">◀</button>
+        <button class="dpad-btn dpad-right" data-dir="right">▶</button>
+        <button class="dpad-btn dpad-down" data-dir="down">▼</button>
+      </div>
+      <div class="touch-actions">
+        <button id="touch-btn-use" class="touch-act-btn touch-act-primary">使用</button>
+        <button id="touch-btn-interact" class="touch-act-btn touch-act-secondary">互动</button>
+      </div>
+    </div>
+
+    <!-- 经典星露谷底部村民对话盒 -->
+    <div id="dialogue-overlay" class="dialogue-overlay hidden">
+      <div class="dialogue-box">
+        <div class="dialogue-portrait-col">
+          <div class="portrait-frame">
+            <img id="dlg-portrait" class="pixel-img" alt="村民头像" />
+          </div>
+          <div id="dlg-name" class="dlg-name">种子铺阿青</div>
+          <div id="dlg-role" class="dlg-role">杂货店主</div>
+          <div id="dlg-hearts" class="dlg-hearts">♡♡♡♡♡</div>
+        </div>
+        <div class="dialogue-body-col">
+          <div id="dlg-text" class="dlg-text"></div>
+          <div id="dlg-perk" class="dlg-perk"></div>
+          <div class="dlg-actions">
+            <button id="btn-dlg-gift" class="parch-btn parch-btn-gold">🎁 赠送手中物品</button>
+            <button id="btn-dlg-shop" class="parch-btn parch-btn-green hidden">🏪 打开店铺</button>
+            <button id="btn-dlg-close" class="parch-btn">继续 (ESC)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 居中羊皮纸+橡木弹窗容器（招募酒馆 / 名士派工 / 种子铺 / 木工铺 / 铁匠铺 / 收集日志 / 邮箱 / 帮助） -->
+    <div id="modal-backdrop" class="modal-backdrop hidden">
+      <div id="modal-shell" class="modal-shell" role="dialog" aria-modal="true">
         <div class="modal-header">
+          <div class="modal-title-wrap">
+            <h2 id="modal-title">星谷庄园</h2>
+            <p id="modal-subtitle" class="modal-subtitle"></p>
+          </div>
+          <div id="modal-header-extra" class="modal-header-extra"></div>
+          <button id="btn-modal-close" class="oak-btn oak-btn-icon modal-close-btn" title="关闭 (ESC)">✕</button>
+        </div>
+        <div id="modal-tabs" class="modal-tabs hidden"></div>
+        <div id="modal-body" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- 夜间星夜出货结算全屏弹窗 -->
+    <div id="overnight-overlay" class="overnight-overlay hidden">
+      <div class="overnight-stars" aria-hidden="true"></div>
+      <div class="overnight-card">
+        <div class="overnight-header">
+          <span class="overnight-moon">🌙</span>
           <div>
-            <h2>🎴 世界名人招募中心</h2>
-            <p class="modal-sub">招募跨时代 50 位世界名人来你的庄园打工，每位自带专属词条与名言吐槽</p>
-          </div>
-          <div class="modal-header-right">
-            <span class="stat-pill stat-gold">💰 <span id="gacha-gold" class="mono">0</span></span>
-            <button class="px-btn px-btn-sm" data-close-modal="gacha-modal">✕</button>
+            <h2 id="overnight-title">第 1 日 · 夜间账簿结算</h2>
+            <p id="overnight-sub">静谧的星谷夜色下，今日劳作与名士们的心血已悉数入账</p>
           </div>
         </div>
-
-        <!-- 阶段 1：选择卡包 -->
-        <div id="gacha-shop-stage" class="gacha-shop-stage">
-          <div id="pack-grid" class="pack-grid"></div>
-        </div>
-
-        <!-- 阶段 2：互动撕包舞台 -->
-        <div id="gacha-rip-stage" class="gacha-rip-stage hidden">
-          <div class="rip-hint">✂️ 按住撕口向右划开卡包，或直接点击撕开！</div>
-          <div id="booster-pack" class="booster-pack">
-            <div class="pack-top-flap" id="pack-top-flap">
-              <div class="tear-line">
-                <span class="tear-scissors">✂</span>
-                <span class="tear-progress-bar"><i id="tear-progress-fill"></i></span>
-              </div>
-            </div>
-            <div class="pack-body" id="pack-body">
-              <div class="pack-foil"></div>
-            </div>
-          </div>
-          <div class="rip-caption">
-            <span class="rip-pack-title" id="rip-pack-name">时空猎头包</span>
-            <span class="combo-chip" id="rip-pack-badge">保底 R+</span>
-          </div>
-          <button class="px-btn px-btn-sm" id="btn-quick-rip">⚡ 直接撕开</button>
-        </div>
-
-        <!-- 阶段 3：翻牌与全息闪卡展示 -->
-        <div id="gacha-reveal-stage" class="gacha-reveal-stage hidden">
-          <div id="reveal-cards" class="reveal-cards"></div>
-          <div class="reveal-actions">
-            <button class="px-btn px-btn-gold" id="btn-flip-all">✨ 一键全翻</button>
-            <button class="px-btn px-btn-green" id="btn-reveal-assign">⚡ 一键派去干活</button>
-            <button class="px-btn px-btn-primary" id="btn-pull-again">🎴 再抽一包</button>
-            <button class="px-btn" data-close-modal="gacha-modal">返回庄园</button>
-          </div>
+        <div id="overnight-breakdown" class="overnight-breakdown"></div>
+        <div id="overnight-notes" class="overnight-notes"></div>
+        <div class="overnight-footer">
+          <div id="overnight-forecast" class="overnight-forecast">明日天气预报：☀️ 晴朗</div>
+          <button id="btn-confirm-new-day" class="oak-btn oak-btn-wax overnight-btn">☀️ 开启新的一天</button>
         </div>
       </div>
     </div>
 
-    <!-- 打工人图鉴 & 分享码弹窗 -->
-    <div id="codex-modal" class="modal-backdrop hidden">
-      <div class="modal-box modal-codex">
-        <div class="modal-header">
-          <div>
-            <h2>📖 世界名人图鉴 (<span id="codex-count">0</span>)</h2>
-            <p class="modal-sub">输入名士档案码可查阅对应名士详细履历与推荐职业（需通过卡包招募入园）</p>
-          </div>
-          <button class="px-btn px-btn-sm" data-close-modal="codex-modal">✕</button>
-        </div>
-        <div class="codex-toolbar">
-          <div class="filter-pills" id="codex-filters">
-            <button class="px-btn px-btn-sm active" data-rarity="ALL">全部</button>
-            <button class="px-btn px-btn-sm" data-rarity="UR">UR</button>
-            <button class="px-btn px-btn-sm" data-rarity="SSR">SSR</button>
-            <button class="px-btn px-btn-sm" data-rarity="SR">SR</button>
-            <button class="px-btn px-btn-sm" data-rarity="R">R</button>
-            <button class="px-btn px-btn-sm" data-rarity="N">N</button>
-          </div>
-          <div class="share-import">
-            <input id="share-code-input" type="text" placeholder="输入分享码，如 MW-41-1S" />
-            <button class="px-btn px-btn-sm px-btn-gold" id="btn-import-code">🔍 召唤/预览</button>
-          </div>
-        </div>
-        <div id="codex-grid" class="codex-grid"></div>
-      </div>
-    </div>
-
-    <!-- 成就 & 相性手册弹窗 -->
-    <div id="ach-modal" class="modal-backdrop hidden">
-      <div class="modal-box modal-ach">
-        <div class="modal-header">
-          <h2>🏆 庄园成就 & 相性辞典</h2>
-          <button class="px-btn px-btn-sm" data-close-modal="ach-modal">✕</button>
-        </div>
-        <div class="ach-tabs" style="flex-wrap:wrap">
-          <button class="px-btn px-btn-sm active" data-tab="ach">🏆 成就奖励</button>
-          <button class="px-btn px-btn-sm" data-tab="combos">✨ 建筑相性表</button>
-          <button class="px-btn px-btn-sm px-btn-gold" id="btn-export-poster">📸 生成战报图</button>
-          <button class="px-btn px-btn-sm" id="btn-export-save" title="复制存档码备份">📤 导出存档</button>
-          <button class="px-btn px-btn-sm" id="btn-import-save" title="粘贴存档码还原">📥 导入存档</button>
-          <button class="px-btn px-btn-sm px-btn-danger" id="btn-reset-save" style="margin-left:auto">🗑️ 重置</button>
-        </div>
-        <div id="ach-list" class="ach-list"></div>
-        <div id="combo-list" class="ach-list hidden"></div>
-      </div>
-    </div>
-
-    <!-- 年度庄园评选弹窗 -->
-    <div id="award-modal" class="modal-backdrop hidden">
-      <div class="modal-box modal-award">
-        <div class="award-trophy">🏆</div>
-        <h2 id="award-title">第 1 年度庄园评选结果</h2>
-        <div id="award-rank" class="award-rank">新锐草台庄园</div>
-        <div id="award-detail" class="award-detail">综合评分 520 · 荣获奖金 +500G！</div>
-        <button class="px-btn px-btn-gold" data-close-modal="award-modal">收下奖金继续卷！</button>
-      </div>
-    </div>
-
-    <!-- 名人转职中心弹窗 -->
-    <div id="job-modal" class="modal-backdrop hidden">
-      <div class="modal-box modal-job">
-        <div class="modal-header">
-          <div>
-            <h2 id="job-modal-title">🎓 名人转职中心</h2>
-            <p id="job-modal-sub" class="modal-sub">练满 Lv.5 永久继承精通被动；不同名人对各职业自带专属增益/减益！</p>
-          </div>
-          <button class="px-btn px-btn-sm" data-close-modal="job-modal">✕</button>
-        </div>
-        <div id="job-worker-summary" class="job-worker-summary"></div>
-        <div class="section-label">📚 6 大基础职业（练满 Lv.5 永久继承被动）</div>
-        <div id="job-basic-grid" class="job-grid"></div>
-        <div class="section-label" style="margin-top:14px">👑 4 大高阶王牌职业（解锁后产出与转会身价暴涨！）</div>
-        <div id="job-adv-grid" class="job-grid"></div>
-      </div>
-    </div>
-
-    <!-- 庄园 5 星晋升弹窗 -->
-    <div id="rank-modal" class="modal-backdrop hidden">
-      <div class="modal-box modal-rank">
-        <div class="modal-header">
-          <div>
-            <h2>🏅 庄园星级晋升路线（1★ → 5★ 圣地）</h2>
-            <p class="modal-sub">提升庄园星级可永久获得全园产出光环与在岗容量扩容！</p>
-          </div>
-          <button class="px-btn px-btn-sm" data-close-modal="rank-modal">✕</button>
-        </div>
-        <div id="rank-list" class="ach-list"></div>
-      </div>
-    </div>
-
-    <!-- 世界历史大事件抉择弹窗 -->
-    <div id="event-modal" class="modal-backdrop hidden">
-      <div class="modal-box modal-award">
-        <div class="award-trophy">👑</div>
-        <h2 id="event-modal-title">远方国王高价挖角</h2>
-        <div id="event-modal-desc" class="award-detail"></div>
-        <div class="event-modal-actions">
-          <button id="btn-event-accept" class="px-btn px-btn-gold">💰 成交卖出</button>
-          <button id="btn-event-decline" class="px-btn">❤️ 婉拒留人</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 统一星露谷橡木风确认弹窗（彻底替换原生 confirm） -->
-    <div id="confirm-modal" class="modal-backdrop hidden">
-      <div class="modal-box modal-confirm">
-        <h3 id="confirm-title" style="margin:0 0 8px">确认操作</h3>
-        <p id="confirm-msg" style="margin:0 0 16px;font-size:13px;color:var(--brown-soft);line-height:1.5"></p>
-        <div style="display:flex;justify-content:flex-end;gap:10px">
-          <button id="btn-confirm-cancel" class="px-btn px-btn-sm">取消</button>
-          <button id="btn-confirm-ok" class="px-btn px-btn-sm px-btn-danger">确定</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 顶部消息提示条容器 -->
+    <!-- 顶部轻提示容器 -->
     <div id="toast-container" class="toast-container"></div>
 
     <script type="module" src="./main.js"></script>
