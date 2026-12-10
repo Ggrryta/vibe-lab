@@ -435,6 +435,26 @@ html, body {
   box-shadow: inset 0 1px 3px rgba(68, 35, 11, 0.2);
 }
 
+.ui-ico-gold {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  animation: coinBob 2.6s ease-in-out infinite;
+}
+
+.ui-ico-btn {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.ui-ico-sm {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
 .coin-spin {
   width: 14px;
   height: 14px;
@@ -952,6 +972,9 @@ html, body {
 .portrait-frame img {
   width: 90px;
   height: 90px;
+  object-fit: cover;
+  object-position: center top;
+  border-radius: 6px;
 }
 
 .dlg-name {
@@ -1177,7 +1200,7 @@ html, body {
 
 .pack-art-wrap {
   width: 112px;
-  height: 86px;
+  height: 148px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1185,9 +1208,11 @@ html, body {
 }
 
 .pack-art-wrap img {
-  width: 108px;
-  height: 82px;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 5px 8px rgba(48, 22, 8, 0.32));
 }
 
 .pack-name {
@@ -1249,8 +1274,11 @@ html, body {
 }
 
 .gacha-tear-envelope {
-  width: 160px;
-  height: 120px;
+  width: 144px;
+  height: 198px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 8px 18px rgba(245, 184, 46, 0.65));
   animation: envelopeShake 0.48s ease-in-out infinite;
 }
 
@@ -1289,11 +1317,30 @@ html, body {
 }
 
 .reveal-card.is-facedown {
-  background: linear-gradient(145deg, #8f4e22 0%, #5c2e12 100%);
+  background: linear-gradient(145deg, #6b3818 0%, #3d1d0a 100%);
   border-color: #d69d52;
   color: #fce8bf;
-  min-height: 224px;
+  min-height: 244px;
+  padding: 8px;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.reveal-card-back-wrap {
+  width: 126px;
+  height: 184px;
+  display: flex;
+  align-items: center;
   justify-content: center;
+}
+
+.reveal-card-back-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  border-radius: 6px;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.4));
 }
 
 .reveal-card.is-facedown:hover {
@@ -1333,18 +1380,25 @@ html, body {
 }
 
 .reveal-portrait {
-  width: 72px;
-  height: 72px;
+  width: 78px;
+  height: 78px;
   margin: 7px 0 5px;
   border-radius: 9px;
-  border: 2px solid rgba(72, 38, 16, 0.45);
-  background: rgba(255, 255, 255, 0.5);
+  border: 2px solid rgba(72, 38, 16, 0.52);
+  background: rgba(255, 255, 255, 0.55);
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.reveal-portrait img { width: 64px; height: 64px; }
+.reveal-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  image-rendering: pixelated;
+}
 
 .reveal-name {
   font-size: 14px;
@@ -1451,13 +1505,20 @@ html, body {
   border-radius: 8px;
   border: 2px solid rgba(72, 38, 16, 0.45);
   background: #efe1c2;
+  overflow: hidden;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.worker-avatar img { width: 48px; height: 48px; }
+.worker-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  image-rendering: pixelated;
+}
 
 .worker-head {
   flex: 1;

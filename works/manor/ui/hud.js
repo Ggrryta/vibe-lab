@@ -193,12 +193,32 @@ export class ManorHUD {
 
   _packArtUrl(packId) {
     try {
-      return this.atlas && typeof this.atlas.getPackArtUrl === 'function'
+      const fromAtlas = this.atlas && typeof this.atlas.getPackArtUrl === 'function'
         ? this.atlas.getPackArtUrl(packId)
         : '';
+      if (fromAtlas) return fromAtlas;
     } catch {
-      return '';
+      // fall through to verified v2 pack PNGs
     }
+    const fallback = {
+      meadow_pack: '../../assets/manor/v2/packs/pack_market.png',
+      harvest_five_pack: '../../assets/manor/v2/packs/pack_headhunt.png',
+      artisan_seal_pack: '../../assets/manor/v2/packs/pack_crossover.png',
+      legend_crest_pack: '../../assets/manor/v2/packs/pack_legend.png',
+    };
+    return fallback[packId] || fallback.meadow_pack;
+  }
+
+  _cardBackUrl() {
+    try {
+      if (this.atlas && typeof this.atlas.getCardBackUrl === 'function') {
+        const u = this.atlas.getCardBackUrl();
+        if (u) return u;
+      }
+    } catch {
+      // fallback below
+    }
+    return '../../assets/manor/v2/packs/card_back.png';
   }
 
   // ==========================================================================
@@ -1001,6 +1021,7 @@ export class ManorHUD {
     else if (m === 'blacksmith') this._renderBlacksmith();
     else if (m === 'bundles') this._renderBundlesJournal();
     else if (m === 'mailbox') this._renderMailbox();
+    else if (m === 'backpack') this._renderBackpackModal();
   }
 
   // ==========================================================================
@@ -1182,11 +1203,16 @@ export class ManorHUD {
       const def = WORKER_MAP[r.workerId];
       const rar = RARITIES[r.rarity] || RARITIES.N;
       if (!opened) {
+        const backUrl = this._cardBackUrl();
         return `
-          <div class="reveal-card is-facedown" data-flip-idx="${idx}" style="border-color:${rar.border}">
-            <div style="font-size:32px;margin-bottom:8px">✉️</div>
-            <div class="rarity-pill" style="background:${rar.color}">${r.rarity} · ${rar.label}</div>
-            <div style="margin-top:10px;font-size:12px">点击翻开名士</div>
+          <div class="reveal-card is-facedown" data-flip-idx="${idx}" style="border-color:${rar.border};box-shadow:0 0 14px ${rar.glow}">
+            <div class="reveal-card-back-wrap">
+              <img class="pixel-img reveal-card-back-img" src="${backUrl}" alt="名士卡背" />
+            </div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <span class="rarity-pill" style="background:${rar.color}">${r.rarity}</span>
+              <span style="font-size:11.5px;font-weight:700">点击翻开</span>
+            </div>
           </div>
         `;
       }

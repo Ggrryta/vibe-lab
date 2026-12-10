@@ -158,6 +158,14 @@ export class WorldRenderer {
     this._lightSources = [];
     this._treeAlpha = new Map();
     this._lastSeason = null;
+    this._assetsVersion = 0;
+
+    // React cleanly when real 16-bit PNG sheets finish async loading
+    if (this.atlas && typeof this.atlas.onReady === 'function') {
+      this.atlas.onReady(() => {
+        this._assetsVersion++;
+      });
+    }
 
     // Cached offscreen lighting buffer & pre-baked radial light stamps
     this._lightCanvas = document.createElement('canvas');
@@ -441,7 +449,36 @@ export class WorldRenderer {
     const variant = map.variant;
     const soil = map.soil || {};
     const isRainy = weather === 'rain' || weather === 'storm';
+    const pal = SEASON_PALETTES[season] || SEASON_PALETTES.spring;
 
+    // 1. Seamless 128x128 world-aligned seasonal grass meadow base (zero boxy grid seams!)
+    const grassImg = typeof this.atlas.getGrassImage === 'function'
+      ? this.atlas.getGrassImage(season)
+      : null;
+    if (grassImg) {
+      const gx0 = Math.floor((minTx * TILE) / 128) * 128;
+      const gy0 = Math.floor((minTy * TILE) / 128) * 128;
+      const gx1 = (maxTx + 1) * TILE;
+      const gy1 = (maxTy + 1) * TILE;
+      for (let gy = gy0; gy < gy1; gy += 128) {
+        for (let gx = gx0; gx < gx1; gx += 128) {
+          ctx.drawImage(grassImg, gx, gy, 128, 128);
+        }
+      }
+    }
+
+    const isLandTile = (x, y) => {
+      if (!inBounds(x, y)) return false;
+      const t = ground[y]?.[x];
+      return t !== TILE_TYPE.WATER && t !== TILE_TYPE.BRIDGE && t !== TILE_TYPE.PIER;
+    };
+    const isGrassTile = (x, y) => {
+      if (!inBounds(x, y)) return false;
+      const t = ground[y]?.[x];
+      return t === TILE_TYPE.GRASS || t === TILE_TYPE.FLOWERS;
+    };
+
+    // 2. Non-grass terrain, tilled/watered soil, organic shorelines & warm borders
     for (let ty = minTy; ty <= maxTy; ty++) {
       const gRow = ground[ty];
       const vRow = variant[ty];
@@ -458,10 +495,83 @@ export class WorldRenderer {
           ? { tilled: true, watered: !!sEntry.watered }
           : null;
 
-        this.atlas.drawTile(ctx, tileType, px, py, v, season, animTime, soilState);
+        // Skip redundant per-tile grass draw when seamless 128x128 grass PNG already covers it
+        if (!(grassImg && tileType === TILE_TYPE.GRASS && !soilState)) {
+          this.atlas.drawTile(ctx, tileType, px, py, v, season, animTime, soilState);
+        }
 
-        // Subtle pixel water shimmer glint on visible water tiles
+        // Warm crisp soil bed edge framing where tilled soil meets non-tilled ground
+        if (soilState) {
+          const rimCol = soilState.watered ? 'rgba(42, 22, 10, 0.52)' : 'rgba(92, 54, 24, 0.44)';
+          const hiCol = soilState.watered ? 'rgba(130, 82, 48, 0.34)' : 'rgba(224, 174, 114, 0.36)';
+          ctx.fillStyle = rimCol;
+          if (!soil[`${tx},${ty - 1}`]?.tilled) ctx.fillRect(px + 1, py, TILE - 2, 2);
+          if (!soil[`${tx},${ty + 1}`]?.tilled) ctx.fillRect(px + 1, py + TILE - 2, TILE - 2, 2);
+          if (!soil[`${tx - 1},${ty}`]?.tilled) ctx.fillRect(px, py + 1, 2, TILE - 2);
+          if (!soil[`${tx + 1},${ty}`]?.tilled) ctx.fillRect(px + TILE - 2, py + 1, 2, TILE - 2);
+          ctx.fillStyle = hiCol;
+          if (!soil[`${tx},${ty - 1}`]?.tilled) ctx.fillRect(px + 2, py + 2, TILE - 4, 1);
+        }
+
+        // Organic earthy edge softening where dirt / path meets seamless grass meadow
+        if (!soilState && (tileType === TILE_TYPE.DIRT || tileType === TILE_TYPE.PATH)) {
+          const tuft = pal.grass[1];
+          const edgeShade = 'rgba(72, 46, 22, 0.22)';
+          if (isGrassTile(tx, ty - 1)) {
+            ctx.fillStyle = edgeShade;
+            ctx.fillRect(px, py, TILE, 2);
+            ctx.fillStyle = tuft;
+            ctx.fillRect(px + 4, py, 5, 2);
+            ctx.fillRect(px + 18, py, 7, 2);
+          }
+          if (isGrassTile(tx, ty + 1)) {
+            ctx.fillStyle = tuft;
+            ctx.fillRect(px + 7, py + TILE - 2, 6, 2);
+            ctx.fillRect(px + 21, py + TILE - 2, 5, 2);
+          }
+          if (isGrassTile(tx - 1, ty)) {
+            ctx.fillStyle = tuft;
+            ctx.fillRect(px, py + 6, 2, 6);
+            ctx.fillRect(px, py + 19, 2, 5);
+          }
+          if (isGrassTile(tx + 1, ty)) {
+            ctx.fillStyle = tuft;
+            ctx.fillRect(px + TILE - 2, py + 8, 2, 5);
+            ctx.fillRect(px + TILE - 2, py + 21, 2, 6);
+          }
+        }
+
+        // Stardew shoreline bank + animated foam edges & sunlit shimmer on water tiles
         if (tileType === TILE_TYPE.WATER) {
+          const foamWave = Math.round(Math.sin(animTime * 2.6 + tx * 0.8 + ty * 0.6));
+          if (isLandTile(tx, ty - 1)) {
+            // Warm earthen bank & overhanging grass lip on north shore
+            ctx.fillStyle = '#6b4728';
+            ctx.fillRect(px, py, TILE, 4);
+            ctx.fillStyle = pal.grass[2];
+            ctx.fillRect(px, py, TILE, 2);
+            ctx.fillStyle = 'rgba(225, 248, 255, 0.45)';
+            ctx.fillRect(px + 3, py + 5 + (foamWave > 0 ? 1 : 0), TILE - 6, 1);
+          }
+          if (isLandTile(tx, ty + 1)) {
+            ctx.fillStyle = 'rgba(92, 62, 34, 0.55)';
+            ctx.fillRect(px, py + TILE - 2, TILE, 2);
+            ctx.fillStyle = 'rgba(225, 248, 255, 0.36)';
+            ctx.fillRect(px + 4, py + TILE - 4 + (foamWave < 0 ? 1 : 0), TILE - 8, 1);
+          }
+          if (isLandTile(tx - 1, ty)) {
+            ctx.fillStyle = 'rgba(92, 62, 34, 0.55)';
+            ctx.fillRect(px, py, 2, TILE);
+            ctx.fillStyle = 'rgba(225, 248, 255, 0.38)';
+            ctx.fillRect(px + 3, py + 4, 1, TILE - 8);
+          }
+          if (isLandTile(tx + 1, ty)) {
+            ctx.fillStyle = 'rgba(92, 62, 34, 0.55)';
+            ctx.fillRect(px + TILE - 2, py, 2, TILE);
+            ctx.fillStyle = 'rgba(225, 248, 255, 0.38)';
+            ctx.fillRect(px + TILE - 4, py + 4, 1, TILE - 8);
+          }
+
           const phase = (animTime * 1.4 + tx * 0.9 + ty * 1.3) % 3.4;
           if (phase < 0.7) {
             const gx = px + 6 + ((tx * 7 + ty * 13) % 16);
@@ -968,10 +1078,10 @@ export class WorldRenderer {
             ctx.fillRect(bx - 1, by - 2, 2, 2);
           }
 
-          // Subtle wooden sign nameplate floating cleanly above roof peak (-28px overhang)
+          // Subtle wooden sign nameplate floating cleanly above real 16-bit PNG roof peak
           if (s.name && (isHovered || distPlayer < 4.2)) {
             const label = s.type === 'recruitment_tavern' ? `🎴 ${s.name}` : s.name;
-            const roofOff = s.type === 'mailbox' || s.type === 'shipping_bin' ? -14 : -30;
+            const roofOff = s.type === 'mailbox' || s.type === 'shipping_bin' ? -14 : -38;
             this._drawMicroPill(
               ctx,
               px + (s.w * TILE) * 0.5,
@@ -1010,15 +1120,15 @@ export class WorldRenderer {
 
           if (b.processing && b.processing.totalMin > 0 && !b.readyItemId) {
             const frac = clamp(1 - b.processing.remainingMin / b.processing.totalMin, 0.05, 1);
-            this._drawMiniBar(ctx, px + (b.w * TILE) * 0.5 - 16, py - 24, 32, 4, frac, '#7be058');
+            this._drawMiniBar(ctx, px + (b.w * TILE) * 0.5 - 16, py - 28, 32, 4, frac, '#7be058');
           }
 
-          // Note: SpriteAtlas.drawBuilding renders the readyItemId parchment bubble at y - 34
+          // Note: SpriteAtlas.drawBuilding renders the readyItemId parchment bubble above the roof
           if (!b.readyItemId && def && (isHovered || distPlayer < 3.4)) {
             this._drawMicroPill(
               ctx,
               px + (b.w * TILE) * 0.5,
-              py - 30,
+              py - 36,
               def.name,
               'rgba(66, 39, 18, 0.84)',
               '#cfa063',
@@ -1049,11 +1159,11 @@ export class WorldRenderer {
           });
 
           if (a.hasProduce && def?.produceId) {
-            this._drawReadyBubble(ctx, ax, ay - (a.type === 'chicken' ? 34 : 46), def.produceId, animTime, ax * 0.1);
+            this._drawReadyBubble(ctx, ax, ay - (a.type === 'chicken' ? 28 : 38), def.produceId, animTime, ax * 0.1);
           } else if (!a.pettedToday && distPlayer < 2.6) {
             // Subtle floating pink heart cue inviting player to pet
             const bob = Math.sin(animTime * 5 + ax) * 1.5;
-            this._drawTinyHeart(ctx, ax, ay - (a.type === 'chicken' ? 30 : 42) + bob, '#ff8fa3');
+            this._drawTinyHeart(ctx, ax, ay - (a.type === 'chicken' ? 26 : 36) + bob, '#ff8fa3');
           }
         },
       });
@@ -1076,10 +1186,10 @@ export class WorldRenderer {
           // SpriteAtlas.drawCharacter renders soft shadow & 32x48 sprite anchored at cy - 44
           this.atlas.drawCharacter(ctx, spec, vx, vy, v.facing || 'down', v.walkFrame || 0, animTime, {});
 
-          // Subtle speech dot cue floating cleanly above head if not talked to today
+          // Subtle speech dot cue floating cleanly above real 34px sprite head if not talked to today
           if (!v.talkedToday && distPlayer < 4.0) {
             const bob = Math.sin(animTime * 5.2 + vx) * 1.5;
-            const by = Math.round(vy - 52 + bob);
+            const by = Math.round(vy - 42 + bob);
             drawPixelRoundRect(ctx, Math.round(vx - 8), by - 6, 16, 10, '#fff7e0', OUTLINE.warm, 2);
             ctx.fillStyle = '#7d4e29';
             ctx.fillRect(Math.round(vx - 4), by - 2, 2, 2);
@@ -1152,16 +1262,16 @@ export class WorldRenderer {
             this._drawMiniBar(ctx, wx - 10, wy + 15, 20, 3, stamRatio, stamRatio < 0.18 ? '#e85252' : '#f2b844');
           }
 
-          // Speech bubble OR cozy work / rest icon bubble cleanly above 44px hat top
+          // Speech bubble OR cozy work / rest icon bubble cleanly above 34px sprite hat top
           if (w.bubbleTimer > 0 && w.bubbleText) {
-            this._drawSpeechBubble(ctx, wx, wy - 49, w.bubbleText, w.bubbleTimer);
+            this._drawSpeechBubble(ctx, wx, wy - 42, w.bubbleText, w.bubbleTimer);
           } else if (w.aiState === 'resting') {
             const bob = Math.sin(animTime * 3.6 + wx) * 1.8;
-            this._drawCueBadge(ctx, wx, wy - 51 + bob, '☕', '#fff5e0', '#b87f42');
+            this._drawCueBadge(ctx, wx, wy - 44 + bob, '☕', '#fff5e0', '#b87f42');
           } else if (w.aiState === 'working') {
             const bob = Math.sin(animTime * 6 + wx) * 1.5;
             const icon = STATION_CUE[w.station] || '✨';
-            this._drawCueBadge(ctx, wx, wy - 51 + bob, icon, '#f7f3e3', rarityDef.border);
+            this._drawCueBadge(ctx, wx, wy - 44 + bob, icon, '#f7f3e3', rarityDef.border);
           }
         },
       });
@@ -1401,10 +1511,10 @@ export class WorldRenderer {
     ctx.fillStyle = '#ff9c9c';
     ctx.fillRect(bx - 1, by - 2, 1, 1);
 
-    // Stardew golden '!' bite alert cleanly above farmer's straw hat!
+    // Stardew golden '!' bite alert cleanly above farmer's 36px straw hat!
     if (fish.phase === 'bite' && state.player) {
       const ax = Math.round(state.player.x * TILE);
-      const ay = Math.round(state.player.y * TILE - 56 + Math.sin(animTime * 24) * 2);
+      const ay = Math.round(state.player.y * TILE - 46 + Math.sin(animTime * 24) * 2);
       drawPixelRoundRect(ctx, ax - 8, ay - 10, 16, 18, '#ffde59', OUTLINE.warm, 3);
       ctx.fillStyle = '#b52020';
       ctx.fillRect(ax - 1, ay - 6, 3, 7);

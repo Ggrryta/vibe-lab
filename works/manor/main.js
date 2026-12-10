@@ -25,6 +25,14 @@ sound.setWeather(engine.state.weather);
 const renderer = new WorldRenderer(canvas, engine, atlas);
 const hud = new ManorHUD(engine, renderer, atlas, sound);
 
+// Re-sync pixel item icons & open modals as soon as real PNG sprite sheets finish loading
+if (typeof atlas.onReady === 'function') {
+  atlas.onReady(() => {
+    hud._syncHotbar(true);
+    hud._rerenderCurrentModal();
+  });
+}
+
 // Ensure canvas fits viewport cleanly
 renderer.resize();
 renderer.centerOnPlayer(true);

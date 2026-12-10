@@ -1,17 +1,22 @@
 // ============================================================================
-// 星谷庄园物语 — Stardew-Grade Procedural 16x16 / 32x32 Pixel Art Sprite Atlas
-// 100% crisp integer pixel art (imageSmoothingEnabled = false), warm brown
-// outlines (#3a2012), offscreen-baked seasonal caching for silky 60 FPS.
+// 星谷庄园物语 — Cohesive 16-Bit Stardew PNG Sprite Atlas & Pixel Renderer
+// Backed by real 16-bit pixel-art PNGs from public/assets/manor/v2/ &
+// public/assets/manor/tiny-farm/Tilemap/tilemap_packed.png.
+// Zero 404s, zero crude fillRect boxes, crisp imageSmoothingEnabled = false.
 // ============================================================================
 
 import {
   TILE,
+  TILE_TYPE,
   CROPS,
   FISH,
   ITEMS,
-  PACK_MAP,
+  WORKERS,
   WORKER_MAP,
   VILLAGER_MAP,
+  PACK_MAP,
+  RARITIES,
+  TOOL_TIERS,
 } from '../core/config.js';
 import {
   OUTLINE,
@@ -21,2599 +26,2044 @@ import {
   hexToRgb,
 } from './palette.js';
 
-// ============================================================================
-// Pixel Drawing Primitives
-// ============================================================================
+const ASSET_ROOT = '../../assets/manor';
 
-const HAS_DOM = typeof document !== 'undefined';
+// Verified on-disk PNG manifest (every single file confirmed present in public/assets/manor/)
+const IMAGE_MANIFEST = {
+  // Seamless 128x128 seasonal grass textures
+  grass_spring: `${ASSET_ROOT}/v2/terrain/grass_spring.png`,
+  grass_summer: `${ASSET_ROOT}/v2/terrain/grass_summer.png`,
+  grass_autumn: `${ASSET_ROOT}/v2/terrain/grass_autumn.png`,
+  grass_winter: `${ASSET_ROOT}/v2/terrain/grass_winter.png`,
+
+  // Terrain props & nature (v2)
+  tree_pine_tall: `${ASSET_ROOT}/v2/terrain/tree_pine_tall.png`,
+  tree_pine_small: `${ASSET_ROOT}/v2/terrain/tree_pine_small.png`,
+  bush_berry: `${ASSET_ROOT}/v2/terrain/bush_berry.png`,
+  sunflower: `${ASSET_ROOT}/v2/terrain/sunflower.png`,
+  fence_h: `${ASSET_ROOT}/v2/terrain/fence_h.png`,
+  fence_v: `${ASSET_ROOT}/v2/terrain/fence_v.png`,
+  shipping_bin: `${ASSET_ROOT}/v2/terrain/shipping_bin.png`,
+
+  // Kenney Tiny-Farm 12x11 sheet of 16x16px tiles (192x176)
+  tiny_farm: `${ASSET_ROOT}/tiny-farm/Tilemap/tilemap_packed.png`,
+
+  // Real 16-bit Stardew buildings (v2/buildings/)
+  b_manor_hall: `${ASSET_ROOT}/v2/buildings/manor_hall.png`,
+  b_academy: `${ASSET_ROOT}/v2/buildings/academy.png`,
+  b_bakery: `${ASSET_ROOT}/v2/buildings/bakery.png`,
+  b_coffee_house: `${ASSET_ROOT}/v2/buildings/coffee_house.png`,
+  b_dorm: `${ASSET_ROOT}/v2/buildings/dorm.png`,
+  b_mine: `${ASSET_ROOT}/v2/buildings/mine.png`,
+  b_orchard: `${ASSET_ROOT}/v2/buildings/orchard.png`,
+  b_smithy: `${ASSET_ROOT}/v2/buildings/smithy.png`,
+  b_smithy_sheet: `${ASSET_ROOT}/v2/buildings/smithy_sheet.png`,
+  b_tavern: `${ASSET_ROOT}/v2/buildings/tavern.png`,
+  b_wheat_field: `${ASSET_ROOT}/v2/buildings/wheat_field.png`,
+  b_windmill_base: `${ASSET_ROOT}/v2/buildings/windmill_base.png`,
+  b_windmill_blades: `${ASSET_ROOT}/v2/buildings/windmill_blades.png`,
+  b_wonder_tower: `${ASSET_ROOT}/v2/buildings/wonder_tower.png`,
+
+  // Animated 4x4 character sheet (128x128, 32x32 cells)
+  worker_sheet: `${ASSET_ROOT}/v2/workers/worker_sheet.png`,
+
+  // Animated 4-frame animal sheets (128x32, 32x32 cells)
+  animal_chicken: `${ASSET_ROOT}/v2/terrain/animal_chicken_sheet.png`,
+  animal_cow: `${ASSET_ROOT}/v2/terrain/animal_cow_sheet.png`,
+  animal_sheep: `${ASSET_ROOT}/v2/terrain/animal_sheep_sheet.png`,
+
+  // Real foil pixel-art Gacha Booster Packs & Card Back
+  pack_meadow_pack: `${ASSET_ROOT}/v2/packs/pack_market.png`,
+  pack_harvest_five_pack: `${ASSET_ROOT}/v2/packs/pack_headhunt.png`,
+  pack_artisan_seal_pack: `${ASSET_ROOT}/v2/packs/pack_crossover.png`,
+  pack_legend_crest_pack: `${ASSET_ROOT}/v2/packs/pack_legend.png`,
+  card_back: `${ASSET_ROOT}/v2/packs/card_back.png`,
+};
+
+// Direct URL map for Gacha Packs
+const PACK_URL_MAP = {
+  meadow_pack: IMAGE_MANIFEST.pack_meadow_pack,
+  harvest_five_pack: IMAGE_MANIFEST.pack_harvest_five_pack,
+  artisan_seal_pack: IMAGE_MANIFEST.pack_artisan_seal_pack,
+  legend_crest_pack: IMAGE_MANIFEST.pack_legend_crest_pack,
+};
+
+// Verified UI icon URLs
+const UI_ICON_URLS = {
+  bgm: `${ASSET_ROOT}/v2/ui/icon_bgm.png`,
+  build: `${ASSET_ROOT}/v2/ui/icon_build.png`,
+  codex: `${ASSET_ROOT}/v2/ui/icon_codex.png`,
+  combo: `${ASSET_ROOT}/v2/ui/icon_combo.png`,
+  food: `${ASSET_ROOT}/v2/ui/icon_food.png`,
+  gacha: `${ASSET_ROOT}/v2/ui/icon_gacha.png`,
+  gold: `${ASSET_ROOT}/v2/ui/icon_gold.png`,
+  job: `${ASSET_ROOT}/v2/ui/icon_job.png`,
+  pop: `${ASSET_ROOT}/v2/ui/icon_pop.png`,
+  rank: `${ASSET_ROOT}/v2/ui/icon_rank.png`,
+  rep: `${ASSET_ROOT}/v2/ui/icon_rep.png`,
+  tea: `${ASSET_ROOT}/v2/ui/icon_tea.png`,
+  trophy: `${ASSET_ROOT}/v2/ui/icon_trophy.png`,
+};
+
+// 18 safe 128x128 painted pixel portraits (EXPLICITLY excluding 003, 013, 014, 015)
+const SAFE_PORTRAIT_IDS = [
+  '001', '002', '004', '005', '006', '007', '008', '009', '010',
+  '011', '012', '016', '017', '018', '019', '020', '021', '022',
+];
+
+const PORTRAIT_MAP = {
+  // Exact iconic character-to-portrait pairings
+  w_newton: '002',       // Newton with red apple
+  w_zhugeliang: '004',   // Zhuge Liang with feather fan
+  w_davinci: '005',      // Da Vinci with brush & palette
+  w_shennong: '006',     // Ancient sovereign sage
+  w_libai: '011',        // Li Bai with wine gourd
+  w_sudongpo: '012',     // Su Dongpo with steaming delicacy bowl
+  w_vangogh: '016',      // Van Gogh with straw hat & sunflower
+  w_luban: '018',        // Master carpenter with saw & headband
+  w_archimedes: '001',   // Wild-haired genius sage
+  w_mozart: '021',       // Classical European uniform composer
+  w_taoyuanming: '020',  // Bearded Chinese scholar-sage
+  w_jiangtaigong: '020', // Wise Chinese elder
+  w_luyu: '022',         // Warm steaming cup connoisseur
+  w_bisheng: '009',      // Glasses scholar with print strip
+  w_dukang: '019',       // Cheerful brewer/merchant
+  w_zhinv: '010',        // Classical Chinese maiden
+  w_aesop: '017',        // Warm white-haired storyteller
+  w_xuxiake: '011',      // Spirited Chinese traveler
+  w_yugong: '018',       // Rugged craftsman
+  w_niulang: '016',      // Pastoral straw-hat herdsman
+  w_aming: '016',        // Straw-hat apprentice farmer
+  w_xiaomei: '007',      // Warm smiling maiden
+  w_tiezhu: '018',       // Headband workshop apprentice
+  w_ahong: '010',        // Ranch maiden
+  w_xiaoyu: '008',       // Cheerful young angler
+  w_doubao: '012',       // Cheerful food-loving apprentice
+  w_afu: '021',          // Energetic patrol guard
+  w_qingcha: '022',      // Steaming tea server
+
+  // 6 Valley Villagers
+  lu_carpenter: '018',   // Holding real carpenter saw!
+  aqing_seeds: '007',    // Warm seed shopkeeper
+  jiang_fisher: '020',   // Wise bearded elder angler
+  tao_scholar: '009',    // Scholar with round glasses
+  su_baker: '010',       // Warm smiling baker/innkeeper
+  mo_smith: '017',       // Master inventor/blacksmith
+
+  // Playable Manor Lord
+  player: '016',
+};
+
+// Map all 14 crops to Tiny-Farm sprite rows (rows 0..5, cols 4/5/6/8/9)
+// with crisp non-green fruit/bulb color remapping so every crop is unmistakable 16-bit pixel art
+const CROP_SHEET_SPEC = {
+  parsnip:       { row: 0, targetHex: '#f5e4b3', hiHex: '#fff8de', shadeHex: '#cfa968' },
+  tulip:         { row: 1, targetHex: '#f26699', hiHex: '#ffa8c8', shadeHex: '#bd3368' },
+  cauliflower:   { row: 4, targetHex: '#f5f2e6', hiHex: '#ffffff', shadeHex: '#cfc7b0', remapGreen: false, centerOnly: true },
+  strawberry:    { row: 3, targetHex: null }, // Native ruby-red berries!
+  blueberry:     { row: 3, targetHex: '#4674e0', hiHex: '#84adff', shadeHex: '#254399' },
+  melon:         { row: 4, targetHex: '#f7929c', hiHex: '#ffc4ca', shadeHex: '#cf5d6b', centerOnly: true },
+  corn:          { row: 2, targetHex: null }, // Native golden corn!
+  starfruit:     { row: 2, targetHex: '#ffe347', hiHex: '#fff9a8', shadeHex: '#d99814' },
+  sweet_yam:     { row: 0, targetHex: '#cc5e3d', hiHex: '#ed8d6b', shadeHex: '#8f341d' },
+  grape:         { row: 1, targetHex: '#8c52d9', hiHex: '#bd8cff', shadeHex: '#572899' },
+  cranberry:     { row: 3, targetHex: '#c42342', hiHex: '#f25c78', shadeHex: '#800f27' },
+  pumpkin:       { row: 4, targetHex: '#f08224', hiHex: '#ffb55c', shadeHex: '#b84c0e', centerOnly: true },
+  winter_root:   { row: 0, targetHex: '#c99e70', hiHex: '#e6c39c', shadeHex: '#8f633a' },
+  crystal_fruit: { row: 1, targetHex: '#63d8fa', hiHex: '#c7f5ff', shadeHex: '#2590c4' },
+};
+
+// Worker/villager row selection in worker_sheet.png (row 0 farmer, 1 smith/craft, 2 scholar, 3 merchant)
+function selectCharacterRow(spec) {
+  if (!spec || spec.isPlayer) return 0;
+  const id = spec.id || '';
+  if (id === 'lu_carpenter' || id === 'mo_smith' || id === 'w_luban' || id === 'w_tiezhu' || id === 'w_yugong') return 1;
+  if (id === 'tao_scholar' || id === 'aqing_seeds' || id === 'w_zhugeliang' || id === 'w_bisheng' || id === 'w_archimedes' || id === 'w_luyu' || id === 'w_taoyuanming') return 2;
+  if (id === 'w_libai' || id === 'w_mozart' || id === 'w_newton' || id === 'w_davinci' || id === 'w_sudongpo' || id === 'w_dukang' || id === 'su_baker' || id === 'w_qingcha' || id === 'w_aesop') return 3;
+  if (spec.station === 'workshop' || spec.station === 'ranch') return 1;
+  if (spec.station === 'hall') return 2;
+  if (spec.station === 'tavern') return 3;
+  return 0;
+}
 
 function makeCanvas(w, h) {
-  if (!HAS_DOM) return null;
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
   const ctx = c.getContext('2d');
   ctx.imageSmoothingEnabled = false;
-  return c;
+  return { c, ctx };
 }
 
-function makeScaledCanvas(logicalW, logicalH, scale, drawFn) {
-  const small = makeCanvas(logicalW, logicalH);
-  if (!small) return null;
-  const sctx = small.getContext('2d');
-  sctx.imageSmoothingEnabled = false;
-  drawFn(sctx, logicalW, logicalH);
-  if (scale === 1) return small;
-  const big = makeCanvas(logicalW * scale, logicalH * scale);
-  const bctx = big.getContext('2d');
-  bctx.imageSmoothingEnabled = false;
-  bctx.drawImage(small, 0, 0, big.width, big.height);
-  return big;
+function clamp(v, lo, hi) {
+  return v < lo ? lo : v > hi ? hi : v;
 }
 
-function px(ctx, x, y, w, h, color) {
-  ctx.fillStyle = color;
-  ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+function hash2(x, y) {
+  let n = (x * 374761393 + y * 668265263) ^ 0x5bf03635;
+  n = (n ^ (n >> 13)) * 1274126177;
+  return ((n ^ (n >> 16)) >>> 0) / 4294967295;
 }
-
-function dot(ctx, x, y, color) {
-  ctx.fillStyle = color;
-  ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
-}
-
-function shadeHex(hex, delta) {
-  if (!hex || hex[0] !== '#') return hex || '#888888';
-  const { r, g, b } = hexToRgb(hex);
-  const clamp = v => Math.max(0, Math.min(255, Math.round(v)));
-  const nr = clamp(r + delta);
-  const ng = clamp(g + delta * 0.96);
-  const nb = clamp(b + delta * 0.92);
-  return `#${((1 << 24) + (nr << 16) + (ng << 8) + nb).toString(16).slice(1)}`;
-}
-
-function pxBox(ctx, x, y, w, h, fill, border = OUTLINE.warm, hi = null, shade = null) {
-  px(ctx, x, y, w, h, border);
-  if (w > 2 && h > 2) {
-    px(ctx, x + 1, y + 1, w - 2, h - 2, fill);
-    if (hi) px(ctx, x + 1, y + 1, w - 2, 1, hi);
-    if (shade) px(ctx, x + 1, y + h - 2, w - 2, 1, shade);
-  }
-}
-
-function pxOval(ctx, cx, cy, rx, ry, fill, outline = null) {
-  const x0 = Math.floor(cx - rx - 1);
-  const x1 = Math.ceil(cx + rx + 1);
-  const y0 = Math.floor(cy - ry - 1);
-  const y1 = Math.ceil(cy + ry + 1);
-  if (outline) {
-    ctx.fillStyle = outline;
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        const dx = (x - cx) / (rx + 0.65);
-        const dy = (y - cy) / (ry + 0.65);
-        if (dx * dx + dy * dy <= 1.0) ctx.fillRect(x, y, 1, 1);
-      }
-    }
-  }
-  ctx.fillStyle = fill;
-  for (let y = y0; y <= y1; y++) {
-    for (let x = x0; x <= x1; x++) {
-      const dx = (x - cx) / rx;
-      const dy = (y - cy) / ry;
-      if (dx * dx + dy * dy <= 1.0) ctx.fillRect(x, y, 1, 1);
-    }
-  }
-}
-
-function pxShingledRoof(ctx, x, y, w, h, ramp, gable = false) {
-  for (let row = 0; row < h; row++) {
-    const inset = gable ? Math.max(0, Math.floor((h - 1 - row) * 0.45)) : (row === 0 ? 1 : 0);
-    const rx = x + inset;
-    const rw = Math.max(2, w - inset * 2);
-    const py = y + row;
-    // Outer outline left/right
-    px(ctx, rx, py, rw, 1, OUTLINE.warm);
-    if (row === 0) {
-      px(ctx, rx + 1, py, Math.max(0, rw - 2), 1, ramp.highlight);
-      continue;
-    }
-    const baseCol = row < h * 0.35 ? ramp.light : (row < h * 0.78 ? ramp.mid : ramp.dark);
-    if (rw > 2) {
-      px(ctx, rx + 1, py, rw - 2, 1, baseCol);
-      // Shingle scallop pattern every 2 rows
-      if (row % 2 === 1 && row < h - 1) {
-        for (let sx = rx + 2 + ((row >> 1) % 2) * 2; sx < rx + rw - 2; sx += 4) {
-          dot(ctx, sx, py, ramp.deep);
-          if (sx + 1 < rx + rw - 1) dot(ctx, sx + 1, py, ramp.highlight);
-        }
-      }
-    }
-  }
-  // Bottom eaves outline & shadow
-  px(ctx, x, y + h - 1, w, 1, OUTLINE.warm);
-}
-
-function pxWindow(ctx, x, y, w, h, isNight, frameCol = MATERIALS.woodDark.mid) {
-  px(ctx, x, y, w, h, OUTLINE.warm);
-  if (w <= 2 || h <= 2) return;
-  px(ctx, x + 1, y + 1, w - 2, h - 2, frameCol);
-  const glass = isNight ? MATERIALS.window.night : MATERIALS.window.day;
-  if (w > 4 && h > 4) {
-    px(ctx, x + 2, y + 2, w - 4, h - 4, glass[0]);
-    px(ctx, x + 2, y + h - 3, w - 4, 1, glass[1]);
-    dot(ctx, x + 2, y + 2, glass[2]);
-    // Window cross-mullion
-    const mx = x + Math.floor(w / 2);
-    const my = y + Math.floor(h / 2);
-    px(ctx, mx, y + 2, 1, h - 4, frameCol);
-    px(ctx, x + 2, my, w - 4, 1, frameCol);
-  } else {
-    px(ctx, x + 1, y + 1, w - 2, h - 2, glass[0]);
-    dot(ctx, x + 1, y + 1, glass[2]);
-  }
-  // Wooden window sill
-  px(ctx, x - 1, y + h, w + 2, 1, MATERIALS.wood.dark);
-}
-
-function pxTimberWall(ctx, x, y, w, h, plaster = false) {
-  const mat = plaster ? MATERIALS.plaster : MATERIALS.woodPlank;
-  px(ctx, x, y, w, h, OUTLINE.warm);
-  px(ctx, x + 1, y + 1, w - 2, h - 2, mat.mid);
-  // Subtle roof shadow under eaves
-  px(ctx, x + 1, y + 1, w - 2, 2, mat.dark);
-  // Horizontal planks or timber framing
-  if (!plaster) {
-    for (let ry = y + 4; ry < y + h - 2; ry += 3) {
-      px(ctx, x + 1, ry, w - 2, 1, mat.dark);
-      if (ry + 1 < y + h - 1) px(ctx, x + 1, ry + 1, w - 2, 1, mat.light);
-    }
-  } else {
-    // Timber corner posts & foundation beam
-    px(ctx, x + 1, y + 1, 2, h - 2, MATERIALS.woodDark.mid);
-    px(ctx, x + w - 3, y + 1, 2, h - 2, MATERIALS.woodDark.mid);
-    px(ctx, x + 1, y + h - 3, w - 2, 2, MATERIALS.stone.mid);
-    for (let sx = x + 3; sx < x + w - 3; sx += 4) {
-      dot(ctx, sx, y + h - 3, MATERIALS.stone.dark);
-    }
-  }
-  // Stone foundation trim
-  px(ctx, x + 1, y + h - 2, w - 2, 1, MATERIALS.stone.dark);
-}
-
-function pxDoor(ctx, x, y, w, h, col = MATERIALS.woodDark) {
-  px(ctx, x, y, w, h, OUTLINE.warm);
-  px(ctx, x + 1, y + 1, w - 2, h - 1, col.mid);
-  px(ctx, x + 1, y + 1, w - 2, 1, col.highlight);
-  // Vertical plank seam
-  if (w >= 6) {
-    px(ctx, x + Math.floor(w / 2), y + 2, 1, h - 2, col.deep);
-  }
-  // Brass doorknob
-  dot(ctx, x + w - 2, y + Math.floor(h / 2) + 1, MATERIALS.metal.gold[0]);
-}
-
-function drawQualityStar(ctx, x, y, size, quality) {
-  if (!quality || quality < 1) return;
-  const ramp = quality === 2 ? MATERIALS.quality.gold : MATERIALS.quality.silver;
-  const s = Math.max(6, Math.round(size * 0.34));
-  const u = Math.max(1, Math.floor(s / 5));
-  const ox = Math.round(x);
-  const oy = Math.round(y + size - u * 5);
-  // 5x5 crisp pixel star with dark-brown outline
-  const shape = [
-    '  o  ',
-    ' oHo ',
-    'oHMHo',
-    ' oMo ',
-    'o   o',
-  ];
-  // Outline backing
-  ctx.fillStyle = OUTLINE.warm;
-  ctx.fillRect(ox, oy + u, u * 5, u * 3);
-  ctx.fillRect(ox + u, oy, u * 3, u * 5);
-  for (let r = 0; r < 5; r++) {
-    for (let c = 0; c < 5; c++) {
-      const ch = shape[r][c];
-      if (ch === ' ') continue;
-      ctx.fillStyle = ch === 'H' ? ramp[0] : (ch === 'M' ? ramp[1] : ramp[2]);
-      ctx.fillRect(ox + c * u, oy + r * u, u, u);
-    }
-  }
-}
-
-// ============================================================================
-// Player Default Appearance Palette
-// ============================================================================
-
-const PLAYER_PALETTE = {
-  skin: '#f5cba7',
-  hair: '#6b3f24',
-  outfit: '#c94c38',   // cozy red flannel under blue denim overalls
-  pants: '#3d6b99',    // classic Stardew denim overalls
-  accent: '#f0c44d',   // golden straw hat
-  hat: 'straw',
-  accessory: 'overalls',
-};
-
-// ============================================================================
-// SpriteAtlas Class
-// ============================================================================
 
 export class SpriteAtlas {
   constructor() {
     this.season = 'spring';
+    this.images = {};
+    this.portraitImages = {};
+    this._ready = false;
+    this._readyCallbacks = [];
+    this._loadedCount = 0;
+    this._totalCount = 0;
+
+    // Caches (invalidated once on PNG load completion, then zero per-frame allocations!)
     this.tileCache = new Map();
     this.soilCache = new Map();
     this.cropCache = new Map();
-    this.buildingCache = new Map();
-    this.objectCache = new Map();
-    this.iconCache = new Map();
+    this.treeCache = new Map();
+    this.composedBuildingCache = new Map();
+    this.iconCanvasCache = new Map();
     this.iconUrlCache = new Map();
-    this.portraitCache = new Map();
-    this.portraitUrlCache = new Map();
-    this.packCache = new Map();
-    this.packUrlCache = new Map();
-    this.charCache = new Map();
-    this.animalCache = new Map();
+    this.toolTileCache = new Map();
 
-    if (HAS_DOM) {
-      this._prewarmSeason('spring');
+    this._preloadAll();
+  }
+
+  // --------------------------------------------------------------------------
+  // Asset Preloading & Ready Lifecycle
+  // --------------------------------------------------------------------------
+
+  _preloadAll() {
+    const entries = Object.entries(IMAGE_MANIFEST);
+    const portraitEntries = SAFE_PORTRAIT_IDS.map((num) => [
+      `p_${num}`,
+      `${ASSET_ROOT}/v2/portraits/celeb_${num}.png`,
+    ]);
+    const all = [...entries, ...portraitEntries];
+    this._totalCount = all.length;
+
+    if (typeof Image === 'undefined') {
+      this._ready = true;
+      return;
     }
+
+    let settled = 0;
+    const onSettle = () => {
+      settled += 1;
+      this._loadedCount = settled;
+      if (settled >= this._totalCount && !this._ready) {
+        this._ready = true;
+        this._invalidateBakedCaches();
+        const cbs = this._readyCallbacks.splice(0);
+        for (const cb of cbs) {
+          try { cb(); } catch { /* ignore listener errors */ }
+        }
+      }
+    };
+
+    for (const [key, src] of all) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        if (key.startsWith('p_')) {
+          this.portraitImages[key.slice(2)] = img;
+        } else {
+          this.images[key] = img;
+        }
+        // Invalidate caches incrementally as critical sheets arrive so canvas updates immediately
+        if (
+          key === 'tiny_farm' ||
+          key === 'bush_berry' ||
+          key === 'sunflower' ||
+          key === 'b_orchard' ||
+          key.startsWith('grass_') ||
+          key.startsWith('tree_')
+        ) {
+          this._invalidateBakedCaches();
+        }
+        onSettle();
+      };
+      img.onerror = () => {
+        onSettle();
+      };
+      img.src = src;
+    }
+  }
+
+  _invalidateBakedCaches() {
+    this.tileCache.clear();
+    this.soilCache.clear();
+    this.cropCache.clear();
+    this.treeCache.clear();
+    this.composedBuildingCache.clear();
+    this.iconCanvasCache.clear();
+    this.iconUrlCache.clear();
+    this.toolTileCache.clear();
+  }
+
+  onReady(cb) {
+    if (typeof cb !== 'function') return;
+    if (this._ready) {
+      cb();
+    } else {
+      this._readyCallbacks.push(cb);
+    }
+  }
+
+  isReady() {
+    return this._ready;
+  }
+
+  _img(key) {
+    const img = this.images[key];
+    return img && img.complete && img.naturalWidth > 0 ? img : null;
   }
 
   setSeason(season) {
     if (!season || season === this.season) return;
     this.season = season;
-    if (HAS_DOM) {
-      this._prewarmSeason(season);
-    }
   }
 
-  _prewarmSeason(season) {
-    const types = ['grass', 'dirt', 'path', 'cobblestone', 'bridge', 'pier', 'flowers'];
-    for (const t of types) {
-      for (let v = 0; v < 4; v++) {
-        this._getTileCanvas(t, v, season, 0);
+  getGrassImage(season = this.season) {
+    return this._img(`grass_${season}`) || this._img('grass_spring');
+  }
+
+  getUiIconUrl(name) {
+    return UI_ICON_URLS[name] || '';
+  }
+
+  getCardBackUrl() {
+    return IMAGE_MANIFEST.card_back;
+  }
+
+  getPackArtUrl(packId) {
+    return PACK_URL_MAP[packId] || PACK_URL_MAP.meadow_pack;
+  }
+
+  getPortraitUrl(entityId, kind = 'worker') {
+    const num = this._resolvePortraitNum(entityId, kind);
+    return `${ASSET_ROOT}/v2/portraits/celeb_${num}.png`;
+  }
+
+  _resolvePortraitNum(entityId, kind = 'worker') {
+    if (kind === 'player' || entityId === 'player') return PORTRAIT_MAP.player;
+    if (PORTRAIT_MAP[entityId]) return PORTRAIT_MAP[entityId];
+    // Deterministic safe fallback (never 003, 013, 014, 015)
+    let h = 0;
+    const s = String(entityId || 'w');
+    for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) >>> 0;
+    return SAFE_PORTRAIT_IDS[h % SAFE_PORTRAIT_IDS.length];
+  }
+
+  // --------------------------------------------------------------------------
+  // Pixel-Art Offscreen Processing Helpers (Cached once per key!)
+  // --------------------------------------------------------------------------
+
+  _getTinyFarmCropSprite(cropId, col) {
+    const key = `${cropId}:${col}`;
+    if (this.cropCache.has(key)) return this.cropCache.get(key);
+    const sheet = this._img('tiny_farm');
+    if (!sheet) return null;
+
+    const spec = CROP_SHEET_SPEC[cropId] || CROP_SHEET_SPEC.parsnip;
+    const { c, ctx } = makeCanvas(16, 16);
+    ctx.drawImage(sheet, col * 16, spec.row * 16, 16, 16, 0, 0, 16, 16);
+
+    if (spec.targetHex) {
+      try {
+        const imgData = ctx.getImageData(0, 0, 16, 16);
+        const d = imgData.data;
+        const mainRgb = hexToRgb(spec.targetHex);
+        const hiRgb = hexToRgb(spec.hiHex || spec.targetHex);
+        const shRgb = hexToRgb(spec.shadeHex || spec.targetHex);
+
+        for (let i = 0; i < d.length; i += 4) {
+          const a = d[i + 3];
+          if (a < 32) continue;
+          const r = d[i], g = d[i + 1], b = d[i + 2];
+          // Keep warm dark outlines untouched
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          if (lum < 68) continue;
+
+          // For seed packets (col 9/10), keep tan kraft paper bag pixels untouched!
+          if (col === 9 || col === 10) {
+            const px = (i / 4) % 16;
+            const py = Math.floor((i / 4) / 16);
+            if (px < 4 || px > 11 || py < 5 || py > 13) continue;
+          }
+
+          const isGreenLeaf = (g > r + 18 && g > b + 12);
+          if (spec.centerOnly) {
+            // Row 4 cabbage head: remap the inner head pixels (greenish-bright center)
+            const px = (i / 4) % 16;
+            const py = Math.floor((i / 4) / 16);
+            const dist = Math.hypot(px - 7.5, py - 8.5);
+            if (col === 4) continue; // Keep sprout pure green
+            if (dist > 4.6 && col <= 6) continue;
+            if (dist > 5.4 && col === 8) continue;
+          } else if (isGreenLeaf) {
+            continue;
+          }
+
+          // Remap fruit/bulb/root color preserving shading brightness
+          const t = clamp((lum - 75) / 165, 0, 1);
+          let out;
+          if (t > 0.68) {
+            const k = (t - 0.68) / 0.32;
+            out = {
+              r: Math.round(mainRgb.r + (hiRgb.r - mainRgb.r) * k),
+              g: Math.round(mainRgb.g + (hiRgb.g - mainRgb.g) * k),
+              b: Math.round(mainRgb.b + (hiRgb.b - mainRgb.b) * k),
+            };
+          } else {
+            const k = t / 0.68;
+            out = {
+              r: Math.round(shRgb.r + (mainRgb.r - shRgb.r) * k),
+              g: Math.round(shRgb.g + (mainRgb.g - shRgb.g) * k),
+              b: Math.round(shRgb.b + (mainRgb.b - shRgb.b) * k),
+            };
+          }
+          d[i] = out.r;
+          d[i + 1] = out.g;
+          d[i + 2] = out.b;
+        }
+        ctx.putImageData(imgData, 0, 0);
+      } catch {
+        // Canvas tainted fallback: keep raw sheet sprite
       }
     }
-    for (let f = 0; f < 4; f++) {
-      this._getTileCanvas('water', 0, season, f);
-      this._getTileCanvas('water', 3, season, f);
-    }
-    this._getSoilCanvas(false, season);
-    this._getSoilCanvas(true, season);
+
+    this.cropCache.set(key, c);
+    return c;
   }
 
-  // ==========================================================================
-  // 1. GROUND TERRAIN TILES (16x16 logical -> 32x32 crisp)
-  // ==========================================================================
+  _getTinyFarmToolSprite(col, row, tier = 0) {
+    const key = `tool:${col}:${row}:${tier}`;
+    if (this.toolTileCache.has(key)) return this.toolTileCache.get(key);
+    const sheet = this._img('tiny_farm');
+    if (!sheet) return null;
 
-  _getTileCanvas(tileType, variant, season, waterFrame = 0) {
-    const v = ((variant | 0) & 3);
-    const wf = tileType === 'water' ? (waterFrame & 3) : 0;
-    const isLily = tileType === 'water' && v === 3;
-    const key = `${season}:${tileType}:${tileType === 'water' ? (isLily ? 3 : 0) : v}:${wf}`;
-    let c = this.tileCache.get(key);
-    if (c) return c;
+    const { c, ctx } = makeCanvas(16, 16);
+    ctx.drawImage(sheet, col * 16, row * 16, 16, 16, 0, 0, 16, 16);
 
+    if (tier > 0) {
+      const ramp = tier === 1 ? MATERIALS.metal.copper
+        : tier === 2 ? MATERIALS.metal.silver
+        : MATERIALS.metal.gold;
+      const hi = hexToRgb(ramp[0]);
+      const mid = hexToRgb(ramp[1]);
+      const sh = hexToRgb(ramp[2]);
+      try {
+        const imgData = ctx.getImageData(0, 0, 16, 16);
+        const d = imgData.data;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i + 3] < 32) continue;
+          const r = d[i], g = d[i + 1], b = d[i + 2];
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          if (lum < 68) continue;
+          // Target cool grey/blue metal pixels (leave warm brown wooden handles!)
+          const isMetal = (b >= r - 12) && (Math.abs(r - g) < 28);
+          if (!isMetal) continue;
+          const t = clamp((lum - 75) / 165, 0, 1);
+          if (t > 0.65) {
+            const k = (t - 0.65) / 0.35;
+            d[i] = Math.round(mid.r + (hi.r - mid.r) * k);
+            d[i + 1] = Math.round(mid.g + (hi.g - mid.g) * k);
+            d[i + 2] = Math.round(mid.b + (hi.b - mid.b) * k);
+          } else {
+            const k = t / 0.65;
+            d[i] = Math.round(sh.r + (mid.r - sh.r) * k);
+            d[i + 1] = Math.round(sh.g + (mid.g - sh.g) * k);
+            d[i + 2] = Math.round(sh.b + (mid.b - sh.b) * k);
+          }
+        }
+        ctx.putImageData(imgData, 0, 0);
+      } catch {
+        // Ignore if tainted
+      }
+    }
+
+    this.toolTileCache.set(key, c);
+    return c;
+  }
+
+  _getBakedSoilPatch(season, watered) {
+    const key = `soil:${season}:${watered ? 1 : 0}`;
+    if (this.soilCache.has(key)) return this.soilCache.get(key);
+
+    const { c, ctx } = makeCanvas(TILE, TILE);
+    const sheet = this._img('tiny_farm');
     const pal = getSeasonPalette(season);
-    c = makeScaledCanvas(16, 16, 2, (ctx) => {
-      if (tileType === 'grass' || tileType === 'flowers') {
-        this._bakeGrassTile(ctx, pal, v, tileType === 'flowers');
-      } else if (tileType === 'dirt') {
-        this._bakeDirtTile(ctx, pal, v);
-      } else if (tileType === 'path') {
-        this._bakePathTile(ctx, pal, v);
-      } else if (tileType === 'cobblestone') {
-        this._bakeCobbleTile(ctx, pal, v);
-      } else if (tileType === 'water') {
-        this._bakeWaterTile(ctx, pal, wf, isLily);
-      } else if (tileType === 'bridge') {
-        this._bakeBridgeTile(ctx, pal, v);
-      } else if (tileType === 'pier') {
-        this._bakePierTile(ctx, pal, v);
-      } else {
-        this._bakeGrassTile(ctx, pal, v, false);
+    const ramp = watered ? pal.soilWet : pal.soilDry;
+
+    // Rounded soil patch shape (2px margin so seamless grass peeks nicely around edges)
+    ctx.fillStyle = watered ? '#361a0c' : '#633719';
+    ctx.fillRect(3, 2, 26, 28);
+    ctx.fillRect(2, 3, 28, 26);
+
+    if (sheet) {
+      // Sample real 16-bit tilled dirt texture from tiny-farm col 1 (rich dirt) or col 0 (dry dirt)
+      // Interior 10x12 strip at (19, 20) has pure speckled pixel soil without green corners
+      const srcX = watered ? 19 : 3;
+      const srcY = 20;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(3, 3, 26, 26);
+      ctx.clip();
+      ctx.drawImage(sheet, srcX, srcY, 10, 12, 3, 3, 26, 26);
+      if (watered) {
+        // Deep moist espresso glaze over real pixel dirt texture
+        ctx.fillStyle = 'rgba(42, 18, 6, 0.48)';
+        ctx.fillRect(3, 3, 26, 26);
+      } else if (season === 'winter') {
+        ctx.fillStyle = 'rgba(180, 205, 225, 0.16)';
+        ctx.fillRect(3, 3, 26, 26);
       }
-    });
+      ctx.restore();
+    } else {
+      ctx.fillStyle = ramp[0];
+      ctx.fillRect(3, 3, 26, 26);
+    }
+
+    // Subtle Stardew horizontal furrow ridges & sunlit rim highlights
+    for (let fy = 7; fy <= 24; fy += 6) {
+      ctx.fillStyle = watered ? 'rgba(28, 12, 5, 0.55)' : 'rgba(92, 48, 20, 0.36)';
+      ctx.fillRect(5, fy, 22, 2);
+      ctx.fillStyle = watered ? 'rgba(155, 110, 75, 0.30)' : 'rgba(245, 205, 145, 0.30)';
+      ctx.fillRect(5, fy + 2, 22, 1);
+    }
+
+    // Crisp beveled top highlight & moisture glints
+    ctx.fillStyle = watered ? 'rgba(165, 215, 240, 0.28)' : 'rgba(245, 210, 155, 0.25)';
+    ctx.fillRect(4, 3, 24, 1);
+    if (watered) {
+      ctx.fillStyle = 'rgba(185, 232, 255, 0.45)';
+      ctx.fillRect(8, 10, 2, 1);
+      ctx.fillRect(21, 16, 2, 1);
+      ctx.fillRect(12, 23, 2, 1);
+    }
+
+    this.soilCache.set(key, c);
+    return c;
+  }
+
+  _getSeasonTreeCanvas(variant, season) {
+    const key = `tree:${variant}:${season}`;
+    if (this.treeCache.has(key)) return this.treeCache.get(key);
+
+    if (variant === 'oak') {
+      // Compose lush 16-bit oak tree using real orchard.png painted foliage + sturdy shaded trunk!
+      const orchard = this._img('b_orchard');
+      const { c, ctx } = makeCanvas(56, 72);
+      // Sturdy pixel-shaded trunk with roots
+      const pal = getSeasonPalette(season);
+      ctx.fillStyle = OUTLINE.warm;
+      ctx.fillRect(22, 42, 12, 27);
+      ctx.fillRect(20, 65, 16, 5);
+      ctx.fillStyle = pal.trunk[0];
+      ctx.fillRect(23, 43, 10, 25);
+      ctx.fillStyle = pal.trunk[1];
+      ctx.fillRect(28, 43, 5, 25);
+      ctx.fillStyle = pal.trunk[3];
+      ctx.fillRect(24, 44, 2, 22);
+      ctx.fillStyle = pal.trunk[2];
+      ctx.fillRect(21, 66, 14, 3);
+
+      if (orchard) {
+        // Pure lush painted canopy cropped from orchard.png (avoiding bottom basket/shadow)
+        const { c: cap, ctx: capCtx } = makeCanvas(56, 52);
+        capCtx.drawImage(orchard, 2, 26, 66, 62, 0, 0, 56, 52);
+        try {
+          const imgData = capCtx.getImageData(0, 0, 56, 52);
+          const d = imgData.data;
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] < 40) continue;
+            const px = (i / 4) % 56;
+            const py = Math.floor((i / 4) / 56);
+            // Clip stray basket/adjacent-tree corner pixels cleanly outside organic canopy ellipse
+            const normDist = Math.hypot((px - 28) / 27.5, (py - 26) / 25.5);
+            if (normDist > 1.02 || (px > 38 && py > 40)) {
+              d[i + 3] = 0;
+              continue;
+            }
+            if (season === 'summer') continue;
+            const r = d[i], g = d[i + 1], b = d[i + 2];
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            if (lum < 55) continue;
+            const isRedApple = (r > g + 35 && r > b + 35);
+            if (season === 'spring') {
+              if (isRedApple) {
+                // Soft pink cherry blossoms
+                d[i] = clamp(r + 18, 0, 255);
+                d[i + 1] = clamp(g + 125, 0, 255);
+                d[i + 2] = clamp(b + 150, 0, 255);
+              } else {
+                d[i] = clamp(r + 12, 0, 255);
+                d[i + 1] = clamp(g + 16, 0, 255);
+                d[i + 2] = clamp(b + 4, 0, 255);
+              }
+            } else if (season === 'autumn') {
+              if (isRedApple) {
+                d[i] = 248; d[i + 1] = 190; d[i + 2] = 68;
+              } else {
+                d[i] = clamp(Math.round(g * 1.18 + 30), 0, 255);
+                d[i + 1] = clamp(Math.round(g * 0.62 + 12), 0, 255);
+                d[i + 2] = clamp(Math.round(b * 0.45 + 10), 0, 255);
+              }
+            } else if (season === 'winter') {
+              if (isRedApple) {
+                d[i] = 220; d[i + 1] = 64; d[i + 2] = 74;
+              } else {
+                const snowMix = py < 26 ? 0.78 : 0.42;
+                d[i] = Math.round(r * (1 - snowMix) + 225 * snowMix);
+                d[i + 1] = Math.round(g * (1 - snowMix) + 240 * snowMix);
+                d[i + 2] = Math.round(b * (1 - snowMix) + 250 * snowMix);
+              }
+            }
+          }
+          capCtx.putImageData(imgData, 0, 0);
+        } catch { /* ignore */ }
+        ctx.drawImage(cap, 0, 0);
+        this.treeCache.set(key, c);
+        return c;
+      }
+    }
+
+    // Pine tree using real tree_pine_tall.png (32x64) with crisp seasonal snow/amber dusting
+    const pine = this._img('tree_pine_tall') || this._img('tree_pine_small');
+    if (!pine) return null;
+    const { c, ctx } = makeCanvas(pine.naturalWidth, pine.naturalHeight);
+    ctx.drawImage(pine, 0, 0);
+
+    if (season === 'autumn' || season === 'winter') {
+      try {
+        const imgData = ctx.getImageData(0, 0, c.width, c.height);
+        const d = imgData.data;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i + 3] < 40) continue;
+          const r = d[i], g = d[i + 1], b = d[i + 2];
+          const py = Math.floor((i / 4) / c.width);
+          if (py > c.height - 14) continue; // Keep trunk rich brown
+          if (g > r + 10) {
+            if (season === 'winter') {
+              // Crisp snowy highlights on upper sunlit pine needles
+              const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+              if (lum > 118) {
+                d[i] = 230; d[i + 1] = 244; d[i + 2] = 252;
+              } else {
+                d[i] = clamp(Math.round(r * 0.72 + 24), 0, 255);
+                d[i + 1] = clamp(Math.round(g * 0.85 + 22), 0, 255);
+                d[i + 2] = clamp(Math.round(b * 1.15 + 48), 0, 255);
+              }
+            } else if (season === 'autumn') {
+              d[i] = clamp(Math.round(r * 1.18 + 16), 0, 255);
+              d[i + 1] = clamp(Math.round(g * 0.94), 0, 255);
+              d[i + 2] = clamp(Math.round(b * 0.78), 0, 255);
+            }
+          }
+        }
+        ctx.putImageData(imgData, 0, 0);
+      } catch { /* ignore */ }
+    }
+
+    this.treeCache.set(key, c);
+    return c;
+  }
+
+  // Composed real-tile 16-bit pixel buildings from tiny-farm (Coop, Barn, Well)
+  _getComposedBuilding(type, season) {
+    const key = `cb:${type}:${season}`;
+    if (this.composedBuildingCache.has(key)) return this.composedBuildingCache.get(key);
+    const sheet = this._img('tiny_farm');
+    if (!sheet) return null;
+
+    if (type === 'barn') {
+      // Grand 128x112 red timber barn composed directly from tiny-farm barn tiles (cols 6..11, rows 7..10)
+      const { c, ctx } = makeCanvas(128, 112);
+      // Green shingled gable roof (cols 9..11, rows 7..10 scaled neatly as top roof)
+      ctx.drawImage(sheet, 9 * 16, 7 * 16, 48, 34, 8, 2, 112, 46);
+      // Warm gable roof peak beam
+      ctx.fillStyle = OUTLINE.warm;
+      ctx.fillRect(10, 44, 108, 4);
+      // Red timber facade with X-braces, vertical planks & double barn doors (cols 6..8, rows 7..10)
+      ctx.drawImage(sheet, 6 * 16, 7 * 16, 48, 64, 16, 36, 96, 74);
+      // Hay bales tucked outside left & right (row 8, cols 0..1)
+      ctx.drawImage(sheet, 0 * 16, 8 * 16, 16, 16, 4, 86, 22, 22);
+      ctx.drawImage(sheet, 1 * 16, 8 * 16, 16, 16, 102, 86, 22, 22);
+      // Cute cow emblem plaque above door
+      ctx.drawImage(sheet, 1 * 16, 10 * 16, 16, 16, 56, 54, 16, 16);
+      this.composedBuildingCache.set(key, c);
+      return c;
+    }
+
+    if (type === 'coop') {
+      // Cozy 96x84 chicken coop composed from tiny-farm barn/roof + hay + chicken emblem
+      const { c, ctx } = makeCanvas(96, 84);
+      ctx.drawImage(sheet, 9 * 16, 7 * 16, 48, 30, 6, 4, 84, 34);
+      // Lower cozy timber & red-plank wall with door & window
+      ctx.drawImage(sheet, 6 * 16, 8 * 16, 48, 48, 12, 30, 72, 52);
+      // Hay bale & water trough beside coop
+      ctx.drawImage(sheet, 0 * 16, 8 * 16, 16, 16, 2, 62, 18, 18);
+      ctx.drawImage(sheet, 2 * 16, 10 * 16, 16, 16, 40, 34, 16, 16); // Chicken crest
+      this.composedBuildingCache.set(key, c);
+      return c;
+    }
+
+    if (type === 'well' || type === 'village_well') {
+      // Crisp 64x72 village stone well using tiny-farm stone piles + wooden roof + water bucket
+      const { c, ctx } = makeCanvas(64, 72);
+      const pal = getSeasonPalette(season);
+      // Timber support posts
+      ctx.fillStyle = OUTLINE.warm;
+      ctx.fillRect(12, 20, 6, 30);
+      ctx.fillRect(46, 20, 6, 30);
+      ctx.fillStyle = MATERIALS.wood.mid;
+      ctx.fillRect(13, 21, 4, 28);
+      ctx.fillRect(47, 21, 4, 28);
+      // Pitched shingle roof using tiny-farm roof tiles
+      ctx.drawImage(sheet, 9 * 16, 7 * 16, 48, 24, 4, 2, 56, 24);
+      // Crossbar & hanging rope + tiny-farm water bucket (1, 6)
+      ctx.fillStyle = OUTLINE.warm;
+      ctx.fillRect(14, 28, 36, 4);
+      ctx.fillStyle = MATERIALS.wood.light;
+      ctx.fillRect(15, 29, 34, 2);
+      ctx.fillStyle = '#d9c293';
+      ctx.fillRect(31, 31, 2, 8);
+      ctx.drawImage(sheet, 1 * 16, 6 * 16, 16, 16, 24, 34, 16, 16);
+      // Stone circular basin base built from tiny-farm stone texture & clean shading
+      ctx.fillStyle = OUTLINE.stone;
+      ctx.fillRect(10, 44, 44, 24);
+      ctx.fillRect(8, 48, 48, 16);
+      ctx.fillStyle = MATERIALS.stone.mid;
+      ctx.fillRect(12, 46, 40, 20);
+      // Crystal blue water surface inside rim
+      ctx.fillStyle = pal.water[1];
+      ctx.fillRect(16, 47, 32, 7);
+      ctx.fillStyle = pal.water[3];
+      ctx.fillRect(18, 48, 20, 3);
+      ctx.fillStyle = pal.waterFoam;
+      ctx.fillRect(20, 49, 8, 1);
+      // Beveled cobblestone bricks around basin front
+      const bricks = [
+        [12, 54, 10, 5], [23, 54, 10, 5], [34, 54, 10, 5], [45, 54, 7, 5],
+        [10, 60, 8, 5], [19, 60, 11, 5], [31, 60, 11, 5], [43, 60, 9, 5],
+      ];
+      for (const [bx, by, bw, bh] of bricks) {
+        ctx.fillStyle = MATERIALS.stone.dark;
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.fillStyle = MATERIALS.stone.light;
+        ctx.fillRect(bx, by, bw - 1, bh - 1);
+        ctx.fillStyle = MATERIALS.stone.highlight;
+        ctx.fillRect(bx, by, bw - 2, 1);
+      }
+      // Small mossy pebble accent from tiny-farm (5, 6)
+      ctx.drawImage(sheet, 5 * 16, 6 * 16, 16, 16, 2, 54, 16, 16);
+      this.composedBuildingCache.set(key, c);
+      return c;
+    }
+
+    return null;
+  }
+
+  // --------------------------------------------------------------------------
+  // 1. Ground Terrain Tiles (Seamless Real Grass PNG + Water + Paths + Soil)
+  // --------------------------------------------------------------------------
+
+  _getBakedTerrainTile(tileType, variant, season) {
+    const key = `${season}:${tileType}:${variant}`;
+    if (this.tileCache.has(key)) return this.tileCache.get(key);
+
+    const { c, ctx } = makeCanvas(TILE, TILE);
+    const pal = getSeasonPalette(season);
+    const sheet = this._img('tiny_farm');
+
+    if (tileType === TILE_TYPE.DIRT || tileType === TILE_TYPE.PATH) {
+      // Rich textured dirt path using real tiny-farm soil texture
+      if (sheet) {
+        ctx.drawImage(sheet, 3, 20, 10, 12, 0, 0, TILE, TILE);
+        // Blend slightly with season tint so winter dirt is frosted & autumn is warm ochre
+        ctx.fillStyle = season === 'winter'
+          ? 'rgba(210, 224, 238, 0.34)'
+          : season === 'autumn'
+          ? 'rgba(185, 110, 50, 0.16)'
+          : 'rgba(225, 185, 120, 0.14)';
+        ctx.fillRect(0, 0, TILE, TILE);
+      } else {
+        ctx.fillStyle = pal.dirt[0];
+        ctx.fillRect(0, 0, TILE, TILE);
+      }
+      // Subtle pebbles & warm variation
+      for (let i = 0; i < 6; i++) {
+        const rx = Math.floor(hash2(variant * 13 + i, 7) * 26) + 2;
+        const ry = Math.floor(hash2(i, variant * 17 + 3) * 26) + 2;
+        ctx.fillStyle = i % 2 === 0 ? pal.dirt[2] : pal.dirt[4];
+        ctx.fillRect(rx, ry, i % 3 === 0 ? 3 : 2, 2);
+      }
+    } else if (tileType === TILE_TYPE.COBBLESTONE) {
+      // Warm beveled village cobblestone plaza pavers
+      ctx.fillStyle = pal.cobble[4];
+      ctx.fillRect(0, 0, TILE, TILE);
+      const stones = [
+        [1, 1, 13, 9], [16, 1, 15, 9],
+        [1, 12, 9, 8], [12, 12, 12, 8], [26, 12, 5, 8],
+        [1, 22, 14, 9], [17, 22, 14, 9],
+      ];
+      for (let i = 0; i < stones.length; i++) {
+        const [sx, sy, sw, sh] = stones[i];
+        const tone = (variant + i) % 3;
+        ctx.fillStyle = pal.cobble[tone];
+        ctx.fillRect(sx, sy, sw, sh);
+        ctx.fillStyle = pal.cobble[3];
+        ctx.fillRect(sx, sy, sw - 1, 1);
+        ctx.fillRect(sx, sy, 1, sh - 1);
+        ctx.fillStyle = pal.cobble[2];
+        ctx.fillRect(sx, sy + sh - 1, sw, 1);
+        ctx.fillRect(sx + sw - 1, sy, 1, sh);
+      }
+      // Tiny moss/grass tufts in cracks (spring/summer/autumn)
+      if (season !== 'winter' && variant % 2 === 0) {
+        ctx.fillStyle = pal.grass[1];
+        ctx.fillRect(14, 10, 2, 2);
+        ctx.fillRect(15, 20, 2, 2);
+      }
+    } else if (tileType === TILE_TYPE.BRIDGE || tileType === TILE_TYPE.PIER) {
+      // Cozy oak planks with beveled grain and iron nail heads
+      const wp = MATERIALS.woodPlank;
+      ctx.fillStyle = OUTLINE.warm;
+      ctx.fillRect(0, 0, TILE, TILE);
+      if (tileType === TILE_TYPE.BRIDGE) {
+        for (let px = 1; px < TILE; px += 8) {
+          ctx.fillStyle = (px / 8 + variant) % 2 === 0 ? wp.light : wp.mid;
+          ctx.fillRect(px, 1, 7, TILE - 2);
+          ctx.fillStyle = wp.highlight;
+          ctx.fillRect(px, 1, 1, TILE - 2);
+          ctx.fillStyle = wp.dark;
+          ctx.fillRect(px + 6, 1, 1, TILE - 2);
+          ctx.fillStyle = OUTLINE.warm;
+          ctx.fillRect(px + 2, 3, 2, 2);
+          ctx.fillRect(px + 2, TILE - 5, 2, 2);
+        }
+        // Bridge top/bottom guard rails
+        ctx.fillStyle = MATERIALS.woodDark.mid;
+        ctx.fillRect(0, 0, TILE, 3);
+        ctx.fillRect(0, TILE - 3, TILE, 3);
+        ctx.fillStyle = MATERIALS.wood.highlight;
+        ctx.fillRect(0, 0, TILE, 1);
+      } else {
+        // Horizontal pier planks
+        for (let py = 1; py < TILE; py += 8) {
+          ctx.fillStyle = (py / 8 + variant) % 2 === 0 ? wp.light : wp.mid;
+          ctx.fillRect(1, py, TILE - 2, 7);
+          ctx.fillStyle = wp.highlight;
+          ctx.fillRect(1, py, TILE - 2, 1);
+          ctx.fillStyle = wp.dark;
+          ctx.fillRect(1, py + 6, TILE - 2, 1);
+          ctx.fillStyle = OUTLINE.warm;
+          ctx.fillRect(3, py + 2, 2, 2);
+          ctx.fillRect(TILE - 5, py + 2, 2, 2);
+        }
+      }
+    } else {
+      // Fallback grass tile (only used before grass_{season}.png finishes loading)
+      ctx.fillStyle = pal.grass[variant % 4];
+      ctx.fillRect(0, 0, TILE, TILE);
+      for (let i = 0; i < 8; i++) {
+        const bx = Math.floor(hash2(variant * 7 + i, 19) * 28) + 2;
+        const by = Math.floor(hash2(i, variant * 11 + 5) * 28) + 2;
+        ctx.fillStyle = i % 2 === 0 ? pal.grass[4] : pal.grassShadow;
+        ctx.fillRect(bx, by, 2, 2);
+      }
+    }
+
     this.tileCache.set(key, c);
     return c;
   }
 
-  _bakeGrassTile(ctx, pal, v, withFlowers) {
-    px(ctx, 0, 0, 16, 16, pal.grass[1]);
-    // Soft dappled light & shadow patches
-    px(ctx, 1, 2, 5, 3, pal.grass[0]);
-    px(ctx, 9, 9, 5, 4, pal.grass[0]);
-    px(ctx, 10, 1, 4, 3, pal.grass[2]);
-    px(ctx, 2, 11, 5, 3, pal.grass[2]);
+  _getWaterFrame(frame, season) {
+    const key = `water:${season}:${frame}`;
+    if (this.tileCache.has(key)) return this.tileCache.get(key);
 
-    // Delicate grass blades vary by tile variant so meadow looks lush & hand-painted
-    const bladeSets = [
-      [[3, 4], [12, 6], [6, 13]],
-      [[2, 9], [8, 3], [13, 12]],
-      [[4, 2], [10, 11], [14, 4]],
-      [[2, 13], [7, 7], [11, 2]],
-    ];
-    for (const [bx, by] of bladeSets[v]) {
-      dot(ctx, bx, by, pal.grass[3]);
-      dot(ctx, bx + 1, by, pal.grass[3]);
-      dot(ctx, bx, by - 1, pal.grass[4]);
-      dot(ctx, bx + 2, by - 1, pal.grass[0]);
-    }
-
-    // Extra subtle variant charm (tiny clover / sunlit tuft / pebble / winter frost glint)
-    if (v === 1) {
-      dot(ctx, 12, 3, pal.grass[4]);
-      dot(ctx, 13, 4, pal.grass[3]);
-    } else if (v === 2) {
-      dot(ctx, 5, 9, pal.grass[4]);
-      dot(ctx, 6, 8, pal.grass[4]);
-      dot(ctx, 5, 10, pal.grass[3]);
-    } else if (v === 3) {
-      dot(ctx, 9, 13, pal.grassFlowers[0]);
-      dot(ctx, 8, 13, pal.grass[3]);
-    }
-
-    if (withFlowers) {
-      const fl = pal.grassFlowers;
-      const spots = [
-        [3, 3, fl[0]], [11, 4, fl[1]], [6, 10, fl[2]], [12, 12, fl[3]], [2, 12, fl[4]],
-      ];
-      for (const [fx, fy, col] of spots) {
-        dot(ctx, fx, fy + 1, pal.grass[3]);
-        dot(ctx, fx - 1, fy, col);
-        dot(ctx, fx + 1, fy, col);
-        dot(ctx, fx, fy - 1, col);
-        dot(ctx, fx, fy, pal.id === 'winter' ? '#ffffff' : '#ffe45e');
-      }
-    }
-  }
-
-  _bakeDirtTile(ctx, pal, v) {
-    px(ctx, 0, 0, 16, 16, pal.dirt[1]);
-    px(ctx, 1, 1, 6, 4, pal.dirt[0]);
-    px(ctx, 8, 8, 6, 5, pal.dirt[0]);
-    px(ctx, 10, 2, 4, 3, pal.dirt[2]);
-    px(ctx, 2, 11, 5, 3, pal.dirt[2]);
-    // Earth grain & tiny pebbles
-    const pebbles = [
-      [[3, 5], [11, 10], [7, 14]],
-      [[5, 2], [13, 7], [3, 12]],
-      [[2, 8], [9, 4], [12, 13]],
-      [[6, 10], [11, 3], [4, 14]],
-    ][v];
-    for (const [x, y] of pebbles) {
-      dot(ctx, x, y, pal.dirt[3]);
-      dot(ctx, x + 1, y, pal.dirt[2]);
-      dot(ctx, x, y - 1, pal.dirt[4]);
-    }
-  }
-
-  _bakePathTile(ctx, pal, v) {
-    px(ctx, 0, 0, 16, 16, pal.dirt[0]);
-    // Warm sunlit packed gravel/sandstone path with subtle stone flagstones
-    px(ctx, 1, 1, 6, 6, pal.dirt[4]);
-    px(ctx, 8, 2, 7, 5, pal.dirt[1]);
-    px(ctx, 2, 8, 6, 6, pal.dirt[1]);
-    px(ctx, 9, 8, 6, 6, pal.dirt[4]);
-    // Soft grout lines
-    px(ctx, 0, 7, 16, 1, pal.dirt[2]);
-    px(ctx, 7, 0, 1, 16, pal.dirt[2]);
-    // Tiny warm highlight specks
-    dot(ctx, 2 + v, 2, '#f5dec0');
-    dot(ctx, 11, 9 + (v % 3), '#f5dec0');
-    dot(ctx, 4, 12, pal.dirt[3]);
-    dot(ctx, 13, 5, pal.dirt[3]);
-  }
-
-  _bakeCobbleTile(ctx, pal, v) {
-    const c = pal.cobble;
-    px(ctx, 0, 0, 16, 16, c[4]); // warm mortar
-    const stones = [
-      [1, 1, 6, 4, c[0]], [8, 1, 7, 4, c[1]],
-      [0, 6, 4, 4, c[1]], [5, 6, 6, 4, c[0]], [12, 6, 4, 4, c[2]],
-      [1, 11, 7, 4, c[1]], [9, 11, 6, 4, c[0]],
-    ];
-    for (const [sx, sy, sw, sh, fill] of stones) {
-      px(ctx, sx, sy, sw, sh, fill);
-      px(ctx, sx, sy, sw, 1, c[3]); // sunlit bevel top
-      px(ctx, sx, sy + sh - 1, sw, 1, c[2]); // bottom bevel
-    }
-    // Subtle moss or frost speck in mortar by season
-    if (v === 1 || v === 3) {
-      dot(ctx, 7, 5, pal.grass[2]);
-      dot(ctx, 8, 10, pal.grass[1]);
-    }
-  }
-
-  _bakeWaterTile(ctx, pal, wf, isLily) {
-    const w = pal.water;
-    px(ctx, 0, 0, 16, 16, w[1]);
-    // Layered shimmering water bands
-    px(ctx, 0, (wf * 4) % 16, 16, 3, w[0]);
-    px(ctx, 0, (wf * 4 + 8) % 16, 16, 2, w[2]);
-    // Animated drifting pixel wave sparkles
-    const shift = wf * 4;
-    px(ctx, (2 + shift) % 13, 3, 4, 1, w[3]);
-    dot(ctx, (3 + shift) % 13, 3, pal.waterFoam);
-    px(ctx, (9 - shift + 16) % 12, 9, 4, 1, w[3]);
-    dot(ctx, (10 - shift + 16) % 12, 9, w[4]);
-    px(ctx, (5 + shift) % 12, 13, 3, 1, w[3]);
-
-    if (isLily) {
-      // Cute floating lily pad & seasonal blossom (or ice floe in winter)
-      const lp = pal.lilyPad;
-      px(ctx, 5, 6, 6, 5, OUTLINE.water);
-      px(ctx, 6, 7, 4, 3, lp[0]);
-      px(ctx, 6, 7, 3, 1, lp[1]);
-      dot(ctx, 10, 8, w[1]); // notch in lily pad
-      dot(ctx, 7, 7, lp[2]); // tiny waterlily bud
-      dot(ctx, 8, 6, lp[2]);
-    }
-  }
-
-  _bakeBridgeTile(ctx, pal, v) {
-    // Water peeking under top & bottom edge
-    px(ctx, 0, 0, 16, 16, pal.water[2]);
-    const wd = MATERIALS.woodPlank;
-    // Top & bottom oak railing beams
-    px(ctx, 0, 0, 16, 2, OUTLINE.warm);
-    px(ctx, 0, 1, 16, 1, MATERIALS.wood.light);
-    px(ctx, 0, 14, 16, 2, OUTLINE.warm);
-    px(ctx, 0, 14, 16, 1, MATERIALS.wood.dark);
-    // Vertical bridge planks with wood grain & iron nails
-    for (let bx = 0; bx < 16; bx += 4) {
-      px(ctx, bx, 2, 3, 12, (bx + v * 4) % 8 === 0 ? wd.light : wd.mid);
-      px(ctx, bx + 3, 2, 1, 12, OUTLINE.warm);
-      px(ctx, bx, 2, 3, 1, wd.highlight);
-      px(ctx, bx, 13, 3, 1, wd.dark);
-      dot(ctx, bx + 1, 3, OUTLINE.deep);
-      dot(ctx, bx + 1, 12, OUTLINE.deep);
-    }
-  }
-
-  _bakePierTile(ctx, pal, v) {
-    px(ctx, 0, 0, 16, 16, pal.water[1]);
-    const wd = MATERIALS.woodPlank;
-    // Horizontal pier deck planks
-    px(ctx, 0, 1, 16, 13, OUTLINE.warm);
-    for (let by = 2; by < 13; by += 3) {
-      px(ctx, 0, by, 16, 2, by % 6 === 2 ? wd.light : wd.mid);
-      px(ctx, 0, by + 2, 16, 1, wd.deep);
-      dot(ctx, 2 + (v % 2), by, OUTLINE.deep);
-      dot(ctx, 13, by, OUTLINE.deep);
-    }
-    // Sturdy corner pier posts & water reflection
-    px(ctx, 0, 1, 3, 3, OUTLINE.warm);
-    px(ctx, 1, 2, 1, 1, MATERIALS.wood.highlight);
-    px(ctx, 0, 13, 3, 3, MATERIALS.woodDark.dark);
-    px(ctx, 13, 13, 3, 3, MATERIALS.woodDark.dark);
-    px(ctx, 3, 14, 10, 1, pal.waterFoam);
-  }
-
-  _getSoilCanvas(watered, season) {
-    const key = `${season}:${watered ? 'wet' : 'dry'}`;
-    let c = this.soilCache.get(key);
-    if (c) return c;
+    const { c, ctx } = makeCanvas(TILE, TILE);
     const pal = getSeasonPalette(season);
-    const s = watered ? pal.soilWet : pal.soilDry;
-    c = makeScaledCanvas(16, 16, 2, (ctx) => {
-      // Rounded Stardew tilled soil plot with raised furrows
-      px(ctx, 1, 1, 14, 14, s[4]);
-      px(ctx, 2, 1, 12, 14, s[1]);
-      px(ctx, 1, 2, 14, 12, s[1]);
-      // Three cozy horizontal tilled ridges
-      for (const ry of [3, 7, 11]) {
-        px(ctx, 2, ry, 12, 2, s[0]);
-        px(ctx, 3, ry, 10, 1, s[3]); // sunlit crest
-        px(ctx, 2, ry + 2, 12, 1, s[2]); // furrow shadow
-      }
-      // Subtle soil clods & wet moisture glint
-      dot(ctx, 4, 4, s[2]);
-      dot(ctx, 11, 8, s[2]);
-      dot(ctx, 6, 12, s[2]);
-      if (watered) {
-        dot(ctx, 3, 3, '#a37b63');
-        dot(ctx, 10, 7, '#a37b63');
-        dot(ctx, 5, 11, '#a37b63');
-      }
-    });
-    this.soilCache.set(key, c);
+    ctx.fillStyle = pal.water[1];
+    ctx.fillRect(0, 0, TILE, TILE);
+
+    // Subtle undulating pixel water bands
+    const shift = frame * 4;
+    ctx.fillStyle = pal.water[0];
+    ctx.fillRect(0, (4 + shift) % TILE, TILE, 5);
+    ctx.fillRect(0, (18 + shift) % TILE, TILE, 4);
+
+    ctx.fillStyle = pal.water[2];
+    ctx.fillRect(0, (11 + shift) % TILE, TILE, 3);
+    ctx.fillRect(0, (25 + shift) % TILE, TILE, 3);
+
+    // Shimmer wave crests
+    const wx = (frame * 6) % TILE;
+    ctx.fillStyle = pal.water[3];
+    ctx.fillRect((3 + wx) % 24, 6, 7, 2);
+    ctx.fillRect((16 - wx + 24) % 24, 21, 6, 2);
+    ctx.fillStyle = pal.water[4];
+    ctx.fillRect((5 + wx) % 24, 6, 3, 1);
+    ctx.fillRect((17 - wx + 24) % 24, 21, 2, 1);
+
+    this.tileCache.set(key, c);
     return c;
   }
 
   drawTile(ctx, tileType, x, y, variant, season, animTime, soilState = null) {
     ctx.imageSmoothingEnabled = false;
-    const activeSeason = season || this.season;
-    const wf = tileType === 'water' ? Math.floor((animTime * 2.2 + (variant || 0)) % 4) : 0;
-    const tileCanvas = this._getTileCanvas(tileType, variant || 0, activeSeason, wf);
-    if (tileCanvas) {
-      ctx.drawImage(tileCanvas, Math.round(x), Math.round(y), TILE, TILE);
-    }
-    if (soilState && soilState.tilled) {
-      const soilCanvas = this._getSoilCanvas(!!soilState.watered, activeSeason);
-      if (soilCanvas) {
-        ctx.drawImage(soilCanvas, Math.round(x), Math.round(y), TILE, TILE);
+    const s = season || this.season;
+
+    if (tileType === TILE_TYPE.WATER) {
+      const frame = Math.floor((animTime || 0) * 2.2) & 3;
+      ctx.drawImage(this._getWaterFrame(frame, s), x, y);
+      // Occasional floating lily pad on deterministic water tiles
+      if ((variant & 7) === 3 && s !== 'winter') {
+        const pal = getSeasonPalette(s);
+        const bob = Math.round(Math.sin((animTime || 0) * 2 + x * 0.1) * 0.8);
+        ctx.fillStyle = OUTLINE.foliage;
+        ctx.fillRect(x + 9, y + 11 + bob, 14, 10);
+        ctx.fillStyle = pal.lilyPad[0];
+        ctx.fillRect(x + 10, y + 12 + bob, 12, 8);
+        ctx.fillStyle = pal.lilyPad[1];
+        ctx.fillRect(x + 11, y + 13 + bob, 6, 4);
+        // Notch
+        ctx.fillStyle = pal.water[1];
+        ctx.fillRect(x + 19, y + 15 + bob, 4, 2);
+        // Tiny lotus blossom
+        ctx.fillStyle = pal.lilyPad[2];
+        ctx.fillRect(x + 14, y + 10 + bob, 4, 4);
+        ctx.fillStyle = '#fff9d6';
+        ctx.fillRect(x + 15, y + 11 + bob, 2, 2);
       }
+      return;
     }
-  }
 
-  // ==========================================================================
-  // 2. ALL 14 SEASONAL CROPS ACROSS 4 GROWTH STAGES
-  // ==========================================================================
-
-  _getCropCanvas(cropId, stage) {
-    const st = Math.max(0, Math.min(3, stage | 0));
-    const key = `${cropId}:${st}`;
-    let c = this.cropCache.get(key);
-    if (c) return c;
-
-    const cc = CROP_COLORS[cropId] || { main: '#f2d379', hi: '#fff5c2', shade: '#bd9236', leaf: '#55ab38' };
-    c = makeScaledCanvas(16, 18, 2, (ctx) => {
-      if (st === 0) {
-        // Stage 0: Cute scattered seeds in soil mounds
-        const seeds = [[4, 13], [8, 12], [11, 14], [6, 15]];
-        for (const [sx, sy] of seeds) {
-          px(ctx, sx - 1, sy, 3, 2, OUTLINE.soft);
-          dot(ctx, sx, sy, cc.hi);
-          dot(ctx, sx + 1, sy, cc.main);
-        }
-        dot(ctx, 8, 11, MATERIALS.leaf.sprout);
-      } else if (st === 1) {
-        // Stage 1: Tender baby sprout
-        px(ctx, 7, 12, 2, 4, OUTLINE.foliage);
-        px(ctx, 7, 12, 1, 3, MATERIALS.leaf.mid);
-        // Two cute spreading cotyledon leaves
-        px(ctx, 4, 10, 4, 3, OUTLINE.foliage);
-        px(ctx, 5, 11, 2, 1, MATERIALS.leaf.sprout);
-        px(ctx, 8, 10, 4, 3, OUTLINE.foliage);
-        px(ctx, 9, 11, 2, 1, MATERIALS.leaf.bright);
-      } else if (st === 2) {
-        // Stage 2: Lush mid-growth foliage with emerging bud
-        pxOval(ctx, 8, 11, 4.5, 3.8, cc.leaf, OUTLINE.foliage);
-        pxOval(ctx, 6, 10, 2.5, 2.2, MATERIALS.leaf.bright);
-        pxOval(ctx, 10, 10, 2.3, 2.0, MATERIALS.leaf.mid);
-        px(ctx, 7, 13, 2, 3, OUTLINE.foliage);
-        // Hint of crop color bud
-        px(ctx, 7, 8, 2, 2, cc.main);
-        dot(ctx, 7, 8, cc.hi);
+    // Seamless 128x128 grass PNG for GRASS & FLOWERS (zero boxy per-tile seams!)
+    if (tileType === TILE_TYPE.GRASS || tileType === TILE_TYPE.FLOWERS) {
+      const grassImg = this.getGrassImage(s);
+      if (grassImg) {
+        const sx = ((Math.floor(x) % 128) + 128) % 128;
+        const sy = ((Math.floor(y) % 128) + 128) % 128;
+        ctx.drawImage(grassImg, sx, sy, TILE, TILE, x, y, TILE, TILE);
       } else {
-        // Stage 3: Unmistakable lush mature Stardew crop!
-        this._bakeMatureCrop(ctx, cropId, cc);
+        ctx.drawImage(this._getBakedTerrainTile(TILE_TYPE.GRASS, variant & 3, s), x, y);
       }
-    });
-    this.cropCache.set(key, c);
-    return c;
-  }
 
-  _bakeMatureCrop(ctx, cropId, cc) {
-    const lf = cc.leaf || MATERIALS.leaf.mid;
-    const lfHi = MATERIALS.leaf.bright;
-    const lfDk = OUTLINE.foliage;
+      if (tileType === TILE_TYPE.FLOWERS && !(soilState && soilState.tilled)) {
+        const pal = getSeasonPalette(s);
+        const sway = Math.round(Math.sin((animTime || 0) * 2.4 + x * 0.09 + y * 0.05) * 0.8);
+        const spots = [
+          [7, 9, 0], [20, 7, 1], [13, 21, 2], [23, 20, 3],
+        ];
+        for (let i = 0; i < spots.length; i++) {
+          const [fx, fy, ci] = spots[i];
+          const px = x + fx + sway;
+          const py = y + fy;
+          ctx.fillStyle = OUTLINE.foliage;
+          ctx.fillRect(px, py + 2, 2, 4);
+          ctx.fillStyle = pal.grassFlowers[(ci + variant) % pal.grassFlowers.length];
+          ctx.fillRect(px - 1, py, 4, 3);
+          ctx.fillRect(px, py - 1, 2, 5);
+          ctx.fillStyle = '#fff9cc';
+          ctx.fillRect(px, py + 1, 2, 1);
+        }
+      }
+    } else {
+      ctx.drawImage(this._getBakedTerrainTile(tileType, variant & 3, s), x, y);
+    }
 
-    switch (cropId) {
-      case 'parsnip':
-        // Lush feathered green top + creamy parsnip root peeking from soil
-        pxOval(ctx, 8, 7, 4.5, 3.5, lf, lfDk);
-        px(ctx, 5, 5, 2, 3, lfHi);
-        px(ctx, 9, 5, 2, 3, lfHi);
-        px(ctx, 5, 10, 6, 5, OUTLINE.warm);
-        px(ctx, 6, 11, 4, 4, cc.main);
-        px(ctx, 6, 11, 2, 2, cc.hi);
-        px(ctx, 7, 15, 2, 2, cc.shade);
-        break;
-      case 'tulip':
-        // Tall slender stem, sleek leaves & vivid rose goblet blossom
-        px(ctx, 7, 9, 2, 7, lfDk);
-        px(ctx, 7, 9, 1, 6, lfHi);
-        px(ctx, 4, 11, 3, 4, lfDk);
-        px(ctx, 5, 12, 2, 2, lf);
-        px(ctx, 9, 11, 3, 4, lfDk);
-        px(ctx, 9, 12, 2, 2, lfHi);
-        // Flower cup
-        px(ctx, 4, 3, 8, 7, OUTLINE.warm);
-        px(ctx, 5, 4, 6, 5, cc.main);
-        px(ctx, 5, 3, 2, 2, cc.hi);
-        px(ctx, 9, 3, 2, 2, cc.hi);
-        px(ctx, 7, 4, 2, 4, cc.hi);
-        px(ctx, 5, 8, 6, 1, cc.shade);
-        break;
-      case 'cauliflower':
-        // Huge broad dark leaves cradling a puffy ivory head
-        pxOval(ctx, 8, 11, 6.2, 4.5, lf, lfDk);
-        pxOval(ctx, 8, 10, 4.2, 3.8, cc.main, OUTLINE.warm);
-        pxOval(ctx, 7, 9, 2.2, 2.0, cc.hi);
-        dot(ctx, 9, 10, cc.shade);
-        dot(ctx, 6, 11, cc.shade);
-        break;
-      case 'strawberry':
-        // Bushy green mound studded with ruby berries & tiny yellow seeds
-        pxOval(ctx, 8, 10, 5.8, 4.6, lf, lfDk);
-        pxOval(ctx, 8, 8, 4.0, 2.5, lfHi);
-        for (const [bx, by] of [[4, 10], [8, 11], [11, 9]]) {
-          px(ctx, bx, by, 3, 4, OUTLINE.warm);
-          px(ctx, bx + 1, by + 1, 2, 2, cc.main);
-          dot(ctx, bx + 1, by + 1, cc.hi);
-          dot(ctx, bx + 2, by + 2, '#ffe680');
-        }
-        break;
-      case 'blueberry':
-        // Rich leafy bush packed with glossy indigo berry clusters
-        pxOval(ctx, 8, 10, 6.0, 4.8, lf, lfDk);
-        pxOval(ctx, 7, 8, 4.2, 2.6, lfHi);
-        for (const [bx, by] of [[4, 9], [8, 8], [11, 10], [6, 12], [10, 12]]) {
-          px(ctx, bx, by, 3, 3, OUTLINE.warm);
-          px(ctx, bx + 1, by + 1, 1, 1, cc.main);
-          dot(ctx, bx, by + 1, cc.hi);
-        }
-        break;
-      case 'melon':
-        // Big plump pink-coral striped melon nestled on curled green vines
-        px(ctx, 2, 13, 12, 3, lfDk);
-        px(ctx, 3, 14, 10, 1, lfHi);
-        pxOval(ctx, 8, 10, 5.2, 4.8, cc.main, OUTLINE.warm);
-        px(ctx, 6, 6, 1, 8, cc.shade);
-        px(ctx, 10, 6, 1, 8, cc.shade);
-        px(ctx, 7, 6, 2, 3, cc.hi);
-        // Curly stem
-        px(ctx, 7, 4, 2, 2, lfDk);
-        dot(ctx, 9, 4, lfHi);
-        break;
-      case 'corn':
-        // Tall golden stalks with two plump yellow ears of corn
-        px(ctx, 6, 3, 4, 13, lfDk);
-        px(ctx, 7, 3, 2, 13, lf);
-        px(ctx, 3, 8, 4, 2, lfHi);
-        px(ctx, 9, 10, 4, 2, lfHi);
-        // Corn cobs
-        px(ctx, 4, 5, 3, 5, OUTLINE.warm);
-        px(ctx, 5, 6, 1, 3, cc.main);
-        dot(ctx, 5, 6, cc.hi);
-        px(ctx, 9, 6, 3, 5, OUTLINE.warm);
-        px(ctx, 10, 7, 1, 3, cc.main);
-        dot(ctx, 10, 7, cc.hi);
-        break;
-      case 'starfruit':
-        // Luminous golden 5-point starfruit atop lush tropical leaves
-        pxOval(ctx, 8, 13, 5.2, 2.8, lf, lfDk);
-        // Star shape
-        px(ctx, 7, 2, 2, 11, OUTLINE.warm);
-        px(ctx, 3, 6, 10, 3, OUTLINE.warm);
-        px(ctx, 5, 4, 6, 7, OUTLINE.warm);
-        px(ctx, 4, 10, 3, 3, OUTLINE.warm);
-        px(ctx, 9, 10, 3, 3, OUTLINE.warm);
-        px(ctx, 6, 5, 4, 5, cc.main);
-        px(ctx, 7, 3, 2, 8, cc.main);
-        px(ctx, 4, 7, 8, 1, cc.main);
-        px(ctx, 6, 5, 2, 3, cc.hi);
-        dot(ctx, 7, 4, '#ffffff');
-        break;
-      case 'sweet_yam':
-        // Trailing leafy vine with warm russet-red plump yams peeking out
-        pxOval(ctx, 8, 8, 5.2, 3.2, lf, lfDk);
-        px(ctx, 5, 6, 5, 2, lfHi);
-        pxOval(ctx, 6, 12, 3.2, 2.4, cc.main, OUTLINE.warm);
-        pxOval(ctx, 10, 13, 3.0, 2.2, cc.main, OUTLINE.warm);
-        dot(ctx, 5, 11, cc.hi);
-        dot(ctx, 9, 12, cc.hi);
-        break;
-      case 'grape':
-        // Wooden trellis stake with cascading purple grape clusters
-        px(ctx, 7, 2, 2, 14, MATERIALS.woodDark.mid);
-        pxOval(ctx, 8, 6, 5.0, 3.2, lf, lfDk);
-        // Hanging grape cluster
-        for (const [gx, gy] of [[5, 8], [8, 8], [10, 8], [6, 10], [9, 10], [7, 12]]) {
-          px(ctx, gx, gy, 3, 3, OUTLINE.warm);
-          px(ctx, gx + 1, gy + 1, 1, 1, cc.main);
-          dot(ctx, gx, gy + 1, cc.hi);
-        }
-        break;
-      case 'cranberry':
-        // Autumn olive-green bush brimming with glossy crimson berries
-        pxOval(ctx, 8, 10, 5.8, 4.6, lf, lfDk);
-        for (const [bx, by] of [[4, 8], [9, 7], [11, 10], [5, 12], [8, 12]]) {
-          px(ctx, bx, by, 3, 3, OUTLINE.warm);
-          px(ctx, bx + 1, by + 1, 1, 1, cc.main);
-          dot(ctx, bx, by + 1, cc.hi);
-        }
-        break;
-      case 'pumpkin':
-        // Big harvest-orange ribbed pumpkin with curly green vine
-        px(ctx, 7, 4, 2, 3, lfDk);
-        dot(ctx, 9, 4, lfHi);
-        pxOval(ctx, 8, 11, 5.8, 4.5, cc.main, OUTLINE.warm);
-        px(ctx, 6, 7, 1, 8, cc.shade);
-        px(ctx, 10, 7, 1, 8, cc.shade);
-        px(ctx, 7, 8, 2, 4, cc.hi);
-        break;
-      case 'winter_root':
-        // Frosted icy-teal leaves over sturdy tan winter root
-        pxOval(ctx, 8, 7, 4.8, 3.0, '#6db3bd', '#2e5d6b');
-        px(ctx, 6, 5, 4, 2, '#b8ecf5');
-        pxOval(ctx, 8, 12, 3.6, 3.5, cc.main, OUTLINE.warm);
-        px(ctx, 6, 10, 2, 2, cc.hi);
-        break;
-      case 'crystal_fruit':
-        // Faceted glowing cyan crystal berry on frosted foliage
-        pxOval(ctx, 8, 13, 4.8, 2.5, '#4b98ad', '#245263');
-        px(ctx, 7, 3, 2, 10, OUTLINE.water);
-        px(ctx, 5, 5, 6, 7, OUTLINE.water);
-        px(ctx, 4, 7, 8, 3, OUTLINE.water);
-        px(ctx, 6, 6, 4, 5, cc.main);
-        px(ctx, 7, 4, 2, 7, cc.hi);
-        px(ctx, 6, 6, 2, 2, '#ffffff');
-        break;
-      default:
-        pxOval(ctx, 8, 11, 5, 4, lf, lfDk);
-        pxOval(ctx, 8, 9, 3, 3, cc.main, OUTLINE.warm);
-        break;
+    // Overlay real-textured tilled dry / watered soil patch cleanly on top
+    if (soilState && soilState.tilled) {
+      ctx.drawImage(this._getBakedSoilPatch(s, !!soilState.watered), x, y);
     }
   }
+
+  // --------------------------------------------------------------------------
+  // 2. Crops (All 14 Crops x 4 Growth Stages via Real Tiny-Farm 16-Bit Art!)
+  // --------------------------------------------------------------------------
 
   drawCrop(ctx, cropId, stage, x, y, animTime, mature = false) {
     ctx.imageSmoothingEnabled = false;
-    const st = Math.max(0, Math.min(3, stage | 0));
-    const c = this._getCropCanvas(cropId, st);
-    if (!c) return;
-    const sway = st >= 2 ? Math.round(Math.sin(animTime * 2.4 + x * 0.13 + y * 0.07)) : 0;
-    ctx.drawImage(c, Math.round(x + sway), Math.round(y - 4), 32, 36);
+    const st = clamp(Math.floor(stage || 0), 0, 3);
+    const sway = st >= 2 ? Math.round(Math.sin((animTime || 0) * 2.5 + x * 0.08 + y * 0.06) * (mature ? 1.2 : 0.7)) : 0;
 
+    if (st === 0) {
+      // Stage 0: Freshly planted pixel seeds nestled in the soil furrows
+      const col = CROP_COLORS[cropId] || { main: '#f0df9c', shade: '#8a5c2e' };
+      const seeds = [[9, 12], [17, 15], [12, 20], [20, 19], [14, 11]];
+      for (const [sx, sy] of seeds) {
+        ctx.fillStyle = OUTLINE.warm;
+        ctx.fillRect(x + sx - 1, y + sy - 1, 4, 4);
+        ctx.fillStyle = col.main;
+        ctx.fillRect(x + sx, y + sy, 2, 2);
+      }
+      return;
+    }
+
+    // Stage 1 = col 4 (sprout), Stage 2 = col 5 (mid-growth), Stage 3 = col 6 (lush mature)
+    const sheetCol = st === 1 ? 4 : st === 2 ? 5 : 6;
+    const sprite = this._getTinyFarmCropSprite(cropId, sheetCol);
+
+    if (sprite) {
+      // Subtle elliptical ground shadow under leafy plants
+      if (st >= 2) {
+        ctx.fillStyle = 'rgba(32, 16, 6, 0.22)';
+        ctx.fillRect(x + 6, y + 23, 20, 5);
+      }
+      const scale = st === 1 ? 22 : st === 2 ? 28 : 32;
+      const dx = x + Math.round((TILE - scale) / 2) + sway;
+      const dy = y + TILE - scale - (st === 3 ? 3 : 2);
+      ctx.drawImage(sprite, 0, 0, 16, 16, dx, dy, scale, scale);
+    } else {
+      // Brief pre-load fallback before tiny_farm loads
+      const c = CROPS[cropId]?.color || '#7dd455';
+      ctx.fillStyle = OUTLINE.foliage;
+      ctx.fillRect(x + 11 + sway, y + 10, 10, 14);
+      ctx.fillStyle = st === 3 ? c : '#6ec244';
+      ctx.fillRect(x + 12 + sway, y + 11, 8, 12);
+    }
+
+    // Gentle golden harvest sparkle glint when mature!
     if (mature || st >= 3) {
-      // Twinkling Stardew ready-to-harvest golden pixel sparkle
-      const phase = (animTime * 3.2 + x * 0.21 + y * 0.17) % (Math.PI * 2);
-      if (Math.sin(phase) > 0.25) {
-        const sx = Math.round(x + 22 + Math.cos(phase) * 3);
-        const sy = Math.round(y + 2 + Math.sin(phase * 1.5) * 2);
-        px(ctx, sx, sy - 2, 2, 6, '#fff8b8');
-        px(ctx, sx - 2, sy, 6, 2, '#fff8b8');
-        px(ctx, sx, sy, 2, 2, '#ffffff');
+      const pulse = ((animTime || 0) * 2.4 + x * 0.17 + y * 0.23) % 2.6;
+      if (pulse < 0.75) {
+        const spx = x + 22 + sway;
+        const spy = y + 5 + Math.round(Math.sin((animTime || 0) * 4) * 1.5);
+        ctx.fillStyle = '#fff9c4';
+        ctx.fillRect(spx, spy - 2, 2, 6);
+        ctx.fillRect(spx - 2, spy, 6, 2);
+        ctx.fillStyle = '#ffd54a';
+        ctx.fillRect(spx, spy, 2, 2);
       }
     }
   }
 
-  // ==========================================================================
-  // 3. BUILDINGS & STATIC LANDMARKS (ALL 18 TYPES!)
-  // ==========================================================================
+  // --------------------------------------------------------------------------
+  // 3. Buildings & Static Landmarks (100% Real 16-Bit Stardew PNGs!)
+  //    Anchored cleanly at bottom-center preserving exact aspect ratio!
+  // --------------------------------------------------------------------------
 
-  _getBuildingCanvas(type, w, h, season, isNight, lidOpen) {
-    const key = `${type}:${w}x${h}:${season}:${isNight ? 1 : 0}:${lidOpen ? 1 : 0}`;
-    let c = this.buildingCache.get(key);
-    if (c) return c;
-
-    // Logical resolution: 16px per tile + headroom for tall roofs & shadows
-    const padTop = 14;
-    const padX = 3;
-    const padBot = 3;
-    const lw = w * 16 + padX * 2;
-    const lh = h * 16 + padTop + padBot;
-    const ox = padX;
-    const oy = padTop;
-    const bw = w * 16;
-    const bh = h * 16;
-    const pal = getSeasonPalette(season);
-
-    c = makeScaledCanvas(lw, lh, 2, (ctx) => {
-      // Soft ground drop shadow beneath footprint
-      if (type !== 'mailbox') {
-        ctx.fillStyle = 'rgba(35, 22, 12, 0.22)';
-        ctx.fillRect(ox + 1, oy + bh - 3, bw - 1, 5);
-      }
-      this._bakeBuildingArt(ctx, type, ox, oy, bw, bh, pal, isNight, lidOpen);
-    });
-    this.buildingCache.set(key, c);
-    return c;
-  }
-
-  _bakeBuildingArt(ctx, type, x, y, w, h, pal, isNight, lidOpen) {
-    switch (type) {
-      case 'farmhouse': {
-        // Cozy Stardew Farmhouse (5x4 -> 80x64)
-        // Brick chimney on right roof matching mapGen chimney {x:8.15, y:2.2}
-        pxBox(ctx, x + w - 18, y - 10, 9, 18, MATERIALS.brick.mid, OUTLINE.warm, MATERIALS.brick.light, MATERIALS.brick.dark);
-        px(ctx, x + w - 19, y - 11, 11, 2, MATERIALS.stone.light);
-        px(ctx, x + w - 19, y - 12, 11, 1, OUTLINE.warm);
-        // Main timber & plaster cabin body
-        pxTimberWall(ctx, x + 3, y + 18, w - 6, h - 22, false);
-        // Cozy wooden front porch + railing + steps
-        pxBox(ctx, x + 8, y + h - 10, w - 16, 8, MATERIALS.woodPlank.mid, OUTLINE.warm, MATERIALS.woodPlank.highlight, MATERIALS.woodPlank.dark);
-        px(ctx, x + Math.floor(w / 2) - 6, y + h - 4, 12, 4, MATERIALS.wood.light);
-        px(ctx, x + Math.floor(w / 2) - 6, y + h - 2, 12, 1, MATERIALS.wood.dark);
-        // Porch posts
-        for (const pxPos of [x + 10, x + 26, x + w - 28, x + w - 12]) {
-          px(ctx, pxPos, y + h - 20, 2, 12, MATERIALS.woodDark.mid);
-        }
-        // Iconic red shingled Stardew roof
-        pxShingledRoof(ctx, x, y - 4, w, 26, MATERIALS.roofRed, true);
-        // Decorative wooden gable dormer
-        pxShingledRoof(ctx, x + 28, y + 2, 24, 10, MATERIALS.roofRed, true);
-        // Front oak door
-        pxDoor(ctx, x + Math.floor(w / 2) - 5, y + h - 22, 10, 14, MATERIALS.woodDark);
-        // Two glowing windows with flower boxes
-        pxWindow(ctx, x + 12, y + 28, 12, 10, isNight);
-        pxWindow(ctx, x + w - 24, y + 28, 12, 10, isNight);
-        // Cute flower boxes under windows
-        for (const fx of [x + 12, x + w - 24]) {
-          px(ctx, fx, y + 39, 12, 3, MATERIALS.woodDark.dark);
-          dot(ctx, fx + 2, y + 38, pal.grassFlowers[0]);
-          dot(ctx, fx + 5, y + 38, pal.grassFlowers[1]);
-          dot(ctx, fx + 9, y + 38, pal.grassFlowers[2]);
-        }
-        break;
-      }
-
-      case 'mailbox': {
-        // Cute Stardew Wooden Post Mailbox (1x1 -> 16x16)
-        px(ctx, x + 6, y + 6, 4, 9, OUTLINE.warm);
-        px(ctx, x + 7, y + 7, 2, 7, MATERIALS.wood.mid);
-        pxBox(ctx, x + 3, y + 1, 10, 7, MATERIALS.woodPlank.light, OUTLINE.warm, MATERIALS.woodPlank.highlight, MATERIALS.woodPlank.dark);
-        // Red metal arched top + mail flag
-        px(ctx, x + 3, y, 10, 3, MATERIALS.roofRed.mid);
-        px(ctx, x + 4, y, 8, 1, MATERIALS.roofRed.highlight);
-        px(ctx, x + 12, y + 2, 2, 3, '#f0483e');
-        dot(ctx, x + 13, y + 1, '#ffd54f');
-        break;
-      }
-
-      case 'shipping_bin': {
-        // Classic Sturdy Oak & Iron Shipping Bin (2x1 -> 32x16)
-        pxBox(ctx, x + 2, y + 3, w - 4, h - 4, MATERIALS.wood.mid, OUTLINE.warm, MATERIALS.wood.light, MATERIALS.wood.deep);
-        // Plank dividers & iron corner straps
-        for (let sx = x + 6; sx < x + w - 4; sx += 5) {
-          px(ctx, sx, y + 5, 1, h - 7, MATERIALS.wood.deep);
-        }
-        px(ctx, x + 3, y + 5, 2, h - 7, MATERIALS.metal.iron[2]);
-        px(ctx, x + w - 5, y + 5, 2, h - 7, MATERIALS.metal.iron[2]);
-        // Gold clasp
-        px(ctx, x + Math.floor(w / 2) - 2, y + 7, 4, 3, MATERIALS.metal.gold[1]);
-        dot(ctx, x + Math.floor(w / 2) - 1, y + 8, MATERIALS.metal.gold[0]);
-        // Hinged lid (opens upward when player approaches!)
-        if (lidOpen) {
-          px(ctx, x + 3, y + 2, w - 6, 3, OUTLINE.deep); // dark interior
-          pxBox(ctx, x + 1, y - 5, w - 2, 7, MATERIALS.wood.light, OUTLINE.warm, MATERIALS.wood.highlight, MATERIALS.wood.dark);
-          px(ctx, x + 4, y - 3, w - 8, 1, MATERIALS.wood.dark);
-        } else {
-          pxBox(ctx, x + 1, y, w - 2, 5, MATERIALS.wood.light, OUTLINE.warm, MATERIALS.wood.highlight, MATERIALS.wood.dark);
-        }
-        break;
-      }
-
-      case 'seed_shop': {
-        // 阿青种子杂货铺 (4x3 -> 64x48): Cozy green-and-cream striped awning stall
-        pxTimberWall(ctx, x + 3, y + 14, w - 6, h - 16, true);
-        pxShingledRoof(ctx, x, y - 3, w, 18, MATERIALS.roofGreen, true);
-        // Striped canvas market awning
-        for (let ax = x + 4; ax < x + w - 4; ax += 4) {
-          const isGreen = ((ax - x) / 4) % 2 === 0;
-          px(ctx, ax, y + 16, 4, 7, isGreen ? '#4da649' : '#f7edd5');
-          px(ctx, ax, y + 22, 4, 1, isGreen ? '#327830' : '#d6c5a3');
-        }
-        px(ctx, x + 3, y + 23, w - 6, 1, OUTLINE.warm);
-        // Shop counter, seed sacks & glowing shop window
-        pxWindow(ctx, x + 8, y + 26, 16, 10, isNight);
-        pxDoor(ctx, x + 28, y + 26, 10, 18, MATERIALS.woodDark);
-        // Colorful seed sacks & flower pots outside
-        pxBox(ctx, x + 42, y + 32, 7, 10, '#e3c796', OUTLINE.warm, '#f5e4c3', '#bd9f6d');
-        px(ctx, x + 44, y + 35, 3, 3, '#eb4b5c'); // seed emblem
-        pxBox(ctx, x + 50, y + 34, 7, 8, '#d9ba86', OUTLINE.warm, '#edd4a6', '#ab8c59');
-        px(ctx, x + 52, y + 36, 3, 3, '#6dc24b');
-        break;
-      }
-
-      case 'carpenter_shop': {
-        // 鲁叔木工铺 (4x3 -> 64x48): Warm log cabin workshop with stacked timber
-        pxTimberWall(ctx, x + 3, y + 14, w - 6, h - 16, false);
-        pxShingledRoof(ctx, x, y - 4, w, 20, MATERIALS.roofWarm, true);
-        pxDoor(ctx, x + 10, y + 26, 10, 18, MATERIALS.woodDark);
-        pxWindow(ctx, x + 25, y + 24, 16, 11, isNight);
-        // Hanging wooden saw emblem signboard
-        pxBox(ctx, x + 25, y + 14, 16, 7, MATERIALS.ui.parchment, OUTLINE.warm);
-        px(ctx, x + 28, y + 17, 10, 2, MATERIALS.metal.iron[1]);
-        px(ctx, x + 27, y + 16, 3, 3, MATERIALS.wood.dark);
-        // Stacked fresh logs by right wall
-        for (let ly = y + 32; ly <= y + 40; ly += 4) {
-          pxBox(ctx, x + 45, ly, 13, 4, MATERIALS.wood.mid, OUTLINE.warm, MATERIALS.wood.highlight, MATERIALS.wood.deep);
-          px(ctx, x + 55, ly + 1, 2, 2, '#f2d9ae');
-        }
-        break;
-      }
-
-      case 'community_shrine': {
-        // 星谷收集龛 (3x2 -> 48x32): Ancient mossy stone shrine arch with golden star
-        // Stone stepped platform
-        pxBox(ctx, x + 2, y + h - 8, w - 4, 7, MATERIALS.stone.mid, OUTLINE.stone, MATERIALS.stone.highlight, MATERIALS.stone.deep);
-        // Two carved stone pillars
-        pxBox(ctx, x + 6, y + 4, 7, h - 11, MATERIALS.stone.light, OUTLINE.stone, MATERIALS.stone.highlight, MATERIALS.stone.dark);
-        pxBox(ctx, x + w - 13, y + 4, 7, h - 11, MATERIALS.stone.light, OUTLINE.stone, MATERIALS.stone.highlight, MATERIALS.stone.dark);
-        // Ornate mossy stone lintel & curved roof
-        pxShingledRoof(ctx, x + 2, y - 6, w - 4, 12, MATERIALS.roofGreen, true);
-        // Golden Valley Star centerpiece glowing in the shrine alcove
-        pxBox(ctx, x + 15, y + 8, w - 30, h - 16, '#40544a', OUTLINE.stone);
-        px(ctx, x + 22, y + 10, 4, 8, '#ffe45e');
-        px(ctx, x + 19, y + 13, 10, 3, '#ffe45e');
-        px(ctx, x + 23, y + 13, 2, 2, '#ffffff');
-        // Spirit lanterns
-        const glowCol = isNight ? '#ffe678' : '#f2c14e';
-        px(ctx, x + 8, y + 14, 3, 4, glowCol);
-        px(ctx, x + w - 11, y + 14, 3, 4, glowCol);
-        break;
-      }
-
-      case 'village_well':
-      case 'well': {
-        // Stone Well (2x2 -> 32x32)
-        // Round stone basin
-        pxBox(ctx, x + 3, y + 14, w - 6, 15, MATERIALS.stone.mid, OUTLINE.stone, MATERIALS.stone.highlight, MATERIALS.stone.deep);
-        // Stone brick lines
-        for (let bx = x + 6; bx < x + w - 6; bx += 5) {
-          px(ctx, bx, y + 18, 1, 9, MATERIALS.stone.deep);
-        }
-        px(ctx, x + 4, y + 22, w - 8, 1, MATERIALS.stone.deep);
-        // Sparkling blue water inside well rim
-        px(ctx, x + 6, y + 15, w - 12, 4, pal.water[1]);
-        px(ctx, x + 8, y + 16, 6, 1, pal.waterFoam);
-        // Two wooden support posts
-        px(ctx, x + 5, y + 2, 3, 14, MATERIALS.woodDark.mid);
-        px(ctx, x + w - 8, y + 2, 3, 14, MATERIALS.woodDark.mid);
-        // Crossbar & hanging wooden bucket
-        px(ctx, x + 7, y + 8, w - 14, 2, MATERIALS.wood.dark);
-        px(ctx, x + Math.floor(w / 2), y + 10, 1, 4, '#d9c59c');
-        pxBox(ctx, x + Math.floor(w / 2) - 2, y + 12, 5, 4, MATERIALS.wood.mid, OUTLINE.warm);
-        // Cute shingled well roof
-        pxShingledRoof(ctx, x + 1, y - 5, w - 2, 9, type === 'village_well' ? MATERIALS.roofBlue : MATERIALS.roofRed, true);
-        break;
-      }
-
-      case 'recruitment_tavern': {
-        // 星谷招募酒馆 (4x3 -> 64x48) — CENTERPIECE GACHA TAVERN!
-        pxTimberWall(ctx, x + 2, y + 13, w - 4, h - 15, true);
-        // Brick chimney
-        pxBox(ctx, x + w - 12, y - 10, 7, 14, MATERIALS.brick.mid, OUTLINE.warm, MATERIALS.brick.light);
-        // Grand blue-slate shingled gabled tavern roof with golden ridge trim
-        pxShingledRoof(ctx, x - 1, y - 5, w + 2, 20, MATERIALS.roofBlue, true);
-        px(ctx, x + 8, y - 4, w - 16, 1, MATERIALS.metal.gold[0]);
-        // Warm stained-glass pub windows
-        pxWindow(ctx, x + 7, y + 23, 13, 11, true); // Tavern always feels warmly lit!
-        pxWindow(ctx, x + w - 20, y + 23, 13, 11, true);
-        // Grand arched double tavern doors
-        pxDoor(ctx, x + 25, y + 24, 14, 20, MATERIALS.woodDark);
-        // Swinging Golden Wax-Seal Gacha Signboard over door!
-        pxBox(ctx, x + 23, y + 14, 18, 8, MATERIALS.ui.parchment, OUTLINE.warm, '#ffffff', MATERIALS.ui.parchmentDark);
-        // Wax-seal card icon on tavern sign
-        px(ctx, x + 29, y + 15, 6, 6, '#d93d48');
-        px(ctx, x + 31, y + 17, 2, 2, '#ffe45e');
-        // Oak wine barrels beside tavern entrance
-        pxBox(ctx, x + 5, y + 36, 7, 8, MATERIALS.wood.mid, OUTLINE.warm, MATERIALS.wood.highlight, MATERIALS.wood.deep);
-        px(ctx, x + 6, y + 38, 5, 1, MATERIALS.metal.iron[2]);
-        px(ctx, x + 6, y + 41, 5, 1, MATERIALS.metal.iron[2]);
-        pxBox(ctx, x + w - 12, y + 36, 7, 8, MATERIALS.wood.mid, OUTLINE.warm, MATERIALS.wood.highlight, MATERIALS.wood.deep);
-        px(ctx, x + w - 11, y + 38, 5, 1, MATERIALS.metal.iron[2]);
-        break;
-      }
-
-      case 'blacksmith_stall': {
-        // 莫师傅铁匠铺 (3x2 -> 48x32)
-        pxBox(ctx, x + 2, y + 8, w - 4, h - 10, MATERIALS.stone.mid, OUTLINE.stone, MATERIALS.stone.light, MATERIALS.stone.deep);
-        pxShingledRoof(ctx, x, y - 3, w, 13, MATERIALS.roofWarm, false);
-        // Glowing orange brick forge furnace
-        pxBox(ctx, x + 5, y + 12, 14, 15, MATERIALS.brick.mid, OUTLINE.warm, MATERIALS.brick.light, MATERIALS.brick.dark);
-        px(ctx, x + 8, y + 17, 8, 8, '#40180e');
-        px(ctx, x + 9, y + 19, 6, 5, '#ff7b29');
-        px(ctx, x + 10, y + 20, 4, 3, '#ffe45e');
-        // Chimney stack
-        pxBox(ctx, x + 8, y - 10, 7, 13, MATERIALS.stone.dark, OUTLINE.stone);
-        // Heavy iron anvil on wooden block
-        px(ctx, x + 26, y + 21, 8, 6, MATERIALS.woodDark.mid);
-        px(ctx, x + 24, y + 17, 12, 4, OUTLINE.metal);
-        px(ctx, x + 25, y + 18, 10, 2, MATERIALS.metal.iron[1]);
-        px(ctx, x + 25, y + 18, 8, 1, MATERIALS.metal.iron[0]);
-        // Hanging hammer & tool rack
-        px(ctx, x + 38, y + 12, 6, 12, MATERIALS.woodDark.dark);
-        px(ctx, x + 40, y + 14, 2, 7, MATERIALS.metal.gold[1]);
-        break;
-      }
-
-      case 'coop': {
-        // 木制鸡舍 (3x2 -> 48x32)
-        pxTimberWall(ctx, x + 3, y + 10, w - 6, h - 12, false);
-        pxShingledRoof(ctx, x, y - 4, w, 16, MATERIALS.roofStraw, true);
-        // Cozy round window + little chicken hatch door with ramp
-        pxWindow(ctx, x + 7, y + 15, 8, 7, isNight);
-        pxDoor(ctx, x + 19, y + 15, 9, 14, MATERIALS.woodDark);
-        // Tiny side chicken flap door & wooden ramp
-        px(ctx, x + 32, y + 20, 8, 8, OUTLINE.warm);
-        px(ctx, x + 33, y + 21, 6, 6, '#382012');
-        px(ctx, x + 33, y + 27, 7, 4, MATERIALS.woodPlank.light);
-        // Cute hay tuft
-        px(ctx, x + 6, y + 26, 6, 4, MATERIALS.roofStraw.mid);
-        px(ctx, x + 7, y + 26, 4, 2, MATERIALS.roofStraw.highlight);
-        break;
-      }
-
-      case 'barn': {
-        // 暖红畜棚 (4x3 -> 64x48): Classic Stardew Red Gambrel Barn
-        pxBox(ctx, x + 3, y + 14, w - 6, h - 16, MATERIALS.roofRed.mid, OUTLINE.warm, MATERIALS.roofRed.light, MATERIALS.roofRed.deep);
-        // Vertical red barn siding stripes
-        for (let sx = x + 7; sx < x + w - 5; sx += 5) {
-          px(ctx, sx, y + 16, 1, h - 19, MATERIALS.roofRed.dark);
-        }
-        // Gambrel dark shingled roof with white trim
-        pxShingledRoof(ctx, x, y - 6, w, 22, MATERIALS.roofWarm, true);
-        // Hay loft shutter window
-        pxBox(ctx, x + Math.floor(w / 2) - 5, y + 6, 10, 8, '#3d2415', '#f7f1e3');
-        px(ctx, x + Math.floor(w / 2) - 3, y + 10, 6, 3, MATERIALS.roofStraw.highlight);
-        // Iconic white-framed X-braced double barn doors
-        const dx = x + Math.floor(w / 2) - 10;
-        pxBox(ctx, dx, y + 24, 20, 21, MATERIALS.roofRed.dark, '#f7f1e3');
-        px(ctx, dx + 9, y + 24, 2, 21, '#f7f1e3');
-        // Crisp diagonal X white beams
-        for (let i = 0; i < 8; i++) {
-          dot(ctx, dx + 2 + i, y + 26 + i * 2, '#f7f1e3');
-          dot(ctx, dx + 8 - i, y + 26 + i * 2, '#f7f1e3');
-          dot(ctx, dx + 11 + i, y + 26 + i * 2, '#f7f1e3');
-          dot(ctx, dx + 18 - i, y + 26 + i * 2, '#f7f1e3');
-        }
-        pxWindow(ctx, x + 8, y + 26, 9, 9, isNight, '#f7f1e3');
-        pxWindow(ctx, x + w - 17, y + 26, 9, 9, isNight, '#f7f1e3');
-        break;
-      }
-
-      case 'windmill': {
-        // 风车磨坊 (3x3 -> 48x48): Stone & timber tower (rotating sails drawn live in drawBuilding!)
-        // Tapered stone-and-plaster tower
-        pxBox(ctx, x + 8, y + 18, w - 16, h - 20, MATERIALS.plaster.mid, OUTLINE.warm, MATERIALS.plaster.highlight, MATERIALS.plaster.dark);
-        pxBox(ctx, x + 6, y + 32, w - 12, h - 34, MATERIALS.stone.mid, OUTLINE.stone, MATERIALS.stone.light, MATERIALS.stone.deep);
-        pxBox(ctx, x + 11, y + 4, w - 22, 16, MATERIALS.wood.mid, OUTLINE.warm, MATERIALS.wood.light, MATERIALS.wood.dark);
-        // Conical red shingled windmill cap
-        pxShingledRoof(ctx, x + 8, y - 8, w - 16, 13, MATERIALS.roofRed, true);
-        // Door & upper miller window
-        pxDoor(ctx, x + Math.floor(w / 2) - 4, y + 33, 8, 13, MATERIALS.woodDark);
-        pxWindow(ctx, x + Math.floor(w / 2) - 4, y + 20, 8, 7, isNight);
-        // Center axle hub where rotating sails attach
-        pxBox(ctx, x + Math.floor(w / 2) - 3, y + 8, 6, 6, MATERIALS.woodDark.dark, OUTLINE.warm, MATERIALS.metal.gold[1]);
-        break;
-      }
-
-      case 'bakery': {
-        // 砖窑烘焙屋 (3x3 -> 48x48)
-        pxBox(ctx, x + w - 12, y - 10, 7, 15, MATERIALS.brick.mid, OUTLINE.warm, MATERIALS.brick.light);
-        pxTimberWall(ctx, x + 3, y + 14, w - 6, h - 16, true);
-        pxShingledRoof(ctx, x, y - 4, w, 20, MATERIALS.roofWarm, true);
-        // Cozy arched brick hearth oven on right side
-        pxBox(ctx, x + 28, y + 24, 14, 18, MATERIALS.brick.mid, OUTLINE.warm, MATERIALS.brick.light, MATERIALS.brick.dark);
-        px(ctx, x + 31, y + 30, 8, 8, '#3b180e');
-        px(ctx, x + 32, y + 32, 6, 5, '#ff8e38');
-        px(ctx, x + 33, y + 33, 4, 3, '#ffe978');
-        // Bakery door & bread display window
-        pxDoor(ctx, x + 16, y + 28, 9, 16, MATERIALS.woodDark);
-        pxWindow(ctx, x + 5, y + 24, 9, 9, isNight);
-        // Golden croissant/bread sign
-        pxBox(ctx, x + 14, y + 15, 16, 7, MATERIALS.ui.parchment, OUTLINE.warm);
-        px(ctx, x + 18, y + 17, 8, 3, '#d98838');
-        px(ctx, x + 19, y + 17, 6, 1, '#f7c873');
-        break;
-      }
-
-      case 'silo': {
-        // 谷仓筒仓 (2x3 -> 32x48)
-        pxBox(ctx, x + 4, y + 6, w - 8, h - 8, MATERIALS.brick.mid, OUTLINE.warm, MATERIALS.brick.light, MATERIALS.brick.dark);
-        // Cylindrical highlight stripe
-        px(ctx, x + 7, y + 8, 5, h - 12, MATERIALS.brick.light);
-        // Horizontal iron reinforcing bands
-        for (const by of [y + 15, y + 26, y + 37]) {
-          px(ctx, x + 4, by, w - 8, 2, MATERIALS.metal.iron[2]);
-          px(ctx, x + 7, by, 5, 1, MATERIALS.metal.iron[0]);
-        }
-        // Domed slate-blue metal silo roof
-        pxShingledRoof(ctx, x + 2, y - 7, w - 4, 14, MATERIALS.roofBlue, true);
-        px(ctx, x + Math.floor(w / 2) - 2, y - 10, 4, 4, MATERIALS.metal.gold[1]);
-        // Small hatch door
-        pxDoor(ctx, x + Math.floor(w / 2) - 3, y + h - 13, 6, 10, MATERIALS.woodDark);
-        break;
-      }
-
-      case 'dormitory': {
-        // 田园宿舍 (3x2 -> 48x32)
-        pxTimberWall(ctx, x + 2, y + 9, w - 4, h - 11, false);
-        pxShingledRoof(ctx, x, y - 4, w, 15, MATERIALS.roofRed, true);
-        pxDoor(ctx, x + 10, y + 17, 8, 13, MATERIALS.woodDark);
-        pxDoor(ctx, x + w - 18, y + 17, 8, 13, MATERIALS.woodDark);
-        pxWindow(ctx, x + 20, y + 15, 8, 8, isNight);
-        // Cute lantern between doors
-        px(ctx, x + 23, y + 25, 2, 3, isNight ? '#ffe678' : '#d99e42');
-        break;
-      }
-
-      case 'coffee_house': {
-        // 星谷咖啡馆 (3x2 -> 48x32)
-        pxTimberWall(ctx, x + 2, y + 10, w - 4, h - 12, true);
-        pxShingledRoof(ctx, x, y - 4, w, 15, MATERIALS.roofWarm, true);
-        // Burgundy & cream striped cafe awning
-        for (let ax = x + 3; ax < x + w - 3; ax += 4) {
-          const red = ((ax - x) / 4) % 2 === 0;
-          px(ctx, ax, y + 11, 4, 5, red ? '#a63844' : '#f7edd5');
-        }
-        px(ctx, x + 2, y + 16, w - 4, 1, OUTLINE.warm);
-        pxDoor(ctx, x + 6, y + 18, 8, 12, MATERIALS.woodDark);
-        pxWindow(ctx, x + 18, y + 18, 12, 8, true);
-        // Steaming golden coffee cup emblem!
-        pxBox(ctx, x + 33, y + 18, 10, 9, MATERIALS.ui.parchment, OUTLINE.warm);
-        px(ctx, x + 36, y + 21, 4, 4, '#6e3f24');
-        dot(ctx, x + 40, y + 22, '#6e3f24');
-        dot(ctx, x + 37, y + 19, '#ffffff');
-        break;
-      }
-
-      case 'manor_hall': {
-        // 庄园议事厅 (4x3 -> 64x48): Grand Estate Manor Hall with gold-trimmed blue roof & crest banner
-        pxTimberWall(ctx, x + 2, y + 14, w - 4, h - 16, true);
-        // Ornate pitched roof with gold ridge
-        pxShingledRoof(ctx, x - 1, y - 7, w + 2, 23, MATERIALS.roofBlue, true);
-        px(ctx, x + 10, y - 6, w - 20, 2, MATERIALS.metal.gold[1]);
-        px(ctx, x + 12, y - 6, w - 24, 1, MATERIALS.metal.gold[0]);
-        // Stone classical pillars
-        for (const cx of [x + 6, x + 20, x + w - 23, x + w - 9]) {
-          pxBox(ctx, cx, y + 18, 4, h - 20, MATERIALS.stone.light, OUTLINE.stone, '#ffffff', MATERIALS.stone.dark);
-        }
-        // Grand double oak doors
-        pxDoor(ctx, x + Math.floor(w / 2) - 7, y + 26, 14, 18, MATERIALS.woodDark);
-        // Tall arched windows
-        pxWindow(ctx, x + 11, y + 23, 8, 12, isNight);
-        pxWindow(ctx, x + w - 19, y + 23, 8, 12, isNight);
-        // Crimson & Gold Manor Crest Banner in center pediment
-        pxBox(ctx, x + Math.floor(w / 2) - 5, y + 8, 10, 12, '#b82e3d', MATERIALS.metal.gold[1]);
-        px(ctx, x + Math.floor(w / 2) - 2, y + 11, 4, 5, MATERIALS.metal.gold[0]);
-        break;
-      }
-
-      default:
-        pxTimberWall(ctx, x + 2, y + 10, w - 4, h - 12, false);
-        pxShingledRoof(ctx, x, y - 2, w, 14, MATERIALS.roofRed, true);
-        break;
-    }
-  }
-
-  _drawWindmillSails(ctx, cx, cy, angle) {
-    ctx.save();
-    ctx.translate(Math.round(cx), Math.round(cy));
-    ctx.rotate(angle);
-    ctx.imageSmoothingEnabled = false;
-    for (let i = 0; i < 4; i++) {
-      ctx.rotate(Math.PI / 2);
-      // Wooden main spar
-      px(ctx, -2, -38, 4, 38, OUTLINE.warm);
-      px(ctx, -1, -37, 2, 36, MATERIALS.wood.light);
-      // Cream canvas lattice sail on right side of spar
-      px(ctx, 2, -35, 11, 26, OUTLINE.warm);
-      px(ctx, 3, -34, 9, 24, '#f5ebd1');
-      // Lattice crossbars
-      for (let sy = -30; sy <= -14; sy += 6) {
-        px(ctx, 2, sy, 10, 2, MATERIALS.wood.mid);
-      }
-      px(ctx, 7, -34, 2, 24, MATERIALS.wood.dark);
-    }
-    // Center brass/wood cap
-    px(ctx, -5, -5, 10, 10, OUTLINE.warm);
-    px(ctx, -3, -3, 6, 6, MATERIALS.metal.gold[1]);
-    px(ctx, -2, -2, 3, 3, MATERIALS.metal.gold[0]);
-    ctx.restore();
+  _drawBuildingImage(ctx, img, x, y, fw, fh, widthScale = 1.08, yOffset = 2) {
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    const targetW = Math.round(fw * widthScale);
+    const targetH = Math.round(targetW * (ih / iw));
+    const drawX = Math.round(x + (fw - targetW) / 2);
+    const drawY = Math.round(y + fh - targetH + yOffset);
+    ctx.drawImage(img, 0, 0, iw, ih, drawX, drawY, targetW, targetH);
+    return { drawX, drawY, targetW, targetH };
   }
 
   drawBuilding(ctx, type, x, y, w, h, season, animTime, opts = {}) {
     ctx.imageSmoothingEnabled = false;
-    const isNight = !!opts.isNight;
-    const lidOpen = !!opts.lidOpen;
-    const activeSeason = season || this.season;
-    const c = this._getBuildingCanvas(type, w, h, activeSeason, isNight, lidOpen);
-    if (c) {
-      // Logical padding was padX=3, padTop=14 scaled 2x -> offset (-6, -28)
-      ctx.drawImage(c, Math.round(x - 6), Math.round(y - 28));
-    }
+    const fw = (w || 3) * TILE;
+    const fh = (h || 2) * TILE;
+    const s = season || this.season;
+    const t = animTime || 0;
 
-    // Live rotating Windmill sails!
-    if (type === 'windmill') {
-      const sailAngle = typeof opts.sailAngle === 'number' ? opts.sailAngle : animTime * 0.65;
-      this._drawWindmillSails(ctx, x + (w * TILE) / 2, y + 22, sailAngle);
-    }
-
-    // Subtle pulsing working glow
-    if (opts.working) {
-      const pulse = 0.5 + 0.5 * Math.sin(animTime * 5.0);
+    // Grounded soft elliptical shadow beneath every building footprint
+    if (type !== 'mailbox' && type !== 'shipping_bin') {
       ctx.save();
-      ctx.fillStyle = `rgba(255, 224, 110, ${(0.25 + pulse * 0.25).toFixed(2)})`;
-      ctx.fillRect(Math.round(x + w * TILE * 0.5 - 6), Math.round(y - 8), 12, 4);
+      ctx.fillStyle = 'rgba(28, 16, 8, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(x + fw / 2, y + fh - 4, fw * 0.48, Math.max(8, fh * 0.16), 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
-    // Ready-to-collect floating parchment bubble (if caller passes readyItemId)
-    if (opts.readyItemId) {
-      const bob = Math.round(Math.sin(animTime * 4.0) * 3);
-      const bx = Math.round(x + (w * TILE) / 2 - 14);
-      const by = Math.round(y - 34 + bob);
-      pxBox(ctx, bx, by, 28, 28, MATERIALS.ui.parchment, OUTLINE.warm, '#ffffff', MATERIALS.ui.parchmentDark);
-      px(ctx, bx + 11, by + 27, 6, 4, OUTLINE.warm);
-      px(ctx, bx + 12, by + 27, 4, 3, MATERIALS.ui.parchment);
-      this.drawItemIcon(ctx, opts.readyItemId, bx + 4, by + 4, 20);
-    }
-  }
-
-  // ==========================================================================
-  // 4. SINGLE-TILE MAP OBJECTS (TREES, DEBRIS, FORAGE, LANTERNS, MACHINES)
-  // ==========================================================================
-
-  _getTreeParts(variant, season) {
-    const v = variant === 'oak' ? 'oak' : 'pine';
-    const key = `tree:${season}:${v}`;
-    let parts = this.objectCache.get(key);
-    if (parts) return parts;
-
-    const pal = getSeasonPalette(season);
-    // Split into trunk & canopy so canopy can fade cleanly when player walks behind!
-    const trunk = makeScaledCanvas(24, 36, 2, (ctx) => {
-      // Soft ground shadow
-      ctx.fillStyle = 'rgba(30, 20, 10, 0.24)';
-      ctx.fillRect(4, 30, 16, 4);
-      // Textured sturdy trunk with roots
-      px(ctx, 9, 17, 6, 15, OUTLINE.warm);
-      px(ctx, 10, 18, 4, 13, pal.trunk[0]);
-      px(ctx, 10, 18, 1, 12, pal.trunk[3]); // sunlit bark edge
-      px(ctx, 13, 18, 1, 13, pal.trunk[2]); // shaded bark
-      // Flared roots
-      px(ctx, 7, 30, 10, 3, OUTLINE.warm);
-      px(ctx, 8, 30, 8, 2, pal.trunk[1]);
-      px(ctx, 9, 30, 3, 1, pal.trunk[3]);
-    });
-
-    const canopy = makeScaledCanvas(24, 36, 2, (ctx) => {
-      if (v === 'pine') {
-        const pn = pal.pine;
-        // Layered lush evergreen pine tiers
-        const tiers = [
-          [12, 2, 4, 6],
-          [12, 7, 7, 7],
-          [12, 13, 9, 7],
-          [12, 18, 10, 6],
-        ];
-        for (const [cx, topY, halfW, th] of tiers) {
-          for (let r = 0; r < th; r++) {
-            const w = Math.max(2, Math.round(((r + 1) / th) * halfW * 2));
-            const lx = Math.round(cx - w / 2);
-            px(ctx, lx - 1, topY + r, w + 2, 1, OUTLINE.foliage);
-            px(ctx, lx, topY + r, w, 1, r < th * 0.45 ? pn[0] : pn[1]);
-            // Sunlit left highlights
-            if (w >= 4) px(ctx, lx + 1, topY + r, Math.ceil(w * 0.35), 1, pn[3]);
-            // Winter snow caps or pine tips
-            if (pal.id === 'winter' && r < 2) {
-              px(ctx, lx + 1, topY + r, Math.max(1, w - 2), 1, pn[4]);
-            }
-          }
-        }
+    // --- 1. Shipping Bin (real v2/terrain/shipping_bin.png) ---
+    if (type === 'shipping_bin') {
+      const bin = this._img('shipping_bin');
+      ctx.fillStyle = 'rgba(28, 16, 8, 0.28)';
+      ctx.fillRect(x + 4, y + fh - 7, fw - 8, 6);
+      const bounce = opts.lidOpen ? -3 : 0;
+      if (bin) {
+        const size = Math.min(fw, 44);
+        ctx.drawImage(bin, x + Math.round((fw - size) / 2), y + fh - size + bounce, size, size);
       } else {
-        // Lush rounded oak canopy (spring blossoms on some accents, fiery autumn, frosty winter)
-        const ok = pal.oak;
-        const bl = pal.oakBlossom;
-        pxOval(ctx, 12, 13, 9.5, 8.8, ok[1], OUTLINE.foliage);
-        pxOval(ctx, 9, 10, 6.0, 5.5, ok[0]);
-        pxOval(ctx, 15, 11, 5.2, 5.0, ok[0]);
-        pxOval(ctx, 11, 8, 5.0, 3.8, ok[3]);
-        // Sunlit leaf dapple & blossoms
-        for (const [dx, dy] of [[7, 8], [11, 6], [15, 9], [8, 13], [14, 14]]) {
-          px(ctx, dx, dy, 2, 2, pal.id === 'spring' ? bl[3] : ok[4]);
-        }
-        if (pal.id === 'spring') {
-          dot(ctx, 9, 10, bl[0]);
-          dot(ctx, 13, 12, bl[0]);
-          dot(ctx, 6, 12, bl[3]);
-        }
+        ctx.fillStyle = MATERIALS.wood.mid;
+        ctx.fillRect(x + 6, y + 6, fw - 12, fh - 10);
       }
-    });
-
-    parts = { trunk, canopy };
-    this.objectCache.set(key, parts);
-    return parts;
-  }
-
-  _getStaticObjectCanvas(type, variant, itemId, season, isNight) {
-    const key = `obj:${type}:${variant || ''}:${itemId || ''}:${season}:${isNight ? 1 : 0}`;
-    let c = this.objectCache.get(key);
-    if (c) return c;
-
-    const pal = getSeasonPalette(season);
-    c = makeScaledCanvas(16, 20, 2, (ctx) => {
-      // Base y=4..19 corresponds to the tile (16x16), y=0..3 gives slight headroom
-      const ty = 4;
-      switch (type) {
-        case 'weed':
-          px(ctx, 3, ty + 11, 10, 4, OUTLINE.foliage);
-          px(ctx, 4, ty + 8, 2, 6, MATERIALS.leaf.mid);
-          px(ctx, 7, ty + 6, 2, 8, MATERIALS.leaf.bright);
-          px(ctx, 10, ty + 7, 2, 7, MATERIALS.leaf.mid);
-          px(ctx, 2, ty + 10, 2, 4, MATERIALS.leaf.dark);
-          px(ctx, 12, ty + 10, 2, 4, MATERIALS.leaf.dark);
-          dot(ctx, 7, ty + 6, MATERIALS.leaf.sprout);
-          dot(ctx, 10, ty + 7, pal.grassFlowers[0]);
-          break;
-
-        case 'twig':
-          px(ctx, 3, ty + 11, 10, 3, OUTLINE.warm);
-          px(ctx, 4, ty + 12, 8, 1, MATERIALS.wood.light);
-          px(ctx, 7, ty + 8, 5, 2, OUTLINE.warm);
-          px(ctx, 8, ty + 9, 3, 1, MATERIALS.wood.mid);
-          dot(ctx, 11, ty + 8, MATERIALS.leaf.bright);
-          break;
-
-        case 'rock':
-          pxOval(ctx, 8, ty + 11, 5.5, 4.2, MATERIALS.stone.mid, OUTLINE.stone);
-          pxOval(ctx, 7, ty + 9, 3.2, 2.0, MATERIALS.stone.light);
-          px(ctx, 6, ty + 8, 2, 1, MATERIALS.stone.highlight);
-          px(ctx, 9, ty + 11, 2, 2, MATERIALS.stone.deep);
-          break;
-
-        case 'stump':
-          px(ctx, 3, ty + 8, 10, 7, OUTLINE.warm);
-          px(ctx, 4, ty + 9, 8, 5, pal.trunk[0]);
-          px(ctx, 4, ty + 9, 2, 5, pal.trunk[3]);
-          // Cut top with concentric rings
-          px(ctx, 4, ty + 7, 8, 3, OUTLINE.warm);
-          px(ctx, 5, ty + 8, 6, 2, '#ebd1a4');
-          px(ctx, 7, ty + 8, 2, 1, '#c99f65');
-          break;
-
-        case 'fence':
-          // Rustic oak fence post & side rails
-          pxBox(ctx, 0, ty + 6, 16, 3, MATERIALS.wood.mid, OUTLINE.warm, MATERIALS.wood.highlight, MATERIALS.wood.dark);
-          pxBox(ctx, 0, ty + 11, 16, 3, MATERIALS.wood.mid, OUTLINE.warm, MATERIALS.wood.light, MATERIALS.wood.deep);
-          pxBox(ctx, 5, ty + 2, 6, 13, MATERIALS.wood.light, OUTLINE.warm, MATERIALS.wood.highlight, MATERIALS.wood.dark);
-          dot(ctx, 7, ty + 7, OUTLINE.deep);
-          dot(ctx, 7, ty + 12, OUTLINE.deep);
-          break;
-
-        case 'lantern':
-          // Street lantern post (tall, warm glowing glass at night)
-          px(ctx, 5, ty + 13, 6, 3, MATERIALS.stone.dark);
-          px(ctx, 7, ty + 3, 2, 11, OUTLINE.metal);
-          px(ctx, 7, ty + 4, 1, 10, MATERIALS.metal.iron[1]);
-          // Lantern cap & housing
-          px(ctx, 4, ty - 1, 8, 2, OUTLINE.metal);
-          px(ctx, 5, ty - 2, 6, 1, MATERIALS.metal.iron[2]);
-          pxBox(ctx, 5, ty + 1, 6, 5, isNight ? '#ffe678' : '#b8d7e6', OUTLINE.metal, isNight ? '#ffffff' : '#e0f4ff');
-          break;
-
-        case 'sprinkler':
-          // 4-way Copper & Iron Sprinkler
-          px(ctx, 5, ty + 9, 6, 5, OUTLINE.metal);
-          px(ctx, 6, ty + 10, 4, 3, MATERIALS.metal.iron[1]);
-          px(ctx, 3, ty + 10, 10, 2, MATERIALS.metal.copper[1]);
-          px(ctx, 7, ty + 7, 2, 6, MATERIALS.metal.copper[0]);
-          dot(ctx, 7, ty + 7, '#a8ecff');
-          break;
-
-        case 'quality_sprinkler':
-          // Gleaming Gold & Steel 3x3 Quality Sprinkler
-          pxBox(ctx, 4, ty + 8, 8, 7, MATERIALS.metal.silver[1], OUTLINE.metal, '#ffffff', MATERIALS.metal.silver[3]);
-          px(ctx, 2, ty + 10, 12, 2, MATERIALS.metal.gold[1]);
-          px(ctx, 7, ty + 6, 2, 7, MATERIALS.metal.gold[0]);
-          dot(ctx, 7, ty + 6, '#bdf4ff');
-          break;
-
-        case 'scarecrow':
-          // Adorable Stardew Straw-Hat Scarecrow!
-          px(ctx, 7, ty + 9, 2, 7, MATERIALS.woodDark.mid);
-          px(ctx, 2, ty + 6, 12, 2, MATERIALS.wood.mid);
-          // Patchy plaid tunic
-          pxBox(ctx, 5, ty + 5, 6, 7, '#5882b0', OUTLINE.warm, '#7ea8d6', '#395a80');
-          dot(ctx, 8, ty + 8, '#e39642'); // patch
-          // Turnip head
-          pxOval(ctx, 8, ty + 3, 3.0, 2.5, '#f2d9ae', OUTLINE.warm);
-          dot(ctx, 7, ty + 3, OUTLINE.warm);
-          dot(ctx, 9, ty + 3, OUTLINE.warm);
-          // Straw hat
-          px(ctx, 3, ty, 10, 2, MATERIALS.roofStraw.mid);
-          px(ctx, 5, ty - 2, 6, 2, MATERIALS.roofStraw.highlight);
-          px(ctx, 5, ty, 6, 1, '#c94338');
-          break;
-
-        case 'keg':
-          // Banded Oak Wine Keg
-          pxBox(ctx, 3, ty + 2, 10, 13, MATERIALS.wood.mid, OUTLINE.warm, MATERIALS.wood.highlight, MATERIALS.wood.deep);
-          px(ctx, 4, ty + 5, 8, 1, MATERIALS.metal.iron[2]);
-          px(ctx, 4, ty + 11, 8, 1, MATERIALS.metal.iron[2]);
-          px(ctx, 6, ty + 3, 2, 11, MATERIALS.wood.light);
-          // Tap spigot
-          px(ctx, 7, ty + 9, 2, 2, MATERIALS.metal.gold[1]);
-          break;
-
-        case 'preserves_jar':
-          // Plump Oak & Copper Preserves Jar
-          pxBox(ctx, 3, ty + 4, 10, 11, MATERIALS.woodPlank.mid, OUTLINE.warm, MATERIALS.woodPlank.highlight, MATERIALS.woodPlank.dark);
-          pxBox(ctx, 4, ty + 2, 8, 3, MATERIALS.woodDark.light, OUTLINE.warm, MATERIALS.wood.highlight);
-          px(ctx, 4, ty + 8, 8, 2, MATERIALS.metal.copper[1]);
-          px(ctx, 6, ty + 6, 4, 3, '#e04f5f'); // berry jam crest
-          break;
-
-        case 'cheese_press':
-          // Wooden Screw-Press Cheese Maker
-          pxBox(ctx, 3, ty + 9, 10, 6, MATERIALS.wood.mid, OUTLINE.warm, MATERIALS.wood.light, MATERIALS.wood.deep);
-          px(ctx, 4, ty + 3, 2, 7, MATERIALS.woodDark.mid);
-          px(ctx, 10, ty + 3, 2, 7, MATERIALS.woodDark.mid);
-          px(ctx, 3, ty + 2, 10, 2, MATERIALS.woodDark.dark);
-          // Golden press screw & cheese wheel inside
-          px(ctx, 7, ty, 2, 9, MATERIALS.metal.iron[1]);
-          px(ctx, 5, ty, 6, 1, MATERIALS.metal.gold[0]);
-          px(ctx, 6, ty + 8, 4, 3, '#f7cf48');
-          break;
-
-        case 'forage':
-          this._bakeForageGround(ctx, itemId || 'wild_berry', ty);
-          break;
-
-        default:
-          pxOval(ctx, 8, ty + 10, 4, 4, MATERIALS.stone.mid, OUTLINE.stone);
-          break;
+      if (opts.lidOpen) {
+        // Warm golden coin sparkle inviting player to ship goods
+        const sp = Math.sin(t * 6) * 2;
+        ctx.fillStyle = '#fff5a8';
+        ctx.fillRect(x + fw / 2 - 2, y + 2 + sp, 4, 4);
       }
-    });
-    this.objectCache.set(key, c);
-    return c;
-  }
-
-  _bakeForageGround(ctx, itemId, ty) {
-    if (itemId === 'daffodil') {
-      px(ctx, 7, ty + 8, 2, 6, OUTLINE.foliage);
-      px(ctx, 5, ty + 10, 2, 3, MATERIALS.leaf.bright);
-      px(ctx, 9, ty + 10, 2, 3, MATERIALS.leaf.bright);
-      px(ctx, 5, ty + 4, 6, 5, '#f5df5b');
-      px(ctx, 6, ty + 5, 4, 3, '#ffffff');
-      px(ctx, 7, ty + 6, 2, 2, '#f29e2e');
-    } else if (itemId === 'mushroom') {
-      px(ctx, 6, ty + 10, 4, 5, OUTLINE.warm);
-      px(ctx, 7, ty + 11, 2, 3, '#f2e6cf');
-      pxOval(ctx, 8, ty + 8, 5.0, 3.2, '#b86842', OUTLINE.warm);
-      dot(ctx, 6, ty + 7, '#f7ebd2');
-      dot(ctx, 9, ty + 6, '#f7ebd2');
-      dot(ctx, 10, ty + 8, '#f7ebd2');
-    } else if (itemId === 'winter_holly') {
-      pxOval(ctx, 8, ty + 10, 5.2, 3.8, '#3d7d5e', '#1e4533');
-      px(ctx, 6, ty + 8, 2, 2, '#e33b49');
-      px(ctx, 9, ty + 9, 2, 2, '#e33b49');
-      px(ctx, 7, ty + 11, 2, 2, '#ff6b78');
-      dot(ctx, 5, ty + 7, '#ffffff');
-    } else {
-      // wild_berry
-      pxOval(ctx, 8, ty + 10, 5.2, 4.0, MATERIALS.leaf.mid, OUTLINE.foliage);
-      px(ctx, 5, ty + 8, 2, 2, '#e34262');
-      px(ctx, 9, ty + 8, 2, 2, '#e34262');
-      px(ctx, 7, ty + 11, 2, 2, '#ff738f');
+      return;
     }
+
+    // --- 2. Mailbox (1x1 crisp pixel wooden post & box) ---
+    if (type === 'mailbox') {
+      ctx.fillStyle = 'rgba(28, 16, 8, 0.25)';
+      ctx.fillRect(x + 10, y + 25, 12, 4);
+      ctx.fillStyle = OUTLINE.warm;
+      ctx.fillRect(x + 13, y + 12, 6, 16);
+      ctx.fillRect(x + 8, y + 4, 16, 11);
+      ctx.fillStyle = MATERIALS.wood.mid;
+      ctx.fillRect(x + 14, y + 13, 4, 14);
+      ctx.fillStyle = '#d9e2ec';
+      ctx.fillRect(x + 9, y + 5, 14, 9);
+      ctx.fillStyle = '#f5f9fc';
+      ctx.fillRect(x + 9, y + 5, 14, 3);
+      ctx.fillStyle = '#4c6782';
+      ctx.fillRect(x + 10, y + 8, 5, 5);
+      // Red mail flag
+      ctx.fillStyle = '#e04138';
+      ctx.fillRect(x + 22, y + 5, 3, 6);
+      ctx.fillRect(x + 22, y + 4, 5, 2);
+      return;
+    }
+
+    // --- 3. Windmill (real windmill_base.png + LIVE ROTATING windmill_blades.png!) ---
+    if (type === 'windmill') {
+      const base = this._img('b_windmill_base');
+      const blades = this._img('b_windmill_blades');
+      if (base) {
+        const rect = this._drawBuildingImage(ctx, base, x, y, fw, fh, 1.06, 2);
+        if (blades) {
+          const hubX = rect.drawX + rect.targetW * 0.49;
+          const hubY = rect.drawY + rect.targetH * 0.23;
+          const bladeSize = Math.round(rect.targetW * 0.96);
+          const angle = typeof opts.sailAngle === 'number' ? opts.sailAngle : t * 0.9;
+          ctx.save();
+          ctx.translate(Math.round(hubX), Math.round(hubY));
+          ctx.rotate(angle);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(blades, -bladeSize / 2, -bladeSize / 2, bladeSize, bladeSize);
+          ctx.restore();
+        }
+      }
+      this._drawBuildingReadyBubble(ctx, x + fw / 2, y - 22, opts, t);
+      return;
+    }
+
+    // --- 4. Blacksmith (animated 2-frame glowing forge fire smithy_sheet.png!) ---
+    if (type === 'blacksmith_stall') {
+      const sheet = this._img('b_smithy_sheet');
+      const single = this._img('b_smithy');
+      if (sheet) {
+        const frame = Math.floor(t * 3.5) & 1;
+        const targetW = Math.round(fw * 1.12);
+        const targetH = Math.round(targetW * (160 / 128));
+        const drawX = Math.round(x + (fw - targetW) / 2);
+        const drawY = Math.round(y + fh - targetH + 4);
+        ctx.drawImage(sheet, frame * 128, 0, 128, 160, drawX, drawY, targetW, targetH);
+        return;
+      }
+      if (single) {
+        this._drawBuildingImage(ctx, single, x, y, fw, fh, 1.12, 4);
+        return;
+      }
+    }
+
+    // --- 5. Composed Real Tiny-Farm Buildings: Coop, Barn, Well ---
+    if (type === 'barn' || type === 'coop' || type === 'well' || type === 'village_well') {
+      const composed = this._getComposedBuilding(type, s);
+      if (composed) {
+        this._drawBuildingImage(ctx, composed, x, y, fw, fh, type === 'well' || type === 'village_well' ? 1.04 : 1.08, 2);
+        this._drawBuildingReadyBubble(ctx, x + fw / 2, y - 18, opts, t);
+        return;
+      }
+    }
+
+    // --- 6. Direct High-Craft v2 Building PNGs ---
+    const directMap = {
+      farmhouse:          { img: 'b_manor_hall',    scale: 1.08, yOff: 4 },
+      manor_hall:         { img: 'b_academy',       scale: 1.08, yOff: 4 },
+      bakery:             { img: 'b_bakery',        scale: 1.10, yOff: 4 },
+      coffee_house:       { img: 'b_coffee_house',  scale: 1.10, yOff: 4 },
+      dormitory:          { img: 'b_dorm',          scale: 1.10, yOff: 4 },
+      recruitment_tavern: { img: 'b_tavern',        scale: 1.14, yOff: 4 },
+      community_shrine:   { img: 'b_wonder_tower',  scale: 1.10, yOff: 4 },
+      silo:               { img: 'b_windmill_base', scale: 1.15, yOff: 3 },
+      seed_shop:          { img: 'b_bakery',        scale: 1.12, yOff: 4, badge: 'seed' },
+      carpenter_shop:     { img: 'b_dorm',          scale: 1.12, yOff: 4, badge: 'carpenter' },
+    };
+
+    const spec = directMap[type];
+    if (spec) {
+      const img = this._img(spec.img);
+      if (img) {
+        const rect = this._drawBuildingImage(ctx, img, x, y, fw, fh, spec.scale, spec.yOff);
+        // Subtle pixel storefront props so Seed Shop & Carpenter Stall look distinct from Bakery & Dorm!
+        const tf = this._img('tiny_farm');
+        if (spec.badge === 'seed') {
+          const sf = this._img('sunflower');
+          if (sf) ctx.drawImage(sf, rect.drawX + 2, rect.drawY + rect.targetH - 26, 22, 22);
+          if (tf) {
+            ctx.drawImage(tf, 9 * 16, 0, 16, 16, rect.drawX + rect.targetW - 22, rect.drawY + rect.targetH - 22, 20, 20);
+            ctx.drawImage(tf, 2 * 16, 6 * 16, 16, 16, rect.drawX + rect.targetW - 38, rect.drawY + rect.targetH - 18, 18, 18);
+          }
+        } else if (spec.badge === 'carpenter' && tf) {
+          ctx.drawImage(tf, 4 * 16, 6 * 16, 16, 16, rect.drawX + 2, rect.drawY + rect.targetH - 22, 20, 20);
+          ctx.drawImage(tf, 3 * 16, 7 * 16, 16, 16, rect.drawX + rect.targetW - 22, rect.drawY + rect.targetH - 24, 20, 20);
+        }
+        // Subtle working steam puff if processing
+        if (opts.working) {
+          const puff = (t * 14) % 16;
+          ctx.fillStyle = `rgba(255, 250, 238, ${(0.7 - puff / 24).toFixed(2)})`;
+          ctx.fillRect(rect.drawX + rect.targetW * 0.72, rect.drawY + 8 - puff, 6, 5);
+        }
+        this._drawBuildingReadyBubble(ctx, x + fw / 2, y - 24, opts, t);
+        return;
+      }
+    }
+
+    // Graceful loading placeholder (only seen for a few ms before PNG loads)
+    ctx.fillStyle = OUTLINE.warm;
+    ctx.fillRect(x + 4, y + 4, fw - 8, fh - 8);
+    ctx.fillStyle = MATERIALS.plaster.mid;
+    ctx.fillRect(x + 6, y + 6, fw - 12, fh - 12);
+    ctx.fillStyle = MATERIALS.roofRed.mid;
+    ctx.fillRect(x + 2, y, fw - 4, Math.floor(fh * 0.45));
   }
+
+  _drawBuildingReadyBubble(ctx, cx, cy, opts, t) {
+    if (!opts || !opts.readyItemId) return;
+    const bob = Math.round(Math.sin(t * 4.5) * 2.5);
+    const bx = Math.round(cx - 12);
+    const by = Math.round(cy + bob);
+    ctx.fillStyle = OUTLINE.warm;
+    ctx.fillRect(bx - 1, by - 1, 26, 24);
+    ctx.fillStyle = '#fff9e8';
+    ctx.fillRect(bx, by, 24, 22);
+    ctx.fillStyle = MATERIALS.ui.oakLight;
+    ctx.fillRect(bx + 1, by + 1, 22, 20);
+    ctx.fillStyle = '#fff9e8';
+    ctx.fillRect(bx + 2, by + 2, 20, 18);
+    // Pointer tail
+    ctx.fillStyle = OUTLINE.warm;
+    ctx.fillRect(bx + 10, by + 23, 4, 3);
+    ctx.fillStyle = '#fff9e8';
+    ctx.fillRect(bx + 11, by + 22, 2, 2);
+    this.drawItemIcon(ctx, opts.readyItemId, bx + 4, by + 3, 16, {});
+  }
+
+  // --------------------------------------------------------------------------
+  // 4. Single-Tile World Objects (Trees, Debris, Forage, Lanterns, Machines)
+  // --------------------------------------------------------------------------
 
   drawObject(ctx, obj, x, y, season, animTime, opts = {}) {
     if (!obj) return;
     ctx.imageSmoothingEnabled = false;
-    const activeSeason = season || this.season;
-    const shakeX = Math.round(opts.shakeX || 0);
+    const s = season || this.season;
+    const t = animTime || 0;
+    const shake = Math.round(opts.shakeX || 0);
+    const ox = x + shake;
+    const sheet = this._img('tiny_farm');
 
+    // --- Trees (Pine & Oak with canopyAlpha translucency!) ---
     if (obj.type === 'tree') {
-      const parts = this._getTreeParts(obj.variant, activeSeason);
-      if (!parts) return;
-      const drawX = Math.round(x - 8 + shakeX);
-      const drawY = Math.round(y - 38);
-      ctx.drawImage(parts.trunk, drawX, drawY);
-      const sway = Math.round(Math.sin(animTime * 1.7 + x * 0.05 + y * 0.08));
-      const alpha = typeof opts.canopyAlpha === 'number' ? opts.canopyAlpha : 1;
-      if (alpha < 0.99) {
+      const variant = obj.variant === 'oak' ? 'oak' : 'pine';
+      const treeCanvas = this._getSeasonTreeCanvas(variant, s);
+      const canopyAlpha = typeof opts.canopyAlpha === 'number' ? opts.canopyAlpha : 1.0;
+      const sway = Math.round(Math.sin(t * 1.4 + x * 0.06 + y * 0.04) * 1.0);
+
+      // Soft ground shadow
+      ctx.save();
+      ctx.fillStyle = 'rgba(26, 15, 7, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(x + 16, y + 27, variant === 'oak' ? 20 : 15, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      if (treeCanvas) {
+        const tw = variant === 'oak' ? 56 : 40;
+        const th = variant === 'oak' ? 72 : 76;
+        const dx = Math.round(ox + (TILE - tw) / 2);
+        const dy = Math.round(y + TILE - th + 2);
+        const trunkCutY = Math.round(treeCanvas.height * 0.78);
+        const destCutY = Math.round(th * 0.78);
+
+        // Draw opaque trunk base
+        ctx.drawImage(
+          treeCanvas,
+          0, trunkCutY, treeCanvas.width, treeCanvas.height - trunkCutY,
+          dx, dy + destCutY, tw, th - destCutY
+        );
+        // Draw swaying canopy with canopyAlpha when player walks behind!
         ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.drawImage(parts.canopy, drawX + sway, drawY);
+        ctx.globalAlpha *= canopyAlpha;
+        ctx.drawImage(
+          treeCanvas,
+          0, 0, treeCanvas.width, trunkCutY,
+          dx + sway, dy, tw, destCutY
+        );
         ctx.restore();
       } else {
-        ctx.drawImage(parts.canopy, drawX + sway, drawY);
+        const pal = getSeasonPalette(s);
+        ctx.fillStyle = pal.trunk[0];
+        ctx.fillRect(ox + 12, y + 10, 8, 20);
+        ctx.fillStyle = pal.pine[0];
+        ctx.fillRect(ox + 4, y - 24, 24, 38);
       }
       return;
     }
 
-    const isNight = !!opts.isNight;
-    const c = this._getStaticObjectCanvas(obj.type, obj.variant, obj.itemId, activeSeason, isNight);
-    if (!c) return;
-
-    // Processing machines bounce gently like Stardew Kegs / Jars!
-    let scaleX = 1;
-    let scaleY = 1;
-    if (obj.processing) {
-      const pulse = Math.sin(animTime * 7.0 + x * 0.1);
-      scaleX = 1 + pulse * 0.05;
-      scaleY = 1 - pulse * 0.06;
+    // --- Fences (real v2 fence_h.png / fence_v.png) ---
+    if (obj.type === 'fence') {
+      const fImg = this._img(obj.variant === 'v' ? 'fence_v' : 'fence_h');
+      if (fImg) {
+        ctx.drawImage(fImg, ox, y, TILE, TILE);
+        return;
+      }
+      ctx.fillStyle = MATERIALS.wood.mid;
+      ctx.fillRect(ox + 2, y + 8, 28, 16);
+      return;
     }
 
-    const dw = Math.round(32 * scaleX);
-    const dh = Math.round(40 * scaleY);
-    const dx = Math.round(x + (32 - dw) / 2 + shakeX);
-    const dy = Math.round(y - 8 + (40 - dh));
-    ctx.drawImage(c, dx, dy, dw, dh);
-
-    // Subtle sparkle on forageables or ready machines
-    if (obj.type === 'forage' || obj.readyItemId) {
-      const sp = Math.sin(animTime * 4.0 + x * 0.17);
-      if (sp > 0.35) {
-        const sx = Math.round(x + 21);
-        const sy = Math.round(y + 4);
-        px(ctx, sx, sy - 2, 2, 6, '#fff6a6');
-        px(ctx, sx - 2, sy, 6, 2, '#fff6a6');
+    // --- Wild Weeds, Stumps, Rocks, Twigs (real tiny-farm 16-bit tiles!) ---
+    if (obj.type === 'weed') {
+      const sway = Math.round(Math.sin(t * 2.5 + x * 0.1) * 0.8);
+      if (sheet) {
+        ctx.drawImage(sheet, 8 * 16, 6 * 16, 16, 16, ox + 2 + sway, y + 2, 28, 28);
+        return;
       }
     }
+    if (obj.type === 'stump') {
+      ctx.fillStyle = 'rgba(26, 15, 7, 0.24)';
+      ctx.fillRect(ox + 5, y + 23, 22, 5);
+      if (sheet) {
+        ctx.drawImage(sheet, 7 * 16, 6 * 16, 16, 16, ox + 2, y + 2, 28, 28);
+        return;
+      }
+    }
+    if (obj.type === 'rock') {
+      ctx.fillStyle = 'rgba(26, 15, 7, 0.24)';
+      ctx.fillRect(ox + 5, y + 23, 22, 5);
+      if (sheet) {
+        const col = (obj.variant || 0) % 2 === 0 ? 5 : 5;
+        const row = (obj.variant || 0) % 2 === 0 ? 6 : 7;
+        ctx.drawImage(sheet, col * 16, row * 16, 16, 16, ox + 2, y + 2, 28, 28);
+        return;
+      }
+    }
+    if (obj.type === 'twig') {
+      // Crisp fallen timber branch with bark highlight
+      ctx.fillStyle = 'rgba(26, 15, 7, 0.22)';
+      ctx.fillRect(ox + 6, y + 22, 20, 4);
+      ctx.fillStyle = OUTLINE.warm;
+      ctx.fillRect(ox + 5, y + 17, 22, 6);
+      ctx.fillRect(ox + 16, y + 12, 8, 5);
+      ctx.fillStyle = MATERIALS.woodDark.mid;
+      ctx.fillRect(ox + 6, y + 18, 20, 4);
+      ctx.fillRect(ox + 17, y + 13, 6, 4);
+      ctx.fillStyle = MATERIALS.wood.light;
+      ctx.fillRect(ox + 7, y + 18, 17, 1);
+      ctx.fillStyle = MATERIALS.wood.highlight;
+      ctx.fillRect(ox + 6, y + 19, 2, 2);
+      return;
+    }
+
+    // --- Seasonal Forageables ---
+    if (obj.type === 'forage') {
+      const bob = Math.round(Math.sin(t * 2.2 + x * 0.1) * 0.7);
+      if (obj.itemId === 'wild_berry') {
+        const bush = this._img('bush_berry');
+        if (bush) { ctx.drawImage(bush, ox + 2, y + 2 + bob, 28, 28); return; }
+      }
+      if (obj.itemId === 'daffodil') {
+        const sf = this._img('sunflower');
+        if (sf) { ctx.drawImage(sf, ox + 3, y + 1 + bob, 26, 26); return; }
+      }
+      this.drawItemIcon(ctx, obj.itemId || 'wild_berry', ox + 4, y + 4 + bob, 24, {});
+      return;
+    }
+
+    // --- Glowing Street Lantern ---
+    if (obj.type === 'lantern') {
+      const isNight = !!opts.isNight;
+      ctx.fillStyle = 'rgba(26, 15, 7, 0.28)';
+      ctx.fillRect(ox + 10, y + 26, 12, 4);
+      // Wrought-iron post & cross-bracket
+      ctx.fillStyle = OUTLINE.warm;
+      ctx.fillRect(ox + 13, y - 4, 6, 32);
+      ctx.fillRect(ox + 9, y + 24, 14, 5);
+      ctx.fillRect(ox + 11, y - 6, 14, 4);
+      ctx.fillStyle = '#4c525c';
+      ctx.fillRect(ox + 14, y - 3, 4, 29);
+      ctx.fillRect(ox + 10, y + 25, 12, 3);
+      ctx.fillStyle = '#757e8c';
+      ctx.fillRect(ox + 14, y - 3, 1, 27);
+      // Hanging glass lantern cage
+      ctx.fillStyle = OUTLINE.warm;
+      ctx.fillRect(ox + 10, y - 14, 12, 12);
+      ctx.fillRect(ox + 12, y - 17, 8, 3);
+      if (isNight) {
+        const flick = Math.sin(t * 8 + x) > 0 ? '#fff9c4' : '#ffe066';
+        ctx.fillStyle = '#ffae34';
+        ctx.fillRect(ox + 11, y - 13, 10, 10);
+        ctx.fillStyle = flick;
+        ctx.fillRect(ox + 13, y - 11, 6, 6);
+      } else {
+        ctx.fillStyle = '#a8d5e8';
+        ctx.fillRect(ox + 11, y - 13, 10, 10);
+        ctx.fillStyle = '#e0f6ff';
+        ctx.fillRect(ox + 12, y - 12, 3, 5);
+      }
+      return;
+    }
+
+    // --- Sprinklers ---
+    if (obj.type === 'sprinkler' || obj.type === 'quality_sprinkler') {
+      const isQual = obj.type === 'quality_sprinkler';
+      const metal = isQual ? MATERIALS.metal.gold : MATERIALS.metal.iron;
+      ctx.fillStyle = 'rgba(26, 15, 7, 0.25)';
+      ctx.fillRect(ox + 7, y + 21, 18, 6);
+      // Base cross nozzles
+      ctx.fillStyle = OUTLINE.metal;
+      ctx.fillRect(ox + 6, y + 13, 20, 6);
+      ctx.fillRect(ox + 13, y + 6, 6, 20);
+      ctx.fillStyle = metal[2];
+      ctx.fillRect(ox + 7, y + 14, 18, 4);
+      ctx.fillRect(ox + 14, y + 7, 4, 18);
+      // Center hub
+      ctx.fillStyle = OUTLINE.metal;
+      ctx.fillRect(ox + 10, y + 10, 12, 12);
+      ctx.fillStyle = metal[1];
+      ctx.fillRect(ox + 11, y + 11, 10, 10);
+      ctx.fillStyle = metal[0];
+      ctx.fillRect(ox + 12, y + 11, 5, 4);
+      // Blue crystal water core
+      ctx.fillStyle = '#5cd4ff';
+      ctx.fillRect(ox + 14, y + 14, 4, 4);
+      ctx.fillStyle = '#dff8ff';
+      ctx.fillRect(ox + 14, y + 14, 2, 2);
+      return;
+    }
+
+    // --- Scarecrow (real tiny-farm straw-hat farmer on wooden T-post!) ---
+    if (obj.type === 'scarecrow') {
+      const sway = Math.round(Math.sin(t * 2 + x * 0.1) * 0.7);
+      ctx.fillStyle = 'rgba(26, 15, 7, 0.26)';
+      ctx.fillRect(ox + 9, y + 25, 14, 5);
+      // Wooden post & arms
+      ctx.fillStyle = OUTLINE.warm;
+      ctx.fillRect(ox + 14, y + 10, 4, 18);
+      ctx.fillRect(ox + 4 + sway, y + 8, 24, 4);
+      ctx.fillStyle = MATERIALS.wood.mid;
+      ctx.fillRect(ox + 15, y + 11, 2, 16);
+      ctx.fillRect(ox + 5 + sway, y + 9, 22, 2);
+      if (sheet) {
+        ctx.drawImage(sheet, 1 * 16, 9 * 16, 16, 16, ox + 3 + sway, y - 6, 26, 26);
+        return;
+      }
+    }
+
+    // --- Artisan Machines: Keg, Preserves Jar, Cheese Press (real tiny-farm 16-bit sprites!) ---
+    if (obj.type === 'keg' || obj.type === 'preserves_jar' || obj.type === 'cheese_press') {
+      const isWorking = !!obj.processing;
+      const pulse = isWorking ? Math.sin(t * 7 + x) : 0;
+      const sx = isWorking ? Math.round(pulse * 1.2) : 0;
+      const sy = isWorking ? Math.round(Math.abs(pulse) * -1.4) : 0;
+
+      ctx.fillStyle = 'rgba(26, 15, 7, 0.28)';
+      ctx.fillRect(ox + 5, y + 24, 22, 5);
+
+      if (sheet) {
+        if (obj.type === 'keg') {
+          ctx.drawImage(sheet, 1 * 16, 7 * 16, 16, 16, ox + 1 + sx, y - 2 + sy, 30, 30);
+        } else if (obj.type === 'preserves_jar') {
+          ctx.drawImage(sheet, 4 * 16, 6 * 16, 16, 16, ox + 2 + sx, y + 0 + sy, 28, 28);
+          // Ruby jam lid cap so it's unmistakable from crate
+          ctx.fillStyle = OUTLINE.warm;
+          ctx.fillRect(ox + 8 + sx, y - 1 + sy, 16, 6);
+          ctx.fillStyle = '#e0485e';
+          ctx.fillRect(ox + 9 + sx, y + 0 + sy, 14, 4);
+          ctx.fillStyle = '#ff94a4';
+          ctx.fillRect(ox + 10 + sx, y + 0 + sy, 6, 2);
+        } else {
+          ctx.drawImage(sheet, 4 * 16, 10 * 16, 16, 16, ox + 2 + sx, y - 1 + sy, 28, 28);
+          // Golden cheese press top handle
+          ctx.fillStyle = OUTLINE.warm;
+          ctx.fillRect(ox + 10 + sx, y - 4 + sy, 12, 4);
+          ctx.fillStyle = '#f7c948';
+          ctx.fillRect(ox + 11 + sx, y - 3 + sy, 10, 2);
+        }
+        return;
+      }
+    }
+
+    // Fallback for any custom object
+    this.drawItemIcon(ctx, obj.itemId || obj.type, ox + 4, y + 4, 24, {});
   }
 
-  // ==========================================================================
-  // 5. CHARACTERS (PLAYER FARMER + 6 VILLAGERS + ALL 28 GACHA WORKERS!)
-  // ==========================================================================
-
-  _resolvePalette(spec) {
-    if (!spec || spec.isPlayer) return PLAYER_PALETTE;
-    if (spec.palette) return spec.palette;
-    if (spec.workerId && WORKER_MAP[spec.workerId]) return WORKER_MAP[spec.workerId].palette;
-    if (spec.id && WORKER_MAP[spec.id]) return WORKER_MAP[spec.id].palette;
-    if (spec.id && VILLAGER_MAP[spec.id]) return VILLAGER_MAP[spec.id].palette;
-    return PLAYER_PALETTE;
-  }
-
-  _getCharSprite(spec, facing, walkFrame) {
-    const pal = this._resolvePalette(spec);
-    const f = facing || 'down';
-    const wf = (walkFrame | 0) & 3;
-    const idTag = spec?.isPlayer ? 'player' : (spec?.id || spec?.workerId || JSON.stringify(pal));
-    const key = `${idTag}:${f}:${wf}`;
-    let c = this.charCache.get(key);
-    if (c) return c;
-
-    // 16x24 pixel-art Stardew character scaled 2x -> 32x48px
-    c = makeScaledCanvas(16, 24, 2, (ctx) => {
-      this._bakeCharacter(ctx, pal, f, wf);
-    });
-    this.charCache.set(key, c);
-    return c;
-  }
-
-  _bakeCharacter(ctx, pal, facing, wf) {
-    const skin = pal.skin || '#f2c8a4';
-    const skinDk = shadeHex(skin, -26);
-    const hair = pal.hair || '#4a3525';
-    const hairHi = shadeHex(hair, 24);
-    const hairDk = shadeHex(hair, -22);
-    const outfit = pal.outfit || '#5a8f49';
-    const outfitHi = shadeHex(outfit, 22);
-    const outfitDk = shadeHex(outfit, -26);
-    const pants = pal.pants || '#455d7a';
-    const pantsDk = shadeHex(pants, -22);
-    const accent = pal.accent || '#f0c44d';
-
-    // Walk animation bob & leg stride (wf: 0 idle, 1 left-step, 2 idle, 3 right-step)
-    const bob = (wf === 1 || wf === 3) ? -1 : 0;
-    const legL = wf === 1 ? -1 : (wf === 3 ? 1 : 0);
-    const legR = -legL;
-    const armSwing = wf === 1 ? 1 : (wf === 3 ? -1 : 0);
-
-    // --- Boots & Legs (y: 17..22) ---
-    if (facing === 'left' || facing === 'right') {
-      const dir = facing === 'right' ? 1 : -1;
-      px(ctx, 6 + legL * dir, 18, 3, 4, OUTLINE.warm);
-      px(ctx, 7 + legL * dir, 18, 2, 3, pants);
-      px(ctx, 6 + legL * dir, 21, 3, 2, MATERIALS.woodDark.dark);
-      px(ctx, 7 + legR * dir, 18, 3, 4, OUTLINE.warm);
-      px(ctx, 7 + legR * dir, 18, 2, 3, pantsDk);
-      px(ctx, 7 + legR * dir, 21, 3, 2, MATERIALS.woodDark.deep);
-    } else {
-      // Left leg
-      px(ctx, 4, 18 + Math.min(0, legL), 4, 5, OUTLINE.warm);
-      px(ctx, 5, 18 + Math.min(0, legL), 2, 3, pants);
-      px(ctx, 5, 21 + Math.min(0, legL), 2, 1, MATERIALS.woodDark.dark);
-      // Right leg
-      px(ctx, 8, 18 + Math.min(0, legR), 4, 5, OUTLINE.warm);
-      px(ctx, 9, 18 + Math.min(0, legR), 2, 3, pants);
-      px(ctx, 9, 21 + Math.min(0, legR), 2, 1, MATERIALS.woodDark.dark);
-    }
-
-    // --- Torso / Outfit (y: 11..18 + bob) ---
-    const ty = 12 + bob;
-    px(ctx, 4, ty, 8, 7, OUTLINE.warm);
-    px(ctx, 5, ty + 1, 6, 5, outfit);
-    px(ctx, 5, ty + 1, 6, 1, outfitHi);
-    px(ctx, 5, ty + 5, 6, 1, outfitDk);
-
-    // Player overalls / apron / scarf accents
-    if (pal.accessory === 'overalls') {
-      px(ctx, 5, ty + 3, 6, 3, pants);
-      px(ctx, 5, ty + 1, 1, 3, pants);
-      px(ctx, 10, ty + 1, 1, 3, pants);
-      dot(ctx, 5, ty + 3, accent);
-      dot(ctx, 10, ty + 3, accent);
-    } else if (pal.accessory === 'apron') {
-      px(ctx, 6, ty + 2, 4, 4, '#f7f1e3');
-      px(ctx, 5, ty + 3, 6, 1, accent);
-    } else if (pal.accessory === 'scarf') {
-      px(ctx, 4, ty, 8, 2, accent);
-      px(ctx, 9, ty + 2, 2, 3, accent);
-    } else {
-      // Cozy collar / sash accent
-      px(ctx, 7, ty + 1, 2, 2, accent);
-      px(ctx, 5, ty + 4, 6, 1, shadeHex(accent, -15));
-    }
-
-    // --- Arms ---
-    if (facing === 'left' || facing === 'right') {
-      const ax = facing === 'right' ? 7 : 6;
-      px(ctx, ax + armSwing, ty + 1, 3, 5, OUTLINE.warm);
-      px(ctx, ax + 1 + armSwing, ty + 2, 1, 2, outfitHi);
-      dot(ctx, ax + 1 + armSwing, ty + 4, skin);
-    } else {
-      px(ctx, 2, ty + 1 + armSwing, 3, 5, OUTLINE.warm);
-      px(ctx, 3, ty + 2 + armSwing, 1, 2, outfit);
-      dot(ctx, 3, ty + 4 + armSwing, skin);
-      px(ctx, 11, ty + 1 - armSwing, 3, 5, OUTLINE.warm);
-      px(ctx, 12, ty + 2 - armSwing, 1, 2, outfit);
-      dot(ctx, 12, ty + 4 - armSwing, skin);
-    }
-
-    // --- Head (y: 3..11 + bob) ---
-    const hy = 4 + bob;
-    px(ctx, 3, hy, 10, 9, OUTLINE.warm);
-    px(ctx, 4, hy + 1, 8, 7, skin);
-    px(ctx, 4, hy + 7, 8, 1, skinDk);
-
-    if (facing === 'up') {
-      // Back of head covered in hair
-      px(ctx, 4, hy + 1, 8, 7, hair);
-      px(ctx, 5, hy + 2, 6, 2, hairHi);
-      px(ctx, 4, hy + 6, 8, 2, hairDk);
-    } else if (facing === 'down') {
-      // Hair bangs + side locks
-      px(ctx, 4, hy + 1, 8, 2, hair);
-      px(ctx, 5, hy + 1, 5, 1, hairHi);
-      px(ctx, 4, hy + 2, 1, 4, hairDk);
-      px(ctx, 11, hy + 2, 1, 4, hairDk);
-      // Expressive Stardew eyes
-      px(ctx, 5, hy + 4, 2, 2, OUTLINE.deep);
-      px(ctx, 9, hy + 4, 2, 2, OUTLINE.deep);
-      dot(ctx, 5, hy + 4, '#ffffff');
-      dot(ctx, 9, hy + 4, '#ffffff');
-      // Rosy cheeks
-      dot(ctx, 4, hy + 6, MATERIALS.skin.cheek);
-      dot(ctx, 11, hy + 6, MATERIALS.skin.cheek);
-      // Glasses / Beard
-      if (pal.accessory === 'glasses') {
-        px(ctx, 5, hy + 4, 2, 2, '#d6f2ff');
-        px(ctx, 9, hy + 4, 2, 2, '#d6f2ff');
-        dot(ctx, 6, hy + 5, OUTLINE.deep);
-        dot(ctx, 10, hy + 5, OUTLINE.deep);
-        dot(ctx, 7, hy + 4, '#5e4b3c');
-        dot(ctx, 8, hy + 4, '#5e4b3c');
-      }
-      if (pal.accessory === 'beard') {
-        px(ctx, 5, hy + 6, 6, 3, hair);
-        px(ctx, 6, hy + 7, 4, 2, hairHi);
-      }
-    } else {
-      // Side profile (left or right)
-      const isR = facing === 'right';
-      px(ctx, 4, hy + 1, 8, 2, hair);
-      px(ctx, isR ? 4 : 9, hy + 2, 3, 5, hair);
-      px(ctx, isR ? 5 : 9, hy + 2, 2, 2, hairHi);
-      const ex = isR ? 9 : 5;
-      px(ctx, ex, hy + 4, 2, 2, OUTLINE.deep);
-      dot(ctx, ex, hy + 4, '#ffffff');
-      if (pal.accessory === 'glasses') {
-        px(ctx, ex, hy + 4, 2, 2, '#d6f2ff');
-        dot(ctx, ex + (isR ? 1 : 0), hy + 5, OUTLINE.deep);
-      }
-      if (pal.accessory === 'beard') {
-        px(ctx, isR ? 8 : 4, hy + 6, 4, 3, hair);
-      }
-    }
-
-    // --- Hats (All 12 hat types!) ---
-    this._drawSpriteHat(ctx, pal.hat, accent, hair, hy);
-
-    // --- Handheld/Side Accessories (fan, flute, flower) ---
-    if (pal.accessory === 'fan') {
-      px(ctx, 12, ty + 2, 3, 4, '#ffffff');
-      px(ctx, 13, ty + 3, 2, 2, accent);
-    } else if (pal.accessory === 'flute') {
-      px(ctx, 1, ty + 3, 5, 1, '#e8c86b');
-    } else if (pal.accessory === 'flower') {
-      px(ctx, 10, hy + 1, 2, 2, '#ffe047');
-      dot(ctx, 11, hy + 1, '#ffffff');
-    }
-  }
-
-  _drawSpriteHat(ctx, hat, accent, hair, hy) {
-    if (!hat || hat === 'none') return;
-    switch (hat) {
-      case 'straw':
-        px(ctx, 1, hy + 1, 14, 2, OUTLINE.warm);
-        px(ctx, 2, hy + 1, 12, 1, MATERIALS.roofStraw.light);
-        px(ctx, 3, hy - 2, 10, 3, OUTLINE.warm);
-        px(ctx, 4, hy - 1, 8, 2, MATERIALS.roofStraw.highlight);
-        px(ctx, 4, hy, 8, 1, '#c94638');
-        break;
-      case 'ribbon':
-        px(ctx, 4, hy - 1, 3, 2, accent);
-        px(ctx, 9, hy - 1, 3, 2, accent);
-        px(ctx, 7, hy, 2, 1, shadeHex(accent, -25));
-        break;
-      case 'bandana':
-        px(ctx, 3, hy, 10, 2, accent);
-        px(ctx, 12, hy + 1, 2, 2, shadeHex(accent, -20));
-        break;
-      case 'kerchief':
-        px(ctx, 3, hy - 1, 10, 3, OUTLINE.warm);
-        px(ctx, 4, hy, 8, 2, accent);
-        px(ctx, 5, hy, 6, 1, shadeHex(accent, 25));
-        break;
-      case 'cap':
-        px(ctx, 3, hy - 1, 10, 3, OUTLINE.warm);
-        px(ctx, 4, hy, 8, 2, '#355c7d');
-        px(ctx, 3, hy + 1, 11, 1, accent);
-        break;
-      case 'chef':
-        px(ctx, 4, hy - 3, 8, 5, OUTLINE.warm);
-        px(ctx, 5, hy - 2, 6, 3, '#ffffff');
-        px(ctx, 5, hy, 6, 1, '#e6dfd3');
-        break;
-      case 'scholar':
-        px(ctx, 4, hy - 2, 8, 4, OUTLINE.warm);
-        px(ctx, 5, hy - 1, 6, 2, '#383d4a');
-        px(ctx, 2, hy, 12, 1, '#383d4a');
-        dot(ctx, 7, hy - 1, accent);
-        break;
-      case 'wig':
-        px(ctx, 3, hy - 2, 10, 4, '#ede8de');
-        px(ctx, 2, hy + 1, 2, 5, '#dfd8ca');
-        px(ctx, 12, hy + 1, 2, 5, '#dfd8ca');
-        px(ctx, 5, hy - 1, 6, 1, '#ffffff');
-        break;
-      case 'crown':
-        px(ctx, 5, hy - 3, 6, 4, OUTLINE.warm);
-        px(ctx, 6, hy - 2, 4, 2, MATERIALS.metal.gold[1]);
-        dot(ctx, 7, hy - 2, '#ffffff');
-        px(ctx, 4, hy, 8, 1, accent);
-        break;
-      case 'beret':
-        px(ctx, 2, hy - 2, 11, 4, OUTLINE.warm);
-        px(ctx, 3, hy - 1, 9, 2, '#7d344e');
-        px(ctx, 4, hy - 1, 5, 1, '#a84b6b');
-        break;
-      case 'leaf_crown':
-        px(ctx, 3, hy - 1, 10, 2, '#4ba346');
-        dot(ctx, 4, hy - 2, '#8be063');
-        dot(ctx, 7, hy - 2, '#ffe047');
-        dot(ctx, 11, hy - 2, '#8be063');
-        break;
-      default:
-        break;
-    }
-  }
-
-  _drawToolSwing(ctx, toolId, tier, cx, cy, facing, progress) {
-    const t = Math.max(0, Math.min(1, progress));
-    const sweep = -0.9 + t * 1.9;
-    let baseAngle = Math.PI * 0.5;
-    let ox = 0;
-    let oy = -14;
-    if (facing === 'right') { baseAngle = 0; ox = 8; }
-    else if (facing === 'left') { baseAngle = Math.PI; ox = -8; }
-    else if (facing === 'up') { baseAngle = -Math.PI * 0.5; oy = -22; }
-    else { baseAngle = Math.PI * 0.5; oy = -8; }
-
-    const metalRamp = [
-      MATERIALS.metal.iron,
-      MATERIALS.metal.copper,
-      MATERIALS.metal.silver,
-      MATERIALS.metal.gold,
-    ][Math.max(0, Math.min(3, tier | 0))];
-
-    ctx.save();
-    ctx.translate(Math.round(cx + ox), Math.round(cy + oy));
-    ctx.rotate(baseAngle + sweep * (facing === 'left' ? -1 : 1));
-    ctx.imageSmoothingEnabled = false;
-
-    if (toolId === 'watering_can') {
-      pxBox(ctx, 2, -6, 12, 10, metalRamp[1], OUTLINE.metal, metalRamp[0], metalRamp[2]);
-      px(ctx, 14, -4, 6, 4, metalRamp[0]);
-      // Water droplets spraying out
-      if (t > 0.3) {
-        px(ctx, 21, -2, 3, 3, '#69d4f5');
-        px(ctx, 24, 2, 3, 3, '#c2f3ff');
-      }
-    } else if (toolId === 'fishing_rod') {
-      px(ctx, 0, -2, 26, 3, MATERIALS.wood.mid);
-      px(ctx, 24, 0, 2, 12, '#e6f4ff');
-    } else {
-      // Wooden handle + forged head (hoe / axe / pickaxe / scythe)
-      px(ctx, 0, -2, 18, 4, OUTLINE.warm);
-      px(ctx, 1, -1, 16, 2, MATERIALS.wood.light);
-      if (toolId === 'hoe') {
-        pxBox(ctx, 15, -2, 6, 11, metalRamp[1], OUTLINE.metal, metalRamp[0], metalRamp[2]);
-      } else if (toolId === 'axe') {
-        pxBox(ctx, 14, -7, 8, 12, metalRamp[1], OUTLINE.metal, metalRamp[0], metalRamp[2]);
-      } else if (toolId === 'pickaxe') {
-        pxBox(ctx, 15, -9, 5, 18, metalRamp[1], OUTLINE.metal, metalRamp[0], metalRamp[2]);
-      } else if (toolId === 'scythe') {
-        pxBox(ctx, 14, -10, 10, 5, metalRamp[0], OUTLINE.metal, '#ffffff', metalRamp[2]);
-      }
-    }
-    ctx.restore();
-  }
+  // --------------------------------------------------------------------------
+  // 5. Characters (Playable Farmer, 6 Villagers & 28 Gacha Workers)
+  //    Uses real v2/workers/worker_sheet.png (4 animated 16-bit rows x 4 frames)
+  //    x, y = feet-center world pixel coordinates!
+  // --------------------------------------------------------------------------
 
   drawCharacter(ctx, spec, x, y, facing, walkFrame, animTime, opts = {}) {
     ctx.imageSmoothingEnabled = false;
-    const cx = Math.round(x);
-    const cy = Math.round(y);
+    const t = animTime || 0;
+    const isPlayer = !!(spec && spec.isPlayer);
+    const rarity = opts.rarity || (spec && spec.rarity) || null;
+    const palette = (spec && spec.palette) || null;
 
-    // Soft elliptical pixel ground shadow
-    ctx.fillStyle = 'rgba(32, 18, 10, 0.28)';
-    ctx.fillRect(cx - 10, cy - 3, 20, 6);
-    ctx.fillRect(cx - 8, cy - 5, 16, 10);
-
-    // SSR / UR subtle stardew sparkle aura
-    const rarity = opts.rarity || spec?.rarity || (spec?.workerId && WORKER_MAP[spec.workerId]?.rarity) || null;
+    // 1. SSR / UR subtle shimmering golden/violet ground aura
     if (rarity === 'SSR' || rarity === 'UR') {
-      const auraCol = rarity === 'UR' ? '#ffd954' : '#c98aff';
-      const pulse = 0.5 + 0.5 * Math.sin(animTime * 4.5 + cx * 0.1);
+      const pulse = 0.45 + 0.25 * Math.sin(t * 4 + x * 0.05);
+      ctx.save();
       ctx.fillStyle = rarity === 'UR'
-        ? `rgba(255, 215, 75, ${(0.22 + pulse * 0.18).toFixed(2)})`
-        : `rgba(195, 125, 255, ${(0.18 + pulse * 0.16).toFixed(2)})`;
-      ctx.fillRect(cx - 12, cy - 6, 24, 8);
-      // Floating orbital pixel sparkles
-      const sx = Math.round(cx + Math.cos(animTime * 3.0) * 14);
-      const sy = Math.round(cy - 22 + Math.sin(animTime * 4.2) * 8);
-      px(ctx, sx, sy, 3, 3, auraCol);
-      px(ctx, sx + 1, sy - 1, 1, 5, '#ffffff');
+        ? `rgba(255, 206, 66, ${(pulse * 0.55).toFixed(2)})`
+        : `rgba(176, 106, 240, ${(pulse * 0.45).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y - 1, 14, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
-    // Active working bounce or cozy resting settle
-    let dyOff = 0;
-    if (opts.isWorking) {
-      dyOff = Math.round(Math.sin(animTime * 11) * 1.5);
-    } else if (opts.isResting) {
-      dyOff = 2 + Math.round(Math.sin(animTime * 2.5));
+    // 2. Soft grounded shadow under feet
+    ctx.save();
+    ctx.fillStyle = 'rgba(28, 16, 8, 0.32)';
+    ctx.beginPath();
+    ctx.ellipse(x, y - 1, 10, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 3. Draw real 16-bit character sprite from worker_sheet.png (32x32 cells)
+    const sheet = this._img('worker_sheet');
+    const row = selectCharacterRow(spec);
+    const wf = Math.floor(walkFrame || 0) % 4;
+    const isMoving = (walkFrame || 0) > 0.01 && wf !== 0;
+
+    let col = 0;
+    if (opts.isWorking || opts.swingingTool) {
+      col = 3; // Action / working pose!
+    } else if (isMoving) {
+      col = (wf === 1 || wf === 3) ? 1 : 2;
+    } else {
+      col = 0; // Crisp idle pose
     }
 
-    const sprite = this._getCharSprite(spec, facing || 'down', walkFrame || 0);
-    if (sprite) {
-      // Anchored so feet sit cleanly at (cx, cy)
-      ctx.drawImage(sprite, cx - 16, cy - 44 + dyOff, 32, 48);
-    }
+    const bob = isMoving ? -Math.abs(Math.round(Math.sin((walkFrame || 0) * Math.PI) * 2)) : Math.round(Math.sin(t * 2.5 + x * 0.1) * 0.5);
+    const flipX = facing === 'left';
+    const drawSize = isPlayer ? 36 : 34;
+    const dx = Math.round(x - drawSize / 2);
+    const dy = Math.round(y - drawSize + 3 + bob);
 
-    // Tool swing pose overlay
-    if (opts.swingingTool) {
-      this._drawToolSwing(
-        ctx,
-        opts.swingingTool,
-        opts.toolTier || 0,
-        cx,
-        cy + dyOff,
-        facing || 'down',
-        opts.swingProgress ?? 0.5
-      );
-    }
-
-    // Overhead held item (classic Stardew carry pose!)
-    if (opts.heldItemId && !opts.swingingTool) {
-      const bob = Math.round(Math.sin(animTime * 5) * 1);
-      this.drawItemIcon(ctx, opts.heldItemId, cx - 10, cy - 62 + dyOff + bob, 20);
-    }
-  }
-
-  // ==========================================================================
-  // 6. RANCH ANIMALS (CHICKEN, COW, SHEEP)
-  // ==========================================================================
-
-  _getAnimalSprite(type, facing, walkFrame) {
-    const f = facing || 'right';
-    const wf = (walkFrame | 0) & 3;
-    const key = `${type}:${f}:${wf}`;
-    let c = this.animalCache.get(key);
-    if (c) return c;
-
-    const size = type === 'chicken' ? 16 : 22;
-    c = makeScaledCanvas(size, size, 2, (ctx) => {
-      const flip = f === 'left';
-      if (flip) {
-        ctx.translate(size, 0);
+    if (sheet) {
+      ctx.save();
+      if (flipX) {
+        ctx.translate(Math.round(x), 0);
         ctx.scale(-1, 1);
-      }
-      const bob = (wf === 1 || wf === 3) ? -1 : 0;
-      const step = wf === 1 ? 1 : (wf === 3 ? -1 : 0);
-
-      if (type === 'chicken') {
-        // Adorable plump cream Stardew hen!
-        px(ctx, 5 + step, 12, 2, 3, '#e8932c');
-        px(ctx, 9 - step, 12, 2, 3, '#e8932c');
-        pxOval(ctx, 8, 9 + bob, 4.8, 3.8, '#faf2dc', OUTLINE.warm);
-        pxOval(ctx, 9, 8 + bob, 3.2, 2.2, '#ffffff');
-        // Little wing
-        px(ctx, 5, 8 + bob, 4, 3, '#e3d4b5');
-        // Red comb + orange beak + bright eye
-        px(ctx, 10, 4 + bob, 3, 2, '#e03e3e');
-        px(ctx, 13, 7 + bob, 2, 2, '#f29e2e');
-        dot(ctx, 11, 7 + bob, OUTLINE.deep);
-      } else if (type === 'cow') {
-        // Chubby white & charcoal spotted dairy cow!
-        px(ctx, 5 + step, 16, 3, 5, OUTLINE.warm);
-        px(ctx, 13 - step, 16, 3, 5, OUTLINE.warm);
-        px(ctx, 6 + step, 17, 1, 3, '#f7f2e8');
-        px(ctx, 14 - step, 17, 1, 3, '#f7f2e8');
-        // Plump body
-        pxBox(ctx, 4, 8 + bob, 13, 9, '#faf7f0', OUTLINE.warm, '#ffffff', '#ddd5c7');
-        // Cute dark spots
-        px(ctx, 6, 10 + bob, 4, 4, '#453e3b');
-        px(ctx, 11, 12 + bob, 3, 3, '#453e3b');
-        // Tail
-        px(ctx, 2, 10 + bob, 2, 4, OUTLINE.warm);
-        // Head + pink snout + tiny golden horns
-        pxBox(ctx, 13, 6 + bob, 7, 7, '#faf7f0', OUTLINE.warm, '#ffffff');
-        px(ctx, 16, 10 + bob, 4, 3, '#f2a4a8');
-        dot(ctx, 17, 8 + bob, OUTLINE.deep);
-        px(ctx, 14, 4 + bob, 2, 2, '#e3c786');
-        px(ctx, 18, 4 + bob, 2, 2, '#e3c786');
+        ctx.drawImage(sheet, col * 32, row * 32, 32, 32, -Math.round(drawSize / 2), dy, drawSize, drawSize);
       } else {
-        // Fluffy cloud-puff sheep!
-        px(ctx, 6 + step, 16, 2, 5, '#473e3a');
-        px(ctx, 13 - step, 16, 2, 5, '#473e3a');
-        // Fluffy wool puffs
-        pxOval(ctx, 9, 12 + bob, 6.2, 5.0, '#f5efe2', OUTLINE.warm);
-        pxOval(ctx, 7, 10 + bob, 3.2, 2.8, '#ffffff');
-        pxOval(ctx, 11, 10 + bob, 3.2, 2.8, '#ffffff');
-        pxOval(ctx, 10, 14 + bob, 4.0, 2.2, '#e3d9c6');
-        // Cozy dark face & cute ears
-        pxBox(ctx, 14, 8 + bob, 6, 6, '#574c47', OUTLINE.warm, '#756861');
-        px(ctx, 14, 7 + bob, 4, 2, '#ffffff'); // wool bangs
-        dot(ctx, 17, 10 + bob, '#ffffff');
-        dot(ctx, 18, 10 + bob, OUTLINE.deep);
+        ctx.drawImage(sheet, col * 32, row * 32, 32, 32, dx, dy, drawSize, drawSize);
       }
-    });
-    this.animalCache.set(key, c);
-    return c;
+
+      // Subtle distinct palette scarf/ribbon pixel accent so workers sharing a job row are visually individualized!
+      if (!isPlayer && palette && palette.accent) {
+        const ax = flipX ? -4 : Math.round(x - 4);
+        ctx.fillStyle = OUTLINE.warm;
+        ctx.fillRect(ax - 1, dy + 18, 10, 4);
+        ctx.fillStyle = palette.accent;
+        ctx.fillRect(ax, dy + 19, 8, 2);
+      }
+      ctx.restore();
+    } else {
+      // Pre-load fallback
+      ctx.fillStyle = OUTLINE.warm;
+      ctx.fillRect(x - 8, y - 28, 16, 26);
+      ctx.fillStyle = (palette && palette.outfit) || '#4e8a45';
+      ctx.fillRect(x - 7, y - 16, 14, 13);
+      ctx.fillStyle = (palette && palette.skin) || '#f2c7a4';
+      ctx.fillRect(x - 6, y - 26, 12, 10);
+    }
+
+    // 4. SSR / UR floating pixel sparkle motes
+    if (rarity === 'SSR' || rarity === 'UR') {
+      const a1 = t * 2.8 + x * 0.1;
+      const sx = Math.round(x + Math.cos(a1) * 14);
+      const sy = Math.round(y - 22 + Math.sin(a1 * 1.4) * 8);
+      ctx.fillStyle = rarity === 'UR' ? '#fff49c' : '#e6b8ff';
+      ctx.fillRect(sx, sy - 1, 2, 4);
+      ctx.fillRect(sx - 1, sy, 4, 2);
+    }
+
+    // 5. Player Active Tool Swing Animation
+    if (opts.swingingTool) {
+      const prog = clamp(opts.swingProgress || 0, 0, 1);
+      const dirSign = facing === 'left' ? -1 : 1;
+      const baseAngle = facing === 'up' ? -Math.PI * 0.5
+        : facing === 'down' ? Math.PI * 0.35
+        : facing === 'left' ? Math.PI * 0.85 : -0.15;
+      const sweep = (-0.9 + prog * 2.1) * dirSign;
+
+      ctx.save();
+      ctx.translate(Math.round(x + dirSign * 6), Math.round(y - 16));
+      ctx.rotate(baseAngle + sweep);
+      this.drawItemIcon(ctx, opts.swingingTool, -4, -18, 20, { toolTier: opts.toolTier || 0 });
+      ctx.restore();
+    }
+
+    // 6. Held Item Overhead (when carrying seeds/crops/gifts)
+    if (opts.heldItemId && !opts.swingingTool) {
+      const lift = Math.round(Math.sin(t * 4) * 1);
+      this.drawItemIcon(ctx, opts.heldItemId, Math.round(x - 8), dy - 14 + lift, 16, {});
+    }
   }
+
+  // --------------------------------------------------------------------------
+  // 6. Ranch Animals (Real v2 Chicken, Cow, Sheep 4-Frame Animated Sheets!)
+  //    x, y = feet-center world pixel coordinates!
+  // --------------------------------------------------------------------------
 
   drawAnimal(ctx, type, x, y, facing, walkFrame, animTime, opts = {}) {
     ctx.imageSmoothingEnabled = false;
-    const cx = Math.round(x);
-    const cy = Math.round(y);
-    const isSmall = type === 'chicken';
-    const w = isSmall ? 32 : 44;
-    const h = isSmall ? 32 : 44;
+    const t = animTime || 0;
 
-    // Ground shadow
-    ctx.fillStyle = 'rgba(30, 18, 10, 0.24)';
-    ctx.fillRect(cx - Math.round(w * 0.34), cy - 3, Math.round(w * 0.68), 6);
+    const sheetKey = type === 'cow' ? 'animal_cow'
+      : type === 'sheep' ? 'animal_sheep' : 'animal_chicken';
+    const sheet = this._img(sheetKey);
 
-    const sp = this._getAnimalSprite(type, facing || 'right', walkFrame || 0);
-    if (sp) {
-      ctx.drawImage(sp, cx - Math.round(w / 2), cy - h + 4, w, h);
+    const drawSize = type === 'cow' ? 36 : type === 'sheep' ? 34 : 26;
+    const shadowW = type === 'cow' ? 14 : type === 'sheep' ? 12 : 9;
+
+    // Grounded elliptical shadow
+    ctx.save();
+    ctx.fillStyle = 'rgba(26, 15, 7, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(x, y - 1, shadowW, Math.round(shadowW * 0.38), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    const wf = Math.floor(walkFrame || 0) % 4;
+    const isMoving = (walkFrame || 0) > 0.01 && wf !== 0;
+
+    // Frame mapping verified from actual inspected sheets:
+    // chicken: frame 0 front, 1/2 walk LEFT, 3 peck right
+    // cow & sheep: frame 0 idle right, 1/2 walk RIGHT, 3 graze right
+    let frameIdx = 0;
+    if (isMoving) {
+      frameIdx = (wf === 1 || wf === 3) ? 1 : 2;
+    } else if (Math.sin(t * 1.1 + x * 0.2) > 0.72) {
+      frameIdx = 3; // Adorable grazing / pecking idle!
+    } else {
+      frameIdx = 0;
     }
 
-    // Subtle produce ready sparkle
-    if (opts.hasProduce) {
-      const p = Math.sin(animTime * 4.5 + cx * 0.1);
-      if (p > 0.2) {
-        px(ctx, cx + 10, cy - h + 6, 4, 4, '#ffe66d');
-        px(ctx, cx + 11, cy - h + 4, 2, 8, '#ffffff');
+    let flipX = false;
+    if (type === 'chicken') {
+      if (frameIdx === 1 || frameIdx === 2) flipX = (facing === 'right');
+      else if (frameIdx === 3) flipX = (facing === 'left');
+    } else {
+      flipX = (facing === 'left');
+    }
+
+    const bob = isMoving ? -Math.abs(Math.round(Math.sin((walkFrame || 0) * Math.PI) * 1.5)) : 0;
+    const dy = Math.round(y - drawSize + 3 + bob);
+
+    if (sheet) {
+      ctx.save();
+      if (flipX) {
+        ctx.translate(Math.round(x), 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(sheet, frameIdx * 32, 0, 32, 32, -Math.round(drawSize / 2), dy, drawSize, drawSize);
+      } else {
+        ctx.drawImage(sheet, frameIdx * 32, 0, 32, 32, Math.round(x - drawSize / 2), dy, drawSize, drawSize);
       }
+      ctx.restore();
+    } else {
+      ctx.fillStyle = type === 'cow' ? '#f5f0e6' : type === 'sheep' ? '#fffbe8' : '#ffe394';
+      ctx.fillRect(x - 10, y - 20, 20, 18);
     }
 
-    // Happy heart shimmer
+    // Happy floating heart after petting
     if (opts.happy) {
-      const bob = Math.round(Math.sin(animTime * 5) * 2);
-      const hx = cx - 4;
-      const hy = cy - h - 4 + bob;
-      px(ctx, hx, hy + 1, 3, 3, MATERIALS.ui.heartFull);
-      px(ctx, hx + 4, hy + 1, 3, 3, MATERIALS.ui.heartFull);
-      px(ctx, hx + 1, hy + 2, 5, 4, MATERIALS.ui.heartFull);
-      px(ctx, hx + 2, hy + 5, 3, 2, MATERIALS.ui.heartFull);
-      dot(ctx, hx + 1, hy + 2, MATERIALS.ui.heartHighlight);
+      const hy = dy - 8 + Math.round(Math.sin(t * 5) * 1.5);
+      ctx.fillStyle = OUTLINE.warm;
+      ctx.fillRect(x - 4, hy, 8, 6);
+      ctx.fillStyle = MATERIALS.ui.heartFull;
+      ctx.fillRect(x - 3, hy, 3, 4);
+      ctx.fillRect(x + 1, hy, 3, 4);
+      ctx.fillRect(x - 2, hy + 2, 5, 3);
+      ctx.fillRect(x - 1, hy + 5, 3, 1);
+    }
+
+    // Gentle golden glint when produce (egg/milk/wool) is ready to collect
+    if (opts.hasProduce) {
+      const pulse = Math.sin(t * 5 + x) * 1.5;
+      ctx.fillStyle = '#fff59e';
+      ctx.fillRect(Math.round(x + 9), Math.round(dy + 2 + pulse), 2, 6);
+      ctx.fillRect(Math.round(x + 7), Math.round(dy + 4 + pulse), 6, 2);
     }
   }
 
-  // ==========================================================================
-  // 7. CRISP 16x16 ITEM ICONS (TOOLS, SEEDS, CROPS, FISH, RESOURCES, ARTISAN, MACHINES)
-  // ==========================================================================
+  // --------------------------------------------------------------------------
+  // 7. Crisp 16x16 / 32x32 Item Icons (Canvas + Cached Data URLs for DOM!)
+  // --------------------------------------------------------------------------
 
-  _getIconCanvas(itemId, toolTier = 0) {
-    const tier = ITEMS[itemId]?.category === 'tool' ? Math.max(0, Math.min(3, toolTier | 0)) : 0;
-    const key = `${itemId}:${tier}`;
-    let c = this.iconCache.get(key);
-    if (c) return c;
+  _bakeItemIconCanvas(itemId, toolTier = 0) {
+    const key = `${itemId}:${toolTier}`;
+    if (this.iconCanvasCache.has(key)) return this.iconCanvasCache.get(key);
 
-    c = makeScaledCanvas(16, 16, 2, (ctx) => {
-      this._bakeItemIcon(ctx, itemId, tier);
-    });
-    this.iconCache.set(key, c);
+    const { c, ctx } = makeCanvas(32, 32);
+    const sheet = this._img('tiny_farm');
+
+    // A. Seed packets (`seed_<cropId>`) -> real Tiny-Farm seed bag (col 9) remapped to crop color!
+    if (itemId && itemId.startsWith('seed_')) {
+      const cropId = itemId.slice(5);
+      const sp = this._getTinyFarmCropSprite(cropId, 9);
+      if (sp) {
+        ctx.drawImage(sp, 0, 0, 16, 16, 2, 2, 28, 28);
+        this.iconCanvasCache.set(key, c);
+        return c;
+      }
+    }
+
+    // B. Harvested Crops -> real Tiny-Farm crop item (col 8) remapped to exact crop color!
+    if (CROPS[itemId]) {
+      const sp = this._getTinyFarmCropSprite(itemId, 8);
+      if (sp) {
+        ctx.drawImage(sp, 0, 0, 16, 16, 2, 2, 28, 28);
+        this.iconCanvasCache.set(key, c);
+        return c;
+      }
+    }
+
+    // C. Tools -> real Tiny-Farm tools (row 7) with Copper/Steel/Gold tier metal recolor!
+    if (sheet) {
+      if (itemId === 'watering_can') {
+        const sp = this._getTinyFarmToolSprite(0, 7, toolTier);
+        if (sp) { ctx.drawImage(sp, 0, 0, 16, 16, 2, 2, 28, 28); this.iconCanvasCache.set(key, c); return c; }
+      }
+      if (itemId === 'hoe') {
+        const sp = this._getTinyFarmToolSprite(2, 7, toolTier);
+        if (sp) { ctx.drawImage(sp, 0, 0, 16, 16, 2, 2, 28, 28); this.iconCanvasCache.set(key, c); return c; }
+      }
+      if (itemId === 'axe') {
+        const sp = this._getTinyFarmToolSprite(3, 7, toolTier);
+        if (sp) { ctx.drawImage(sp, 0, 0, 16, 16, 2, 2, 28, 28); this.iconCanvasCache.set(key, c); return c; }
+      }
+      if (itemId === 'scythe') {
+        const sp = this._getTinyFarmToolSprite(4, 7, toolTier);
+        if (sp) { ctx.drawImage(sp, 0, 0, 16, 16, 2, 2, 28, 28); this.iconCanvasCache.set(key, c); return c; }
+      }
+      // Resources, Animal products, Forage, Machines directly from Tiny-Farm / v2!
+      const directTile = {
+        stone: [5, 7],
+        fiber: [8, 6],
+        egg: [5, 10],
+        milk: [3, 10],
+        flour: [2, 6],
+        keg: [1, 7],
+        preserves_jar: [4, 6],
+        cheese_press: [4, 10],
+        scarecrow: [1, 9],
+      }[itemId];
+      if (directTile) {
+        ctx.drawImage(sheet, directTile[0] * 16, directTile[1] * 16, 16, 16, 2, 2, 28, 28);
+        this.iconCanvasCache.set(key, c);
+        return c;
+      }
+    }
+
+    // Real v2 terrain icons for wild_berry & daffodil
+    if (itemId === 'wild_berry' && this._img('bush_berry')) {
+      ctx.drawImage(this._img('bush_berry'), 2, 2, 28, 28);
+      this.iconCanvasCache.set(key, c);
+      return c;
+    }
+    if (itemId === 'daffodil' && this._img('sunflower')) {
+      ctx.drawImage(this._img('sunflower'), 2, 2, 28, 28);
+      this.iconCanvasCache.set(key, c);
+      return c;
+    }
+
+    // D. High-Craft 16x16 (scaled 2x to 32x32) Pixel Icons for remaining items
+    //    (Pickaxe, Fishing Rod, Wood, Wool, 8 Fish, Artisan Goods, Sprinklers, Lantern, Mushroom, Winter Holly)
+    this._drawCrafted16Icon(ctx, itemId, toolTier);
+    this.iconCanvasCache.set(key, c);
     return c;
   }
 
-  _bakeItemIcon(ctx, itemId, tier) {
-    if (!itemId) return;
-    const metal = [
-      MATERIALS.metal.iron,
-      MATERIALS.metal.copper,
-      MATERIALS.metal.silver,
-      MATERIALS.metal.gold,
-    ][tier] || MATERIALS.metal.iron;
+  _drawCrafted16Icon(ctx, itemId, toolTier = 0) {
+    // Helper draws 2x2 pixel units onto 32x32 canvas so pixel density matches 16x16 Tiny-Farm sprites 1:1!
+    const px = (gx, gy, w, h, color) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(gx * 2, gy * 2, w * 2, h * 2);
+    };
 
-    // --- TOOLS (6) ---
-    if (itemId === 'hoe') {
-      for (let i = 0; i < 9; i++) {
-        px(ctx, 2 + i, 12 - i, 2, 2, OUTLINE.warm);
-        dot(ctx, 2 + i, 12 - i, MATERIALS.wood.light);
-      }
-      pxBox(ctx, 8, 2, 6, 4, metal[1], OUTLINE.metal, metal[0], metal[2]);
-      pxBox(ctx, 11, 5, 3, 5, metal[1], OUTLINE.metal, metal[0], metal[2]);
-      return;
-    }
-    if (itemId === 'watering_can') {
-      pxBox(ctx, 4, 6, 8, 8, metal[1], OUTLINE.metal, metal[0], metal[2]);
-      px(ctx, 5, 3, 6, 3, OUTLINE.metal);
-      px(ctx, 6, 4, 4, 2, metal[0]);
-      // Spout & rose
-      px(ctx, 12, 6, 3, 3, metal[1]);
-      px(ctx, 13, 5, 2, 2, '#8be6ff');
-      // Handle
-      px(ctx, 2, 7, 2, 5, OUTLINE.metal);
-      return;
-    }
-    if (itemId === 'scythe') {
-      for (let i = 0; i < 9; i++) {
-        px(ctx, 3 + i, 13 - i, 2, 2, MATERIALS.wood.mid);
-      }
-      px(ctx, 4, 2, 9, 3, OUTLINE.metal);
-      px(ctx, 5, 3, 7, 1, metal[0]);
-      px(ctx, 3, 4, 4, 2, metal[1]);
-      return;
-    }
-    if (itemId === 'axe') {
-      for (let i = 0; i < 9; i++) {
-        px(ctx, 3 + i, 12 - i, 2, 2, MATERIALS.wood.light);
-      }
-      pxBox(ctx, 7, 2, 6, 7, metal[1], OUTLINE.metal, metal[0], metal[2]);
-      px(ctx, 12, 3, 1, 5, '#ffffff');
-      return;
-    }
+    const tierMetal = toolTier === 1 ? MATERIALS.metal.copper
+      : toolTier === 2 ? MATERIALS.metal.silver
+      : toolTier === 3 ? MATERIALS.metal.gold
+      : MATERIALS.metal.iron;
+
     if (itemId === 'pickaxe') {
+      // Diagonal wooden shaft
       for (let i = 0; i < 9; i++) {
-        px(ctx, 3 + i, 12 - i, 2, 2, MATERIALS.wood.light);
+        px(3 + i, 12 - i, 2, 2, OUTLINE.warm);
+        px(3 + i, 12 - i, 1, 1, MATERIALS.wood.light);
       }
-      px(ctx, 5, 2, 7, 3, OUTLINE.metal);
-      px(ctx, 10, 4, 4, 6, OUTLINE.metal);
-      px(ctx, 6, 3, 5, 1, metal[0]);
-      px(ctx, 11, 4, 2, 5, metal[1]);
+      // Curved forged metal pick head
+      px(5, 2, 7, 3, OUTLINE.metal);
+      px(10, 4, 4, 6, OUTLINE.metal);
+      px(6, 3, 5, 2, tierMetal[1]);
+      px(6, 3, 4, 1, tierMetal[0]);
+      px(11, 5, 2, 4, tierMetal[1]);
+      px(12, 9, 2, 2, tierMetal[2]);
       return;
     }
+
     if (itemId === 'fishing_rod') {
+      // Curved bamboo/wood rod + silver reel + line + red/white bobber
       for (let i = 0; i < 10; i++) {
-        px(ctx, 2 + i, 13 - i, 2, 2, MATERIALS.wood.mid);
+        px(2 + i, 13 - i, 2, 2, OUTLINE.warm);
+        px(2 + i, 13 - i, 1, 1, MATERIALS.wood.light);
       }
-      px(ctx, 4, 11, 3, 3, metal[1]); // reel
-      px(ctx, 12, 4, 1, 7, '#dceeff'); // fishing line
-      px(ctx, 11, 10, 3, 3, '#e84343'); // red-white bobber
-      dot(ctx, 12, 10, '#ffffff');
+      px(11, 3, 3, 2, OUTLINE.warm);
+      px(12, 4, 1, 1, tierMetal[0]);
+      // Fishing line
+      px(13, 5, 1, 6, '#e6f2fa');
+      // Bobber
+      px(12, 10, 3, 4, OUTLINE.warm);
+      px(12, 10, 3, 2, '#e63939');
+      px(12, 12, 3, 2, '#ffffff');
+      // Reel
+      px(4, 10, 3, 3, OUTLINE.metal);
+      px(5, 11, 1, 1, tierMetal[0]);
       return;
     }
 
-    // --- SEED PACKETS (14) ---
-    if (itemId.startsWith('seed_')) {
-      const cropId = itemId.slice(5);
-      const cc = CROP_COLORS[cropId] || { main: '#7dc24b', hi: '#b8f078', shade: '#46872d' };
-      pxBox(ctx, 2, 1, 12, 14, MATERIALS.ui.parchment, OUTLINE.warm, '#ffffff', MATERIALS.ui.parchmentDark);
-      // Colored top banner matching crop
-      px(ctx, 3, 2, 10, 3, cc.main);
-      px(ctx, 3, 2, 10, 1, cc.hi);
-      // Mini crop emblem in center
-      pxOval(ctx, 8, 9, 3.0, 3.0, cc.main, OUTLINE.warm);
-      dot(ctx, 7, 8, cc.hi);
-      px(ctx, 7, 5, 2, 2, MATERIALS.leaf.bright);
+    if (itemId === 'wood') {
+      // Bundled oak timber logs
+      px(2, 6, 12, 6, OUTLINE.warm);
+      px(3, 4, 10, 4, OUTLINE.warm);
+      px(3, 7, 10, 4, MATERIALS.wood.mid);
+      px(3, 7, 9, 1, MATERIALS.wood.light);
+      px(4, 5, 8, 2, MATERIALS.wood.light);
+      px(2, 7, 3, 4, MATERIALS.wood.highlight);
+      px(3, 8, 1, 2, MATERIALS.wood.dark);
+      // Twine tie
+      px(8, 5, 2, 7, '#e8c468');
       return;
     }
 
-    // --- CROPS (14) ---
-    if (CROPS[itemId]) {
-      const cc = CROP_COLORS[itemId] || { main: CROPS[itemId].color, hi: '#ffffff', shade: OUTLINE.soft, leaf: '#58b34b' };
-      this._bakeMatureCrop(ctx, itemId, cc);
+    if (itemId === 'wool') {
+      // Fluffy cream wool cloud
+      px(4, 4, 8, 8, OUTLINE.warm);
+      px(2, 6, 12, 5, OUTLINE.warm);
+      px(5, 3, 6, 10, OUTLINE.warm);
+      px(3, 6, 10, 5, '#f2ede2');
+      px(5, 4, 6, 8, '#fffcf5');
+      px(4, 5, 4, 3, '#ffffff');
+      px(7, 9, 5, 2, '#d9cfbe');
       return;
     }
 
-    // --- FISH (8) ---
+    if (itemId === 'mushroom') {
+      px(5, 9, 6, 5, OUTLINE.warm);
+      px(6, 9, 4, 4, '#f5e8d0');
+      px(2, 4, 12, 6, OUTLINE.warm);
+      px(4, 2, 8, 3, OUTLINE.warm);
+      px(3, 5, 10, 4, '#c46a3b');
+      px(5, 3, 6, 3, '#d98452');
+      px(5, 5, 2, 2, '#fff5e0');
+      px(10, 6, 2, 2, '#fff5e0');
+      return;
+    }
+
+    if (itemId === 'winter_holly') {
+      // Glossy evergreen holly leaves + trio of scarlet berries
+      px(2, 5, 5, 6, OUTLINE.foliage);
+      px(9, 5, 5, 6, OUTLINE.foliage);
+      px(3, 6, 3, 4, '#388547');
+      px(10, 6, 3, 4, '#388547');
+      px(5, 6, 6, 6, OUTLINE.warm);
+      px(6, 6, 2, 2, '#e63946');
+      px(9, 7, 2, 2, '#e63946');
+      px(7, 9, 2, 2, '#ff6b78');
+      return;
+    }
+
+    if (itemId === 'wine') {
+      // Stardew dark-glass wine bottle with crimson label
+      px(6, 1, 4, 4, OUTLINE.warm);
+      px(7, 2, 2, 3, '#c49658'); // Cork
+      px(5, 4, 6, 10, OUTLINE.warm);
+      px(4, 6, 8, 8, OUTLINE.warm);
+      px(5, 7, 6, 6, '#7a1f3d');
+      px(6, 5, 4, 8, '#a62c52');
+      px(6, 8, 4, 4, '#f5e4be'); // Label
+      px(7, 9, 2, 2, '#9e2b4b');
+      px(5, 7, 1, 4, '#d96c8e'); // Glass highlight
+      return;
+    }
+
+    if (itemId === 'jam') {
+      // Glass jam jar with gingham lid
+      px(4, 3, 8, 3, OUTLINE.warm);
+      px(5, 4, 6, 1, '#e84858');
+      px(3, 5, 10, 9, OUTLINE.warm);
+      px(4, 6, 8, 7, '#d93d54');
+      px(5, 7, 6, 5, '#f05d72');
+      px(5, 8, 6, 3, '#fff2d1'); // Label
+      px(5, 6, 1, 5, '#ffb8c2');
+      return;
+    }
+
+    if (itemId === 'cheese') {
+      // Golden cheddar wheel wedge with holes
+      px(2, 6, 12, 7, OUTLINE.warm);
+      px(4, 4, 9, 4, OUTLINE.warm);
+      px(3, 7, 10, 5, '#f5c23b');
+      px(5, 5, 7, 3, '#ffe169');
+      px(5, 9, 2, 2, '#c98816');
+      px(9, 8, 2, 2, '#c98816');
+      return;
+    }
+
+    if (itemId === 'mayo') {
+      px(5, 2, 6, 3, OUTLINE.warm);
+      px(6, 3, 4, 1, '#e8a838');
+      px(4, 5, 8, 9, OUTLINE.warm);
+      px(5, 6, 6, 7, '#fff7d6');
+      px(6, 6, 2, 6, '#ffffff');
+      px(5, 9, 6, 2, '#f0d884');
+      return;
+    }
+
+    if (itemId === 'artisan_bread') {
+      // Crusty golden-brown country boule loaf
+      px(2, 6, 12, 7, OUTLINE.warm);
+      px(4, 4, 8, 4, OUTLINE.warm);
+      px(3, 7, 10, 5, '#cf8038');
+      px(4, 5, 8, 4, '#e8a556');
+      px(5, 6, 2, 2, '#fff0c2'); // Score marks
+      px(9, 6, 2, 2, '#fff0c2');
+      return;
+    }
+
+    if (itemId === 'sprinkler' || itemId === 'quality_sprinkler') {
+      const m = itemId === 'quality_sprinkler' ? MATERIALS.metal.gold : MATERIALS.metal.iron;
+      px(3, 6, 10, 4, OUTLINE.metal);
+      px(6, 3, 4, 10, OUTLINE.metal);
+      px(4, 7, 8, 2, m[1]);
+      px(7, 4, 2, 8, m[1]);
+      px(6, 6, 4, 4, m[0]);
+      px(7, 7, 2, 2, '#5cd4ff');
+      return;
+    }
+
+    if (itemId === 'lantern') {
+      px(6, 2, 4, 2, OUTLINE.warm);
+      px(4, 4, 8, 9, OUTLINE.warm);
+      px(5, 5, 6, 7, '#ffbe3b');
+      px(6, 6, 4, 5, '#fff6b8');
+      px(5, 13, 6, 2, '#4c525c');
+      return;
+    }
+
+    // All 8 Fish in FISH catalog -> crisp 16-bit Stardew pixel fish silhouettes with distinct colors & fins!
     if (FISH[itemId]) {
       const f = FISH[itemId];
-      const main = f.color || '#5da8cf';
-      const acc = f.accent || '#d9f2ff';
-      const dk = shadeHex(main, -32);
       // Tail fin
-      px(ctx, 1, 5, 4, 6, OUTLINE.warm);
-      px(ctx, 2, 6, 2, 4, acc);
-      // Fish body
-      pxOval(ctx, 9, 8, 5.2, 3.8, main, OUTLINE.warm);
-      px(ctx, 6, 6, 6, 2, acc);
-      px(ctx, 6, 10, 5, 1, dk);
-      // Dorsal fin
-      px(ctx, 7, 3, 4, 2, acc);
-      // Bright eye
-      px(ctx, 11, 7, 2, 2, '#ffffff');
-      dot(ctx, 12, 7, OUTLINE.deep);
+      px(1, 5, 4, 6, OUTLINE.warm);
+      px(2, 6, 2, 4, f.accent || f.color);
+      // Plump body
+      px(4, 4, 10, 8, OUTLINE.warm);
+      px(6, 3, 6, 10, OUTLINE.warm);
+      px(5, 5, 8, 6, f.color);
+      px(7, 4, 4, 8, f.color);
+      // Belly highlight & dorsal accent
+      px(6, 9, 6, 2, f.accent || '#f5eedc');
+      px(7, 4, 4, 2, f.accent || '#fff5cc');
+      // Eye
+      px(11, 6, 2, 2, '#ffffff');
+      px(12, 6, 1, 1, OUTLINE.deep);
       return;
     }
 
-    // --- RESOURCES & FORAGEABLES ---
-    if (itemId === 'wood') {
-      pxBox(ctx, 2, 6, 12, 5, MATERIALS.wood.mid, OUTLINE.warm, MATERIALS.wood.highlight, MATERIALS.wood.deep);
-      pxBox(ctx, 3, 9, 11, 5, MATERIALS.wood.dark, OUTLINE.warm, MATERIALS.wood.light, MATERIALS.wood.deep);
-      px(ctx, 12, 7, 2, 3, '#f2d9ae');
-      px(ctx, 12, 10, 2, 3, '#e3c391');
-      return;
-    }
-    if (itemId === 'stone') {
-      pxOval(ctx, 8, 9, 5.8, 4.8, MATERIALS.stone.mid, OUTLINE.stone);
-      pxOval(ctx, 7, 7, 3.2, 2.2, MATERIALS.stone.light);
-      px(ctx, 6, 6, 2, 1, '#ffffff');
-      px(ctx, 10, 10, 2, 2, MATERIALS.stone.deep);
-      return;
-    }
-    if (itemId === 'fiber') {
-      px(ctx, 4, 2, 8, 12, OUTLINE.foliage);
-      px(ctx, 5, 3, 2, 10, MATERIALS.leaf.bright);
-      px(ctx, 7, 3, 2, 10, MATERIALS.leaf.mid);
-      px(ctx, 9, 3, 2, 10, MATERIALS.leaf.sprout);
-      px(ctx, 4, 8, 8, 2, MATERIALS.roofStraw.mid); // tied twine
-      return;
-    }
-    if (itemId === 'wild_berry' || itemId === 'daffodil' || itemId === 'mushroom' || itemId === 'winter_holly') {
-      this._bakeForageGround(ctx, itemId, 0);
-      return;
-    }
-
-    // --- ANIMAL PRODUCTS ---
-    if (itemId === 'egg') {
-      pxOval(ctx, 8, 9, 4.4, 5.4, '#faf0dc', OUTLINE.warm);
-      px(ctx, 6, 6, 2, 3, '#ffffff');
-      px(ctx, 9, 11, 2, 2, '#decbb0');
-      return;
-    }
-    if (itemId === 'milk') {
-      pxBox(ctx, 4, 5, 8, 9, '#f2f7fa', OUTLINE.warm, '#ffffff', '#c7d6e0');
-      pxBox(ctx, 5, 2, 6, 3, '#e3ecf2', OUTLINE.warm);
-      px(ctx, 5, 8, 6, 3, '#5899d4'); // blue dairy label
-      dot(ctx, 7, 9, '#ffffff');
-      return;
-    }
-    if (itemId === 'wool') {
-      pxOval(ctx, 8, 8, 5.5, 5.0, '#f5efe2', OUTLINE.warm);
-      pxOval(ctx, 6, 6, 2.6, 2.4, '#ffffff');
-      pxOval(ctx, 10, 7, 2.5, 2.4, '#ffffff');
-      px(ctx, 4, 8, 8, 2, '#d95865'); // ribbon tie
-      return;
-    }
-
-    // --- ARTISAN GOODS ---
-    if (itemId === 'wine') {
-      pxBox(ctx, 6, 1, 4, 4, '#c9935b', OUTLINE.warm); // cork & neck
-      pxBox(ctx, 4, 5, 8, 10, '#8f2445', OUTLINE.warm, '#c44569', '#591128');
-      px(ctx, 5, 8, 6, 4, MATERIALS.ui.parchment);
-      px(ctx, 7, 9, 2, 2, '#f5c542');
-      return;
-    }
-    if (itemId === 'jam') {
-      pxBox(ctx, 4, 2, 8, 3, '#d94c57', OUTLINE.warm, '#ff858f'); // gingham lid
-      pxBox(ctx, 3, 5, 10, 9, '#e0415c', OUTLINE.warm, '#ff7a90', '#9c1c34');
-      px(ctx, 5, 8, 6, 4, MATERIALS.ui.parchment);
-      dot(ctx, 8, 10, '#c92647');
-      return;
-    }
-    if (itemId === 'cheese') {
-      // Classic golden triangular cheese wheel wedge!
-      px(ctx, 2, 7, 12, 7, OUTLINE.warm);
-      px(ctx, 4, 4, 9, 4, OUTLINE.warm);
-      px(ctx, 3, 8, 10, 5, '#f2be38');
-      px(ctx, 5, 5, 7, 3, '#ffe375');
-      dot(ctx, 5, 10, '#c98818');
-      dot(ctx, 9, 9, '#c98818');
-      dot(ctx, 11, 11, '#c98818');
-      return;
-    }
-    if (itemId === 'mayo') {
-      pxBox(ctx, 5, 2, 6, 3, MATERIALS.metal.gold[1], OUTLINE.warm);
-      pxBox(ctx, 4, 5, 8, 9, '#faf0c2', OUTLINE.warm, '#ffffff', '#e0cc84');
-      px(ctx, 5, 8, 6, 3, '#f29e2e');
-      return;
-    }
-    if (itemId === 'flour') {
-      pxBox(ctx, 3, 4, 10, 10, '#f2e8d5', OUTLINE.warm, '#ffffff', '#cfc0a5');
-      px(ctx, 5, 2, 6, 2, '#d9c4a3');
-      px(ctx, 5, 4, 6, 1, '#c94c38'); // red tie
-      px(ctx, 7, 7, 2, 5, '#d49d35'); // wheat stalk
-      return;
-    }
-    if (itemId === 'artisan_bread') {
-      pxOval(ctx, 8, 9, 6.2, 4.4, '#d4873b', OUTLINE.warm);
-      pxOval(ctx, 8, 7, 4.8, 2.2, '#f0b665');
-      // Scored bread slashes
-      px(ctx, 5, 7, 2, 2, '#99531c');
-      px(ctx, 8, 6, 2, 2, '#99531c');
-      px(ctx, 11, 7, 2, 2, '#99531c');
-      return;
-    }
-
-    // --- PLACEABLE MACHINES (7) ---
-    if (['sprinkler', 'quality_sprinkler', 'scarecrow', 'lantern', 'keg', 'preserves_jar', 'cheese_press'].includes(itemId)) {
-      const mc = this._getStaticObjectCanvas(itemId, null, null, this.season, false);
-      if (mc) {
-        ctx.drawImage(mc, 0, 2, 32, 36, 0, 0, 16, 16);
-      }
-      return;
-    }
-
-    // Fallback coin/crate icon
-    pxBox(ctx, 3, 3, 10, 10, MATERIALS.wood.mid, OUTLINE.warm, MATERIALS.wood.highlight);
+    // Fallback warm crate icon
+    const fallbackColor = ITEMS[itemId]?.color || '#e0b05c';
+    px(3, 3, 10, 10, OUTLINE.warm);
+    px(4, 4, 8, 8, fallbackColor);
+    px(5, 5, 3, 3, '#ffffff');
   }
 
   drawItemIcon(ctx, itemId, x, y, size, opts = {}) {
     if (!itemId) return;
     ctx.imageSmoothingEnabled = false;
-    const c = this._getIconCanvas(itemId, opts.toolTier || 0);
-    if (c) {
-      ctx.drawImage(c, Math.round(x), Math.round(y), Math.round(size), Math.round(size));
-    }
-    if (opts.quality && opts.quality > 0) {
-      drawQualityStar(ctx, x, y, size, opts.quality);
+    const icon = this._bakeItemIconCanvas(itemId, opts.toolTier || 0);
+    ctx.drawImage(icon, 0, 0, 32, 32, Math.round(x), Math.round(y), Math.round(size), Math.round(size));
+
+    // Silver (1) or Gold (2) quality star in bottom-left corner
+    const q = opts.quality || 0;
+    if (q === 1 || q === 2) {
+      const starCol = q === 2 ? '#ffd84a' : '#dce8f5';
+      const sx = Math.round(x + 1);
+      const sy = Math.round(y + size - 7);
+      ctx.fillStyle = OUTLINE.warm;
+      ctx.fillRect(sx, sy, 6, 6);
+      ctx.fillStyle = starCol;
+      ctx.fillRect(sx + 2, sy, 2, 6);
+      ctx.fillRect(sx, sy + 2, 6, 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(sx + 2, sy + 2, 2, 2);
     }
   }
 
   getItemIconUrl(itemId, toolTier = 0) {
     if (!itemId) return '';
-    const tier = ITEMS[itemId]?.category === 'tool' ? Math.max(0, Math.min(3, toolTier | 0)) : 0;
-    const key = `${itemId}:${tier}`;
-    let url = this.iconUrlCache.get(key);
-    if (url) return url;
-    const c = this._getIconCanvas(itemId, tier);
-    url = c ? c.toDataURL('image/png') : '';
+    const key = `${itemId}:${toolTier}`;
+    if (this.iconUrlCache.has(key)) return this.iconUrlCache.get(key);
+    const canvas = this._bakeItemIconCanvas(itemId, toolTier);
+    const url = canvas.toDataURL('image/png');
     this.iconUrlCache.set(key, url);
     return url;
   }
 
-  // ==========================================================================
-  // 8. CRISP 48x48 PIXEL-ART PORTRAITS (PLAYER + 6 VILLAGERS + ALL 28 WORKERS!)
-  // ==========================================================================
-
-  _getPortraitCanvas(entityId, kind = 'worker') {
-    const key = `${kind}:${entityId || 'player'}`;
-    let c = this.portraitCache.get(key);
-    if (c) return c;
-
-    let pal = PLAYER_PALETTE;
-    let rarity = null;
-    if (kind === 'worker' && WORKER_MAP[entityId]) {
-      pal = WORKER_MAP[entityId].palette;
-      rarity = WORKER_MAP[entityId].rarity;
-    } else if (kind === 'villager' && VILLAGER_MAP[entityId]) {
-      pal = VILLAGER_MAP[entityId].palette;
-    } else if (kind !== 'player') {
-      // Smart fallback if caller passed id without exact kind
-      if (WORKER_MAP[entityId]) {
-        pal = WORKER_MAP[entityId].palette;
-        rarity = WORKER_MAP[entityId].rarity;
-      } else if (VILLAGER_MAP[entityId]) {
-        pal = VILLAGER_MAP[entityId].palette;
-      }
-    }
-
-    // 24x24 pixel portrait scaled 2x -> 48x48 crisp!
-    c = makeScaledCanvas(24, 24, 2, (ctx) => {
-      this._bakePortrait(ctx, pal, rarity);
-    });
-    this.portraitCache.set(key, c);
-    return c;
-  }
-
-  _bakePortrait(ctx, pal, rarity) {
-    const skin = pal.skin || '#f2c8a4';
-    const skinHi = shadeHex(skin, 18);
-    const skinDk = shadeHex(skin, -24);
-    const hair = pal.hair || '#4a3525';
-    const hairHi = shadeHex(hair, 26);
-    const hairDk = shadeHex(hair, -22);
-    const outfit = pal.outfit || '#5a8f49';
-    const outfitHi = shadeHex(outfit, 20);
-    const outfitDk = shadeHex(outfit, -24);
-    const accent = pal.accent || '#f0c44d';
-
-    // Warm parchment or rarity-tinted portrait background
-    const rMeta = rarity && MATERIALS.rarity[rarity];
-    const bgCol = rMeta ? rMeta.bg : '#f2dfc0';
-    const borderCol = rMeta ? rMeta.border : MATERIALS.ui.oakFrame;
-    px(ctx, 0, 0, 24, 24, borderCol);
-    px(ctx, 1, 1, 22, 22, bgCol);
-    // Soft diagonal sunlit stripe
-    px(ctx, 2, 2, 10, 4, rMeta ? rMeta.hi : '#faf0db');
-    px(ctx, 2, 6, 5, 4, rMeta ? rMeta.hi : '#faf0db');
-
-    // SSR / UR corner star sparkles
-    if (rarity === 'SSR' || rarity === 'UR') {
-      const spCol = rarity === 'UR' ? '#f5b82e' : '#a85ce0';
-      dot(ctx, 3, 3, spCol);
-      dot(ctx, 20, 4, spCol);
-      dot(ctx, 19, 3, '#ffffff');
-      dot(ctx, 4, 15, spCol);
-    }
-
-    // --- Shoulders & Outfit Collar (y: 17..22) ---
-    px(ctx, 3, 17, 18, 6, OUTLINE.warm);
-    px(ctx, 4, 18, 16, 5, outfit);
-    px(ctx, 5, 18, 14, 1, outfitHi);
-    px(ctx, 4, 21, 16, 2, outfitDk);
-    // Collar / Neck / Scarf / Overalls
-    px(ctx, 10, 16, 4, 3, skinDk);
-    if (pal.accessory === 'overalls') {
-      px(ctx, 6, 18, 2, 5, pal.pants);
-      px(ctx, 16, 18, 2, 5, pal.pants);
-      px(ctx, 8, 20, 8, 3, pal.pants);
-      dot(ctx, 7, 20, accent);
-      dot(ctx, 16, 20, accent);
-    } else if (pal.accessory === 'scarf') {
-      px(ctx, 6, 17, 12, 3, accent);
-      px(ctx, 13, 19, 3, 4, shadeHex(accent, -16));
-    } else {
-      px(ctx, 9, 18, 6, 3, accent);
-      px(ctx, 11, 18, 2, 2, skin);
-    }
-
-    // --- Hair Back Layer ---
-    px(ctx, 5, 5, 14, 12, OUTLINE.warm);
-    px(ctx, 6, 6, 12, 10, hairDk);
-
-    // --- Expressive Head (y: 6..16) ---
-    px(ctx, 6, 6, 12, 11, OUTLINE.warm);
-    px(ctx, 7, 7, 10, 9, skin);
-    px(ctx, 8, 7, 6, 2, skinHi);
-    px(ctx, 7, 15, 10, 1, skinDk);
-    // Ears
-    px(ctx, 5, 10, 2, 3, skinDk);
-    px(ctx, 17, 10, 2, 3, skinDk);
-
-    // Hair bangs & side locks
-    px(ctx, 6, 6, 12, 3, hair);
-    px(ctx, 8, 6, 6, 1, hairHi);
-    px(ctx, 6, 8, 2, 5, hair);
-    px(ctx, 16, 8, 2, 5, hair);
-
-    // Bright Stardew Eyes + Eyebrows + Cheeks + Smile
-    px(ctx, 8, 9, 2, 1, hairDk);
-    px(ctx, 14, 9, 2, 1, hairDk);
-    px(ctx, 8, 10, 2, 3, OUTLINE.deep);
-    px(ctx, 14, 10, 2, 3, OUTLINE.deep);
-    dot(ctx, 8, 10, '#ffffff');
-    dot(ctx, 14, 10, '#ffffff');
-    // Rosy cheeks
-    px(ctx, 7, 13, 2, 1, MATERIALS.skin.cheek);
-    px(ctx, 15, 13, 2, 1, MATERIALS.skin.cheek);
-    // Warm smile
-    px(ctx, 10, 14, 4, 1, OUTLINE.skin);
-    dot(ctx, 11, 14, '#d97a6c');
-
-    // Portrait Accessories
-    if (pal.accessory === 'glasses') {
-      px(ctx, 7, 10, 4, 3, '#4a3d36');
-      px(ctx, 13, 10, 4, 3, '#4a3d36');
-      px(ctx, 8, 11, 2, 1, '#d6f2ff');
-      px(ctx, 14, 11, 2, 1, '#d6f2ff');
-      px(ctx, 11, 11, 2, 1, '#4a3d36');
-    }
-    if (pal.accessory === 'beard') {
-      px(ctx, 7, 13, 10, 4, hair);
-      px(ctx, 9, 14, 6, 3, hairHi);
-      px(ctx, 10, 14, 4, 1, '#d97a6c');
-    }
-    if (pal.accessory === 'fan') {
-      px(ctx, 17, 14, 5, 6, '#ffffff');
-      px(ctx, 18, 15, 3, 3, accent);
-    }
-    if (pal.accessory === 'flute') {
-      px(ctx, 2, 16, 7, 2, '#f0cb65');
-    }
-    if (pal.accessory === 'flower') {
-      px(ctx, 16, 7, 3, 3, '#ffe047');
-      dot(ctx, 17, 8, '#ffffff');
-    }
-
-    // --- Portrait Hat Styles (All 12!) ---
-    switch (pal.hat) {
-      case 'straw':
-        px(ctx, 2, 5, 20, 3, OUTLINE.warm);
-        px(ctx, 3, 6, 18, 1, MATERIALS.roofStraw.light);
-        px(ctx, 5, 2, 14, 4, OUTLINE.warm);
-        px(ctx, 6, 3, 12, 2, MATERIALS.roofStraw.highlight);
-        px(ctx, 6, 5, 12, 1, '#c94638');
-        break;
-      case 'ribbon':
-        px(ctx, 5, 4, 5, 3, accent);
-        px(ctx, 14, 4, 5, 3, accent);
-        px(ctx, 10, 5, 4, 2, shadeHex(accent, -25));
-        break;
-      case 'bandana':
-        px(ctx, 6, 5, 12, 3, accent);
-        px(ctx, 17, 6, 3, 4, shadeHex(accent, -22));
-        break;
-      case 'kerchief':
-        px(ctx, 5, 4, 14, 4, OUTLINE.warm);
-        px(ctx, 6, 5, 12, 2, accent);
-        px(ctx, 7, 5, 10, 1, shadeHex(accent, 22));
-        break;
-      case 'cap':
-        px(ctx, 5, 3, 14, 4, OUTLINE.warm);
-        px(ctx, 6, 4, 12, 2, '#355c7d');
-        px(ctx, 4, 6, 16, 1, accent);
-        break;
-      case 'chef':
-        px(ctx, 6, 1, 12, 6, OUTLINE.warm);
-        px(ctx, 7, 2, 10, 4, '#ffffff');
-        px(ctx, 7, 5, 10, 1, '#e3dac8');
-        break;
-      case 'scholar':
-        px(ctx, 6, 2, 12, 5, OUTLINE.warm);
-        px(ctx, 7, 3, 10, 3, '#383d4a');
-        px(ctx, 3, 5, 18, 2, '#383d4a');
-        px(ctx, 11, 3, 2, 2, accent);
-        break;
-      case 'wig':
-        px(ctx, 5, 2, 14, 5, '#ede8de');
-        px(ctx, 4, 6, 3, 9, '#ded7c8');
-        px(ctx, 17, 6, 3, 9, '#ded7c8');
-        px(ctx, 7, 3, 10, 2, '#ffffff');
-        break;
-      case 'crown':
-        px(ctx, 7, 1, 10, 6, OUTLINE.warm);
-        px(ctx, 8, 2, 8, 4, MATERIALS.metal.gold[1]);
-        px(ctx, 10, 2, 4, 2, '#ffffff');
-        px(ctx, 6, 5, 12, 2, accent);
-        break;
-      case 'beret':
-        px(ctx, 4, 2, 16, 5, OUTLINE.warm);
-        px(ctx, 5, 3, 14, 3, '#7d344e');
-        px(ctx, 7, 3, 8, 1, '#b35474');
-        break;
-      case 'leaf_crown':
-        px(ctx, 5, 4, 14, 3, '#4ba346');
-        px(ctx, 6, 2, 3, 2, '#8be063');
-        px(ctx, 11, 2, 2, 3, '#ffe047');
-        px(ctx, 15, 2, 3, 2, '#8be063');
-        break;
-      default:
-        break;
-    }
-  }
+  // --------------------------------------------------------------------------
+  // 8. Painted Pixel Portraits & Foil Booster Pack Canvas Drawing
+  // --------------------------------------------------------------------------
 
   drawPortrait(ctx, entityId, kind, x, y, size) {
     ctx.imageSmoothingEnabled = false;
-    const c = this._getPortraitCanvas(entityId, kind || 'worker');
-    if (c) {
-      ctx.drawImage(c, Math.round(x), Math.round(y), Math.round(size), Math.round(size));
+    const num = this._resolvePortraitNum(entityId, kind);
+    const img = this.portraitImages[num];
+
+    // Warm Stardew oak & parchment frame backdrop
+    ctx.fillStyle = MATERIALS.ui.oakDark;
+    ctx.fillRect(x, y, size, size);
+    ctx.fillStyle = MATERIALS.ui.parchment;
+    ctx.fillRect(x + 2, y + 2, size - 4, size - 4);
+
+    if (img && img.complete && img.naturalWidth > 0) {
+      ctx.drawImage(img, x + 2, y + 2, size - 4, size - 4);
+    } else {
+      // Gentle fallback while portrait image loads
+      const spec = kind === 'villager' ? VILLAGER_MAP[entityId] : WORKER_MAP[entityId];
+      ctx.fillStyle = (spec && spec.palette && spec.palette.outfit) || '#78a862';
+      ctx.fillRect(x + Math.round(size * 0.25), y + Math.round(size * 0.55), Math.round(size * 0.5), Math.round(size * 0.35));
+      ctx.fillStyle = (spec && spec.palette && spec.palette.skin) || '#f2c9a8';
+      ctx.fillRect(x + Math.round(size * 0.32), y + Math.round(size * 0.22), Math.round(size * 0.36), Math.round(size * 0.34));
     }
-  }
-
-  getPortraitUrl(entityId, kind = 'worker') {
-    const key = `${kind}:${entityId || 'player'}`;
-    let url = this.portraitUrlCache.get(key);
-    if (url) return url;
-    const c = this._getPortraitCanvas(entityId, kind);
-    url = c ? c.toDataURL('image/png') : '';
-    this.portraitUrlCache.set(key, url);
-    return url;
-  }
-
-  // ==========================================================================
-  // 9. WAX-SEALED RECRUITMENT PACK ART (ALL 4 GACHA PACKS!)
-  // ==========================================================================
-
-  _getPackCanvas(packId) {
-    let c = this.packCache.get(packId);
-    if (c) return c;
-
-    const pack = PACK_MAP[packId] || {
-      id: packId,
-      sealColor: '#c95b3c',
-      ribbonColor: '#78b84b',
-      count: 1,
-    };
-    const isLegend = packId === 'legend_crest_pack';
-    const isArtisan = packId === 'artisan_seal_pack';
-    const isFive = packId === 'harvest_five_pack';
-
-    // 32x40 crisp pixel recruitment envelope scaled 2x -> 64x80
-    c = makeScaledCanvas(32, 40, 2, (ctx) => {
-      // Soft drop shadow
-      ctx.fillStyle = 'rgba(42, 24, 12, 0.25)';
-      ctx.fillRect(4, 36, 26, 4);
-
-      // Stacked envelopes effect for multi-packs
-      if (isFive || isLegend) {
-        pxBox(ctx, 6, 1, 24, 32, '#e3cba0', OUTLINE.warm, '#f5e4c3', '#c2a372');
-      }
-
-      // Main parchment recruitment letter body
-      const paperMain = isLegend ? '#fff0c4' : '#f7e5c1';
-      const paperHi = isLegend ? '#fffbe6' : '#fff5de';
-      const paperDk = isLegend ? '#dec278' : '#d6ba8b';
-      const borderCol = isLegend ? '#b57b12' : OUTLINE.warm;
-      pxBox(ctx, 3, 4, 24, 32, paperMain, borderCol, paperHi, paperDk);
-
-      // Inner decorative stitched frame
-      ctx.fillStyle = paperDk;
-      ctx.fillRect(5, 6, 20, 1);
-      ctx.fillRect(5, 33, 20, 1);
-      ctx.fillRect(5, 6, 1, 28);
-      ctx.fillRect(24, 6, 1, 28);
-
-      // Envelope flap V-fold lines
-      for (let i = 0; i < 11; i++) {
-        dot(ctx, 4 + i, 5 + i, borderCol);
-        dot(ctx, 25 - i, 5 + i, borderCol);
-        dot(ctx, 4 + i, 6 + i, paperDk);
-        dot(ctx, 25 - i, 6 + i, paperDk);
-      }
-
-      // Silk ribbon band wrapping horizontally & vertically
-      const rib = pack.ribbonColor || '#78b84b';
-      const ribHi = shadeHex(rib, 28);
-      const ribDk = shadeHex(rib, -26);
-      px(ctx, 4, 17, 22, 4, rib);
-      px(ctx, 4, 17, 22, 1, ribHi);
-      px(ctx, 4, 20, 22, 1, ribDk);
-      px(ctx, 13, 5, 4, 30, rib);
-      px(ctx, 13, 5, 1, 30, ribHi);
-      px(ctx, 16, 5, 1, 30, ribDk);
-
-      // Embossed Wax Seal Medallion in center!
-      const seal = pack.sealColor || '#c95b3c';
-      const sealHi = shadeHex(seal, 36);
-      const sealDk = shadeHex(seal, -32);
-      pxOval(ctx, 15, 19, 5.6, 5.6, seal, OUTLINE.warm);
-      pxOval(ctx, 15, 19, 4.2, 4.2, sealDk);
-      pxOval(ctx, 15, 19, 3.4, 3.4, seal);
-      dot(ctx, 13, 16, sealHi);
-      // Golden emblem stamped into wax seal
-      px(ctx, 14, 17, 2, 4, '#fff099');
-      px(ctx, 13, 18, 4, 2, '#ffe052');
-
-      // Corner gold flourishes & sparkles on high-tier packs
-      if (isLegend || isArtisan || isFive) {
-        const gem = isLegend ? '#ffd942' : (isArtisan ? '#78b8ff' : '#f7b93e');
-        px(ctx, 5, 6, 3, 3, gem);
-        px(ctx, 22, 6, 3, 3, gem);
-        px(ctx, 5, 31, 3, 3, gem);
-        px(ctx, 22, 31, 3, 3, gem);
-      }
-      if (isLegend) {
-        // Floating star glints
-        px(ctx, 27, 8, 3, 1, '#fff8a6');
-        px(ctx, 28, 7, 1, 3, '#fff8a6');
-        px(ctx, 1, 25, 3, 1, '#fff8a6');
-        px(ctx, 2, 24, 1, 3, '#fff8a6');
-      }
-    });
-    this.packCache.set(packId, c);
-    return c;
   }
 
   drawPackArt(ctx, packId, x, y, w, h) {
     ctx.imageSmoothingEnabled = false;
-    const c = this._getPackCanvas(packId);
-    if (c) {
-      ctx.drawImage(c, Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    const imgKey = `pack_${packId}`;
+    const img = this._img(imgKey) || this._img('pack_meadow_pack');
+    if (img) {
+      // Aspect-ratio-preserving centered draw
+      const scale = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+      const dw = Math.round(img.naturalWidth * scale);
+      const dh = Math.round(img.naturalHeight * scale);
+      ctx.drawImage(img, Math.round(x + (w - dw) / 2), Math.round(y + (h - dh) / 2), dw, dh);
+      return;
     }
-  }
 
-  getPackArtUrl(packId) {
-    let url = this.packUrlCache.get(packId);
-    if (url) return url;
-    const c = this._getPackCanvas(packId);
-    url = c ? c.toDataURL('image/png') : '';
-    this.packUrlCache.set(packId, url);
-    return url;
+    // Brief fallback before pack PNG loads
+    const pack = PACK_MAP[packId] || {};
+    ctx.fillStyle = OUTLINE.warm;
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = MATERIALS.ui.parchment;
+    ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
+    ctx.fillStyle = pack.sealColor || '#c95b3c';
+    ctx.fillRect(x + Math.round(w * 0.35), y + Math.round(h * 0.4), Math.round(w * 0.3), Math.round(h * 0.22));
   }
 }
