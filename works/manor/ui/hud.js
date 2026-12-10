@@ -832,7 +832,8 @@ export class ManorHUD {
   _syncHotbar(force = false) {
     const s = this.engine.state;
     const sel = s.player.selectedSlot;
-    const sig = `${sel}|${s.player.waterLevel}/${s.player.waterMax}|` +
+    const atlasRev = this.atlas?.assetVersion ?? this.atlas?.readyRevision ?? (this.atlas?.isReady ? 1 : 0);
+    const sig = `${atlasRev}|${sel}|${s.player.waterLevel}/${s.player.waterMax}|` +
       s.inventory.slice(0, HOTBAR_SIZE).map((it) => {
         if (!it) return '-';
         const tier = ITEMS[it.itemId]?.category === 'tool' ? (s.player.toolTiers[it.itemId] || 0) : 0;

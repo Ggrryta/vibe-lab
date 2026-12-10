@@ -160,7 +160,14 @@ export class WorldRenderer {
     this._lastSeason = null;
     this._assetsVersion = 0;
 
-    // React cleanly when real 16-bit PNG sheets finish async loading
+    // Cached 8-neighbor 47-tile CC0 autotile bitmasks (rebuilt only when map.ground changes)
+    this._maskCacheGround = null;
+    this._dirtMasks = null;
+    this._waterMasks = null;
+    this._cobbleMasks = null;
+    this._maskArg = { dirtMask: 255, waterMask: 255, cobbleMask: 255, ground: null, tx: 0, ty: 0 };
+
+    // React cleanly when real 16-bit CC0/v2 PNG sheets finish async loading
     if (this.atlas && typeof this.atlas.onReady === 'function') {
       this.atlas.onReady(() => {
         this._assetsVersion++;
@@ -440,8 +447,54 @@ export class WorldRenderer {
   }
 
   // --------------------------------------------------------------------------
-  // Layer 1: Ground Terrain, Animated Water, Tilled/Watered Soil, Puddles, Waterfall
+  // Layer 1: Ground Terrain (CC0 47-Tile Autotiling), Water, Soil & Waterfall
   // --------------------------------------------------------------------------
+
+  _ensureAutotileMasks(ground) {
+    if (this._maskCacheGround === ground && this._dirtMasks) return;
+    this._maskCacheGround = ground;
+    const total = MAP_W * MAP_H;
+    const dirtMasks = new Uint8Array(total);
+    const waterMasks = new Uint8Array(total);
+    const cobbleMasks = new Uint8Array(total);
+
+    const isDirt = (t) => t === TILE_TYPE.DIRT || t === TILE_TYPE.PATH;
+    const isWater = (t) => t === TILE_TYPE.WATER || t === TILE_TYPE.BRIDGE || t === TILE_TYPE.PIER;
+    const isCobble = (t) => t === TILE_TYPE.COBBLESTONE;
+
+    const calcMask = (tx, ty, matchFn, oobMatch) => {
+      const same = (x, y) => {
+        if (!inBounds(x, y)) return oobMatch;
+        return matchFn(ground[y]?.[x]);
+      };
+      const N = same(tx, ty - 1);
+      const E = same(tx + 1, ty);
+      const S = same(tx, ty + 1);
+      const W = same(tx - 1, ty);
+      const NE = N && E && same(tx + 1, ty - 1);
+      const SE = S && E && same(tx + 1, ty + 1);
+      const SW = S && W && same(tx - 1, ty + 1);
+      const NW = N && W && same(tx - 1, ty - 1);
+      return (
+        (N ? 1 : 0) | (E ? 2 : 0) | (S ? 4 : 0) | (W ? 8 : 0) |
+        (NE ? 16 : 0) | (SE ? 32 : 0) | (SW ? 64 : 0) | (NW ? 128 : 0)
+      );
+    };
+
+    for (let ty = 0; ty < MAP_H; ty++) {
+      const rowOff = ty * MAP_W;
+      for (let tx = 0; tx < MAP_W; tx++) {
+        const idx = rowOff + tx;
+        dirtMasks[idx] = calcMask(tx, ty, isDirt, false);
+        waterMasks[idx] = calcMask(tx, ty, isWater, true);
+        cobbleMasks[idx] = calcMask(tx, ty, isCobble, false);
+      }
+    }
+
+    this._dirtMasks = dirtMasks;
+    this._waterMasks = waterMasks;
+    this._cobbleMasks = cobbleMasks;
+  }
 
   _drawGroundLayer(ctx, state, season, weather, animTime, minTx, maxTx, minTy, maxTy) {
     const map = state.map;
@@ -449,134 +502,48 @@ export class WorldRenderer {
     const variant = map.variant;
     const soil = map.soil || {};
     const isRainy = weather === 'rain' || weather === 'storm';
-    const pal = SEASON_PALETTES[season] || SEASON_PALETTES.spring;
 
-    // 1. Seamless 128x128 world-aligned seasonal grass meadow base (zero boxy grid seams!)
-    const grassImg = typeof this.atlas.getGrassImage === 'function'
-      ? this.atlas.getGrassImage(season)
-      : null;
-    if (grassImg) {
-      const gx0 = Math.floor((minTx * TILE) / 128) * 128;
-      const gy0 = Math.floor((minTy * TILE) / 128) * 128;
-      const gx1 = (maxTx + 1) * TILE;
-      const gy1 = (maxTy + 1) * TILE;
-      for (let gy = gy0; gy < gy1; gy += 128) {
-        for (let gx = gx0; gx < gx1; gx += 128) {
-          ctx.drawImage(grassImg, gx, gy, 128, 128);
-        }
-      }
-    }
+    this._ensureAutotileMasks(ground);
+    const dirtMasks = this._dirtMasks;
+    const waterMasks = this._waterMasks;
+    const cobbleMasks = this._cobbleMasks;
+    const maskArg = this._maskArg;
+    maskArg.ground = ground;
 
-    const isLandTile = (x, y) => {
-      if (!inBounds(x, y)) return false;
-      const t = ground[y]?.[x];
-      return t !== TILE_TYPE.WATER && t !== TILE_TYPE.BRIDGE && t !== TILE_TYPE.PIER;
-    };
-    const isGrassTile = (x, y) => {
-      if (!inBounds(x, y)) return false;
-      const t = ground[y]?.[x];
-      return t === TILE_TYPE.GRASS || t === TILE_TYPE.FLOWERS;
-    };
-
-    // 2. Non-grass terrain, tilled/watered soil, organic shorelines & warm borders
     for (let ty = minTy; ty <= maxTy; ty++) {
       const gRow = ground[ty];
       const vRow = variant[ty];
       if (!gRow) continue;
       const py = ty * TILE;
+      const rowOff = ty * MAP_W;
 
       for (let tx = minTx; tx <= maxTx; tx++) {
         const tileType = gRow[tx];
         const v = vRow ? vRow[tx] : 0;
         const px = tx * TILE;
+        const idx = rowOff + tx;
         const k = `${tx},${ty}`;
         const sEntry = soil[k];
         const soilState = sEntry && sEntry.tilled
           ? { tilled: true, watered: !!sEntry.watered }
           : null;
 
-        // Skip redundant per-tile grass draw when seamless 128x128 grass PNG already covers it
-        if (!(grassImg && tileType === TILE_TYPE.GRASS && !soilState)) {
-          this.atlas.drawTile(ctx, tileType, px, py, v, season, animTime, soilState);
-        }
+        maskArg.dirtMask = dirtMasks[idx];
+        maskArg.waterMask = waterMasks[idx];
+        maskArg.cobbleMask = cobbleMasks[idx];
+        maskArg.tx = tx;
+        maskArg.ty = ty;
 
-        // Warm crisp soil bed edge framing where tilled soil meets non-tilled ground
-        if (soilState) {
-          const rimCol = soilState.watered ? 'rgba(42, 22, 10, 0.52)' : 'rgba(92, 54, 24, 0.44)';
-          const hiCol = soilState.watered ? 'rgba(130, 82, 48, 0.34)' : 'rgba(224, 174, 114, 0.36)';
-          ctx.fillStyle = rimCol;
-          if (!soil[`${tx},${ty - 1}`]?.tilled) ctx.fillRect(px + 1, py, TILE - 2, 2);
-          if (!soil[`${tx},${ty + 1}`]?.tilled) ctx.fillRect(px + 1, py + TILE - 2, TILE - 2, 2);
-          if (!soil[`${tx - 1},${ty}`]?.tilled) ctx.fillRect(px, py + 1, 2, TILE - 2);
-          if (!soil[`${tx + 1},${ty}`]?.tilled) ctx.fillRect(px + TILE - 2, py + 1, 2, TILE - 2);
-          ctx.fillStyle = hiCol;
-          if (!soil[`${tx},${ty - 1}`]?.tilled) ctx.fillRect(px + 2, py + 2, TILE - 4, 1);
-        }
+        // CC0 47-tile autotiled terrain (grass, dirt/path, water banks, bridges/piers over water, plaza, soil)
+        this.atlas.drawTile(ctx, tileType, px, py, v, season, animTime, soilState, maskArg);
 
-        // Organic earthy edge softening where dirt / path meets seamless grass meadow
-        if (!soilState && (tileType === TILE_TYPE.DIRT || tileType === TILE_TYPE.PATH)) {
-          const tuft = pal.grass[1];
-          const edgeShade = 'rgba(72, 46, 22, 0.22)';
-          if (isGrassTile(tx, ty - 1)) {
-            ctx.fillStyle = edgeShade;
-            ctx.fillRect(px, py, TILE, 2);
-            ctx.fillStyle = tuft;
-            ctx.fillRect(px + 4, py, 5, 2);
-            ctx.fillRect(px + 18, py, 7, 2);
-          }
-          if (isGrassTile(tx, ty + 1)) {
-            ctx.fillStyle = tuft;
-            ctx.fillRect(px + 7, py + TILE - 2, 6, 2);
-            ctx.fillRect(px + 21, py + TILE - 2, 5, 2);
-          }
-          if (isGrassTile(tx - 1, ty)) {
-            ctx.fillStyle = tuft;
-            ctx.fillRect(px, py + 6, 2, 6);
-            ctx.fillRect(px, py + 19, 2, 5);
-          }
-          if (isGrassTile(tx + 1, ty)) {
-            ctx.fillStyle = tuft;
-            ctx.fillRect(px + TILE - 2, py + 8, 2, 5);
-            ctx.fillRect(px + TILE - 2, py + 21, 2, 6);
-          }
-        }
-
-        // Stardew shoreline bank + animated foam edges & sunlit shimmer on water tiles
+        // Subtle pixel water shimmer glint on visible water tiles
         if (tileType === TILE_TYPE.WATER) {
-          const foamWave = Math.round(Math.sin(animTime * 2.6 + tx * 0.8 + ty * 0.6));
-          if (isLandTile(tx, ty - 1)) {
-            // Warm earthen bank & overhanging grass lip on north shore
-            ctx.fillStyle = '#6b4728';
-            ctx.fillRect(px, py, TILE, 4);
-            ctx.fillStyle = pal.grass[2];
-            ctx.fillRect(px, py, TILE, 2);
-            ctx.fillStyle = 'rgba(225, 248, 255, 0.45)';
-            ctx.fillRect(px + 3, py + 5 + (foamWave > 0 ? 1 : 0), TILE - 6, 1);
-          }
-          if (isLandTile(tx, ty + 1)) {
-            ctx.fillStyle = 'rgba(92, 62, 34, 0.55)';
-            ctx.fillRect(px, py + TILE - 2, TILE, 2);
-            ctx.fillStyle = 'rgba(225, 248, 255, 0.36)';
-            ctx.fillRect(px + 4, py + TILE - 4 + (foamWave < 0 ? 1 : 0), TILE - 8, 1);
-          }
-          if (isLandTile(tx - 1, ty)) {
-            ctx.fillStyle = 'rgba(92, 62, 34, 0.55)';
-            ctx.fillRect(px, py, 2, TILE);
-            ctx.fillStyle = 'rgba(225, 248, 255, 0.38)';
-            ctx.fillRect(px + 3, py + 4, 1, TILE - 8);
-          }
-          if (isLandTile(tx + 1, ty)) {
-            ctx.fillStyle = 'rgba(92, 62, 34, 0.55)';
-            ctx.fillRect(px + TILE - 2, py, 2, TILE);
-            ctx.fillStyle = 'rgba(225, 248, 255, 0.38)';
-            ctx.fillRect(px + TILE - 4, py + 4, 1, TILE - 8);
-          }
-
           const phase = (animTime * 1.4 + tx * 0.9 + ty * 1.3) % 3.4;
           if (phase < 0.7) {
             const gx = px + 6 + ((tx * 7 + ty * 13) % 16);
             const gy = py + 8 + ((tx * 11 + ty * 5) % 16);
-            ctx.fillStyle = 'rgba(235, 252, 255, 0.55)';
+            ctx.fillStyle = 'rgba(235, 252, 255, 0.50)';
             ctx.fillRect(gx, gy, phase < 0.35 ? 4 : 2, 1);
           }
         } else if (isRainy && tileType !== TILE_TYPE.BRIDGE && tileType !== TILE_TYPE.PIER) {
@@ -584,13 +551,13 @@ export class WorldRenderer {
           if (!soilState && ((tx * 17 + ty * 31) % 11 === 0)) {
             const cx = px + 14 + ((tx * 5) % 6);
             const cy = py + 15 + ((ty * 7) % 6);
-            ctx.fillStyle = 'rgba(72, 134, 178, 0.32)';
+            ctx.fillStyle = 'rgba(72, 134, 178, 0.28)';
             ctx.fillRect(cx - 5, cy - 2, 10, 4);
             ctx.fillRect(cx - 3, cy - 3, 6, 6);
             const rp = (animTime * 2.2 + tx * 0.7 + ty * 1.1) % 1.6;
             if (rp < 0.8) {
               const r = 1 + Math.floor(rp * 6);
-              ctx.strokeStyle = `rgba(218, 244, 255, ${(0.55 * (1 - rp / 0.8)).toFixed(2)})`;
+              ctx.strokeStyle = `rgba(218, 244, 255, ${(0.52 * (1 - rp / 0.8)).toFixed(2)})`;
               ctx.lineWidth = 1;
               ctx.strokeRect(cx - r, cy - Math.max(1, Math.floor(r * 0.5)), r * 2, Math.max(2, r));
             }
@@ -599,8 +566,8 @@ export class WorldRenderer {
       }
     }
 
-    // Animated Crystal Pond Waterfall Inlet (tx = 4..5, ty = 16 in core/mapGen.js)
-    if (minTx <= 6 && maxTx >= 3 && minTy <= 17 && maxTy >= 15) {
+    // Animated Crystal Pond Waterfall Inlet (tx = 5..6, ty = 16 in organic core/mapGen.js)
+    if (minTx <= 7 && maxTx >= 4 && minTy <= 17 && maxTy >= 15) {
       this._drawWaterfallInlet(ctx, animTime, season);
     }
 
@@ -620,7 +587,7 @@ export class WorldRenderer {
 
   _drawWaterfallInlet(ctx, animTime, season) {
     const pal = SEASON_PALETTES[season] || SEASON_PALETTES.spring;
-    const baseX = 4 * TILE;
+    const baseX = 5 * TILE;
     const baseY = 16 * TILE;
     const width = 2 * TILE;
 
@@ -980,13 +947,15 @@ export class WorldRenderer {
         const shakeTimer = shakes[k] || 0;
         const shakeX = shakeTimer > 0 ? Math.sin(shakeTimer * 58) * Math.min(3.5, shakeTimer * 15) : 0;
 
-        // Smooth tree canopy translucency when farmer walks behind tree
+        // Smooth tree canopy translucency when farmer walks behind tree (expanded for hero/cluster canopies)
         let canopyAlpha = 1;
         if (obj.type === 'tree') {
+          const isWide = obj.variant === 'cherry' || obj.variant === 'pine_cluster' || obj.variant === 'oak_cluster';
+          const halfW = isWide ? 1.85 : 1.35;
           const behind = player &&
-            Math.abs(player.x - (tx + 0.5)) < 1.35 &&
+            Math.abs(player.x - (tx + 0.5)) < halfW &&
             player.y < ty + 0.55 &&
-            player.y > ty - 2.35;
+            player.y > ty - 2.45;
           const targetAlpha = behind ? 0.45 : 1.0;
           const prevAlpha = this._treeAlpha.has(k) ? this._treeAlpha.get(k) : 1.0;
           canopyAlpha = lerp(prevAlpha, targetAlpha, 1 - Math.exp(-12 * dt));
@@ -1003,8 +972,8 @@ export class WorldRenderer {
           sortY: (ty + (isFlat ? 0.72 : 0.96)) * TILE,
           order: 2,
           draw: () => {
-            // Soft elliptical ground shadow under tall objects (trees include baked shadow in SpriteAtlas)
-            if (obj.type === 'lantern' || obj.type === 'scarecrow' || obj.type === 'keg' || obj.type === 'preserves_jar' || obj.type === 'cheese_press') {
+            // Soft elliptical ground shadow under artisan machines & scarecrows (trees & lanterns bake shadows in SpriteAtlas)
+            if (obj.type === 'scarecrow' || obj.type === 'keg' || obj.type === 'preserves_jar' || obj.type === 'cheese_press') {
               ctx.fillStyle = 'rgba(28, 18, 10, 0.22)';
               ctx.beginPath();
               ctx.ellipse(px + 16, py + 28, 10, 4, 0, 0, Math.PI * 2);
@@ -2092,7 +2061,7 @@ export class WorldRenderer {
       const tx = Number(key.slice(0, comma));
       const ty = Number(key.slice(comma + 1));
       const flicker = 1 + Math.sin(animTime * 4.5 + tx * 2.1 + ty * 1.7) * 0.04;
-      pushLight(tx + 0.5, ty + 0.25, (obj.lightRadius || 4.5) * flicker, 0.94, 0.30, false);
+      pushLight(tx + 0.5, ty - 0.45, (obj.lightRadius || 4.5) * flicker, 0.94, 0.30, false);
     }
 
     // 4. Playable Farmer warm personal lantern aura

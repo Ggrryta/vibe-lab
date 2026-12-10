@@ -25,11 +25,13 @@ sound.setWeather(engine.state.weather);
 const renderer = new WorldRenderer(canvas, engine, atlas);
 const hud = new ManorHUD(engine, renderer, atlas, sound);
 
-// Re-sync pixel item icons & open modals as soon as real PNG sprite sheets finish loading
+// Re-sync pixel item icons & open modals progressively as CC0/TinyFarm PNG sheets finish loading
 if (typeof atlas.onReady === 'function') {
   atlas.onReady(() => {
     hud._syncHotbar(true);
-    hud._rerenderCurrentModal();
+    if (hud.activeModal && !(hud.activeModal === 'gacha_tavern' && hud.gachaStage)) {
+      hud._rerenderCurrentModal();
+    }
   });
 }
 
@@ -111,8 +113,8 @@ window.__manor = {
   },
   openPack: (packId = 'meadow_pack') => engine.openPack(packId),
   triggerFishing: () => {
-    // Move player to fishing pier & cast rod
-    engine.state.player.x = 10.5;
+    // Move player to west tip of fishing pier & cast rod into pond
+    engine.state.player.x = 9.5;
     engine.state.player.y = 18.5;
     engine.state.player.facing = 'left';
     engine.selectHotbar(5);

@@ -1,0 +1,18 @@
+Ninja Adventure Asset Pack (CC0 1.0 Universal - Public Domain)
+==============================================================
+Authors: Pixel-Boy & AAA
+Source:  https://github.com/pixel-boy/NinjaAdventure
+         https://pixel-boy.itch.io/ninja-adventure-asset-pack
+
+License: Creative Commons Zero v1.0 Universal (CC0 1.0)
+You can copy, modify, distribute and perform the work, even for commercial
+purposes, all without asking permission.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Included Curated Sprite Sheets:
+- TilesetFloor.png       (352x417, 16x16 grid — 4-season & plaza 47-tile autotile terrain)
+- TilesetFloorDetail.png (256x80,  16x16 grid — grass tufts, wildflowers, pebbles, twigs)
+- TilesetWater.png       (208x80,  16x16 grid — 47-tile autotile water banks, lily pads, fish)
+- TilesetNature.png      (350x220, 16x16 grid — 4-season trees, forest clusters, stumps, rocks, flowers)
+- TilesetHouse.png       (528x368, 16x16 grid — cottages, shops, wooden bridges, fences, ovens, stalls)
+- TilesetElement.png     (256x240, 16x16 grid — street lantern, open/closed chests, scarecrow, wells, signs)

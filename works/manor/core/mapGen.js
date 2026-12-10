@@ -1,6 +1,7 @@
 // ============================================================================
-// 星谷庄园物语 — Hand-Crafted 36x24 Cozy Valley Map Generator
-// Exports createInitialMap() & tile coordinate helpers.
+// 星谷庄园物语 — Organic Hand-Crafted 36x24 Cozy Valley Map Generator
+// Designed for 47-tile CC0 auto-tiling (organic curved creek, rounded crystal
+// pond, rounded farm clearings, soft village plaza, staggered 4-season groves).
 // ============================================================================
 
 import { MAP_W, MAP_H, TILE_TYPE } from './config.js';
@@ -26,13 +27,13 @@ function hashVariant(x, y) {
 
 /**
  * Generates the initial 36x24 Stardew-grade valley map:
- * - West (x: 2..19): Farmhouse, Mailbox, Shipping Bin, Fertile Farm Clearing,
- *   Pasture/Building Area, Crystal Fishing Pond with Wooden Pier & Waterfall Inlet.
- * - Center (x: 20..22): Sparkling Valley Creek with 2 wide Wooden Footbridges.
- * - East (x: 23..33): Cozy Cobblestone Village Square with Seed Shop, Carpenter Shop,
- *   Community Bundles Shrine, Village Well, Recruitment Tavern, Blacksmith Stall,
- *   and South-East Wildflower Park.
- * - Perimeter: Lush pine & oak forest border with choppable trees & forage spots.
+ * - West (x: 2..19): Farmhouse, Mailbox, Shipping Bin, Organic Rounded Farm
+ *   Clearing & Pasture, Curving Footpaths, Crystal Oval Fishing Pond with
+ *   Wooden Pier & Waterfall Inlet.
+ * - Center (x: 19..22): Gently Meandering Valley Creek with 2 Wooden Bridges.
+ * - East (x: 23..33): Organic Rounded Village Plaza with Seed Shop, Carpenter,
+ *   Community Shrine, Ancient Well, Recruitment Tavern, Blacksmith, and Park.
+ * - Perimeter: Staggered, unclipped 4-season Cherry/Pine/Oak forest groves.
  */
 export function createInitialMap() {
   const ground = [];
@@ -61,61 +62,113 @@ export function createInitialMap() {
     }
   };
 
-  // 1. Sparkling Valley Creek running north-to-south around x = 20..21
+  // 1. Gently Meandering Scenic Valley Creek (2-tile wide S-curve for lush banks)
+  const creekColsByRow = [
+    [19, 20], // y=0
+    [19, 20], // y=1
+    [19, 20], // y=2
+    [20, 21], // y=3
+    [20, 21], // y=4
+    [20, 21], // y=5
+    [20, 21], // y=6 (under North Bridge)
+    [20, 21], // y=7 (under North Bridge)
+    [21, 22], // y=8 (swings gracefully east)
+    [21, 22], // y=9
+    [21, 22], // y=10
+    [20, 21], // y=11 (swings gently west)
+    [20, 21], // y=12
+    [20, 21], // y=13
+    [20, 21], // y=14
+    [20, 21], // y=15
+    [20, 21], // y=16 (under South Bridge)
+    [20, 21], // y=17 (under South Bridge)
+    [19, 20], // y=18 (curves softly southwest)
+    [19, 20], // y=19
+    [19, 20], // y=20
+    [18, 19, 20], // y=21 (serene south creek basin)
+    [18, 19, 20], // y=22
+    [18, 19, 20], // y=23
+  ];
   for (let y = 0; y < MAP_H; y++) {
-    setTile(21, y, TILE_TYPE.WATER);
-    if (y <= 3 || y >= 19 || (y >= 10 && y <= 13)) {
-      setTile(20, y, TILE_TYPE.WATER);
+    for (const cx of creekColsByRow[y]) {
+      setTile(cx, y, TILE_TYPE.WATER);
     }
   }
 
-  // 2. South-West Crystal Fishing Pond (organic rounded basin + waterfall inlet)
-  fillRect(3, 17, 10, 21, TILE_TYPE.WATER);
-  // Round off pond corners for natural shoreline
-  setTile(3, 17, TILE_TYPE.GRASS);
-  setTile(10, 17, TILE_TYPE.GRASS);
-  setTile(3, 21, TILE_TYPE.GRASS);
-  setTile(10, 21, TILE_TYPE.GRASS);
-  // Waterfall inlet from north-west forest rock
-  setTile(4, 16, TILE_TYPE.WATER);
-  setTile(5, 16, TILE_TYPE.WATER);
+  // 2. Organic Rounded Crystal Fishing Pond (South-West Cove + Waterfall Inlet)
+  const pondRows = [
+    [16, 5, 6],  // north waterfall inlet
+    [17, 4, 9],
+    [18, 3, 9],
+    [19, 3, 10],
+    [20, 4, 9],
+    [21, 5, 8],
+  ];
+  for (const [py, x0, x1] of pondRows) {
+    for (let x = x0; x <= x1; x++) {
+      setTile(x, py, TILE_TYPE.WATER);
+    }
+  }
 
-  // Wooden Fishing Pier extending into pond
+  // Wooden Fishing Pier extending smoothly into the crystal pond
   setTile(9, 18, TILE_TYPE.PIER);
   setTile(10, 18, TILE_TYPE.PIER);
   setTile(11, 18, TILE_TYPE.PIER);
 
-  // 3. Fertile Farm Clearing (west crop plot + east pasture plot)
+  // 3. Organic Rounded Farmstead Clearings (soft corners for 47-tile autotiling!)
+  // Main West Crop Field
   fillRect(4, 8, 11, 14, TILE_TYPE.DIRT);
+  setTile(4, 8, TILE_TYPE.GRASS);
+  setTile(11, 8, TILE_TYPE.GRASS);
+  setTile(4, 14, TILE_TYPE.GRASS);
+  setTile(11, 14, TILE_TYPE.GRASS);
+
+  // East Farm Pasture / Building Clearing
   fillRect(14, 8, 18, 14, TILE_TYPE.DIRT);
+  setTile(14, 8, TILE_TYPE.GRASS);
+  setTile(18, 8, TILE_TYPE.GRASS);
+  setTile(14, 14, TILE_TYPE.GRASS);
+  setTile(18, 14, TILE_TYPE.GRASS);
 
-  // 4. Warm Dirt Paths on Farm Side
-  // Main horizontal road from farmhouse porch to North Bridge
-  fillRect(4, 6, 19, 7, TILE_TYPE.PATH);
-  // Vertical farm spine from Shipping Bin down to Pond Pier & South Bridge
-  fillRect(12, 6, 13, 18, TILE_TYPE.PATH);
-  // Connecting path from farm spine east to South Bridge
-  fillRect(14, 16, 19, 17, TILE_TYPE.PATH);
+  // 4. Warm Curving Dirt Footpaths on Farm Side
+  // Farmhouse porch to North Bridge (2-tile warm country lane)
+  fillRect(5, 6, 19, 7, TILE_TYPE.PATH);
+  setTile(4, 6, TILE_TYPE.PATH);
+  // Central farm lane curving from Shipping Bin south to Pond Pier
+  fillRect(12, 6, 13, 17, TILE_TYPE.PATH);
+  setTile(12, 18, TILE_TYPE.PATH);
+  // Gentle curved path from farm lane east to South Bridge
+  fillRect(13, 16, 19, 17, TILE_TYPE.PATH);
 
-  // 5. Two Wide Wooden Footbridges across the Creek
+  // 5. Two Warm Wooden Footbridges spanning the Meandering Creek
   fillRect(20, 6, 22, 7, TILE_TYPE.BRIDGE);
   fillRect(20, 16, 22, 17, TILE_TYPE.BRIDGE);
 
-  // 6. East Cozy Cobblestone Village Square
+  // 6. East Cozy Village Courtyard (rounded corners for organic stone-earth plaza)
   fillRect(23, 6, 32, 13, TILE_TYPE.COBBLESTONE);
+  setTile(23, 6, TILE_TYPE.GRASS);
+  setTile(32, 6, TILE_TYPE.GRASS);
+  setTile(23, 13, TILE_TYPE.GRASS);
+  setTile(32, 13, TILE_TYPE.GRASS);
+
+  // Southern Village Lane connecting South Bridge, Tavern & Blacksmith
   fillRect(23, 16, 32, 18, TILE_TYPE.COBBLESTONE);
+  setTile(32, 18, TILE_TYPE.GRASS);
+  setTile(23, 18, TILE_TYPE.GRASS);
   fillRect(23, 14, 23, 15, TILE_TYPE.COBBLESTONE);
   fillRect(28, 14, 28, 15, TILE_TYPE.COBBLESTONE);
 
-  // 7. Decorative Wildflower Patches
+  // 7. Decorative Wildflower Clusters (scattered organically near edges & park)
   const flowerSpots = [
-    [3, 5], [3, 4], [12, 5], [14, 5], [15, 5],
-    [11, 19], [11, 20], [12, 20], [13, 20],
-    [24, 10], [24, 11], [23, 19], [24, 19], [25, 19],
-    [26, 20], [27, 20], [28, 19], [29, 20], [30, 19], [31, 19],
+    [3, 5], [4, 7], [11, 8], [14, 8], [15, 5],
+    [11, 19], [12, 20], [13, 19], [7, 15], [9, 15],
+    [24, 10], [24, 11], [23, 19], [24, 20], [26, 19],
+    [27, 20], [29, 19], [30, 20], [31, 19], [19, 9],
   ];
   for (const [fx, fy] of flowerSpots) {
-    setTile(fx, fy, TILE_TYPE.FLOWERS);
+    if (ground[fy][fx] === TILE_TYPE.GRASS) {
+      setTile(fx, fy, TILE_TYPE.FLOWERS);
+    }
   }
 
   // 8. Static Landmarks & Interactable Structures
@@ -253,7 +306,7 @@ export function createInitialMap() {
     }
   }
 
-  // 10. Objects Layer (Trees, Street Lanterns, Fences, Starter Debris, Forage)
+  // 10. Objects Layer (Staggered Forest Groves, Street Lanterns, Fences, Debris, Forage)
   const objects = {};
   const canPlaceObj = (tx, ty) => {
     if (!inBounds(tx, ty)) return false;
@@ -263,41 +316,40 @@ export function createInitialMap() {
     return g !== TILE_TYPE.WATER && g !== TILE_TYPE.BRIDGE && g !== TILE_TYPE.PIER;
   };
 
-  // Perimeter forest border (permanent scenic trees on outermost ring)
-  for (let x = 0; x < MAP_W; x++) {
-    for (const y of [0, 1, MAP_H - 1]) {
-      if (x === 20 || x === 21 || x === 22) continue;
-      if (y === 1 && (x >= 4 && x <= 11)) continue; // breathing room behind farmhouse
-      if (y === 1 && (x >= 24 && x <= 32)) continue; // breathing room behind shops
-      if ((x + y) % 2 === 0 || y === 0 || y === MAP_H - 1) {
-        if (canPlaceObj(x, y)) {
-          objects[tileKey(x, y)] = {
-            type: 'tree',
-            variant: (x * 3 + y) % 3 === 0 ? 'oak' : 'pine',
-            hp: 99,
-            maxHp: 99,
-            choppable: false,
-          };
-        }
-      }
-    }
-  }
-  for (let y = 2; y < MAP_H - 1; y++) {
-    for (const x of [0, 1, MAP_W - 2, MAP_W - 1]) {
-      if ((x === 1 || x === MAP_W - 2) && y % 2 === 1) continue;
-      if (canPlaceObj(x, y)) {
-        objects[tileKey(x, y)] = {
-          type: 'tree',
-          variant: (x + y * 2) % 3 === 0 ? 'oak' : 'pine',
-          hp: 99,
-          maxHp: 99,
-          choppable: false,
-        };
-      }
+  // Staggered, Natural Perimeter Forest Border (anchored at y >= 1 so top canopies are NEVER clipped!)
+  const perimeterForest = [
+    // North-West Forest Backdrop (staggered y=1..2)
+    [1, 1, 'pine_cluster'], [3, 1, 'cherry'], [10, 1, 'oak'], [12, 1, 'pine'],
+    [14, 1, 'cherry'], [16, 1, 'pine_cluster'], [18, 1, 'oak'],
+    // North-East Village Backdrop (staggered y=1..2)
+    [22, 1, 'cherry'], [24, 1, 'oak'], [27, 1, 'pine'], [30, 1, 'cherry'],
+    [33, 1, 'pine_cluster'], [34, 2, 'oak'],
+    // West Forest Edge (organic staggered clusters, never a flat line)
+    [0, 3, 'pine'], [1, 4, 'oak'], [0, 6, 'cherry'], [1, 8, 'pine_cluster'],
+    [0, 10, 'oak'], [1, 12, 'pine'], [0, 14, 'cherry'], [1, 16, 'pine_cluster'],
+    [0, 19, 'pine'], [1, 21, 'oak_cluster'], [2, 22, 'pine'],
+    // East Forest Edge (organic staggered clusters)
+    [34, 4, 'pine'], [35, 6, 'cherry'], [34, 8, 'oak_cluster'],
+    [35, 11, 'pine'], [34, 13, 'cherry'], [35, 16, 'pine_cluster'],
+    [34, 18, 'oak'], [35, 20, 'pine'], [33, 22, 'cherry'],
+    // South Valley Forest Frame (y=22..23)
+    [4, 22, 'cherry'], [9, 22, 'pine'], [11, 22, 'oak_cluster'],
+    [14, 22, 'cherry'], [16, 22, 'pine'], [22, 22, 'oak_cluster'],
+    [25, 22, 'cherry'], [28, 22, 'pine'], [30, 22, 'oak'],
+  ];
+  for (const [tx, ty, v] of perimeterForest) {
+    if (canPlaceObj(tx, ty)) {
+      objects[tileKey(tx, ty)] = {
+        type: 'tree',
+        variant: v,
+        hp: 99,
+        maxHp: 99,
+        choppable: false,
+      };
     }
   }
 
-  // Warm Street Lanterns along paths & village square (cast warm pools of light at dusk/night)
+  // Warm Wooden Street Lanterns along country lanes & village square
   const lanternCoords = [
     [3, 6], [13, 5], [19, 5], [23, 5], [33, 6],
     [11, 17], [19, 15], [23, 15], [28, 17], [32, 16],
@@ -325,12 +377,13 @@ export function createInitialMap() {
     }
   }
 
-  // Choppable Valley Trees (pine & oak inside farm groves for wood harvesting)
+  // Choppable Valley Grove Trees (cherry, pine & oak scattered naturally for wood)
   const choppableTrees = [
-    [2, 3, 'pine'], [3, 2, 'oak'], [2, 8, 'pine'], [2, 11, 'oak'], [2, 14, 'pine'],
-    [14, 2, 'oak'], [16, 3, 'pine'], [18, 2, 'oak'], [18, 4, 'pine'],
-    [15, 19, 'oak'], [17, 20, 'pine'], [18, 18, 'oak'],
-    [33, 4, 'pine'], [33, 11, 'oak'], [33, 19, 'pine'], [23, 21, 'oak'], [31, 21, 'pine'],
+    [2, 3, 'pine'], [2, 9, 'cherry'], [2, 13, 'oak'],
+    [13, 2, 'oak'], [15, 3, 'cherry'], [17, 3, 'pine'],
+    [15, 19, 'cherry'], [17, 20, 'pine'], [14, 20, 'oak'],
+    [33, 4, 'pine'], [33, 10, 'cherry'], [33, 19, 'oak'],
+    [23, 21, 'oak'], [31, 21, 'cherry'],
   ];
   for (const [tx, ty, v] of choppableTrees) {
     if (canPlaceObj(tx, ty)) {
@@ -344,20 +397,20 @@ export function createInitialMap() {
     }
   }
 
-  // Starter Farm Debris (weeds, twigs, rocks, stumps) — light & rewarding to clear
+  // Starter Farm Debris (weeds, twigs, rocks, stumps) — light & inviting to clear
   const starterDebris = [
     // Weeds (scythe -> fiber)
     [4, 11, 'weed'], [5, 13, 'weed'], [9, 12, 'weed'], [10, 14, 'weed'],
     [14, 10, 'weed'], [16, 13, 'weed'], [17, 9, 'weed'], [18, 12, 'weed'],
     [6, 15, 'weed'], [8, 15, 'weed'],
     // Twigs (axe -> wood)
-    [5, 10, 'twig'], [10, 9, 'twig'], [15, 11, 'twig'], [17, 14, 'twig'],
+    [5, 10, 'twig'], [10, 9, 'twig'], [15, 11, 'twig'], [17, 13, 'twig'],
     [14, 13, 'twig'], [7, 14, 'twig'], [16, 8, 'twig'],
     // Rocks (pickaxe -> stone)
     [4, 13, 'rock'], [9, 10, 'rock'], [11, 13, 'rock'], [15, 9, 'rock'],
     [18, 10, 'rock'], [16, 14, 'rock'], [14, 18, 'rock'],
     // Stumps (axe -> extra wood)
-    [3, 12, 'stump'], [18, 14, 'stump'], [15, 4, 'stump'],
+    [3, 12, 'stump'], [18, 15, 'stump'], [15, 4, 'stump'],
   ];
   for (const [dx, dy, kind] of starterDebris) {
     if (canPlaceObj(dx, dy)) {
@@ -370,9 +423,9 @@ export function createInitialMap() {
     }
   }
 
-  // Starter Spring Forageables in forest & park
+  // Starter Spring Forageables in forest glades & village park
   const starterForage = [
-    [13, 3, 'wild_berry'],
+    [12, 3, 'wild_berry'],
     [3, 15, 'daffodil'],
     [17, 19, 'mushroom'],
     [27, 19, 'daffodil'],
@@ -389,8 +442,8 @@ export function createInitialMap() {
 
   // Valid forage respawn pool (checked daily on morning roll)
   const forageSpawns = [
-    [13, 3], [14, 4], [16, 4], [17, 3],
-    [3, 10], [3, 15], [7, 16], [14, 19], [16, 20], [17, 19],
+    [12, 3], [14, 4], [16, 4], [17, 4],
+    [3, 10], [3, 15], [7, 16], [13, 19], [16, 20], [17, 19],
     [24, 20], [26, 19], [27, 19], [29, 19], [30, 20], [32, 19],
   ];
 
@@ -398,8 +451,8 @@ export function createInitialMap() {
   const zones = {
     farmableBounds: { minX: 2, maxX: 19, minY: 2, maxY: 21 },
     farm: { minX: 4, maxX: 18, minY: 8, maxY: 14, anchor: { tx: 8, ty: 10 } },
-    ranch: { minX: 14, maxX: 19, minY: 8, maxY: 15, anchor: { tx: 16, ty: 11 } },
-    workshop: { minX: 13, maxX: 19, minY: 7, maxY: 14, anchor: { tx: 14, ty: 9 } },
+    ranch: { minX: 14, maxX: 18, minY: 8, maxY: 14, anchor: { tx: 16, ty: 11 } },
+    workshop: { minX: 13, maxX: 18, minY: 7, maxY: 14, anchor: { tx: 14, ty: 9 } },
     fishing: {
       anchor: { tx: 10, ty: 18 },
       spots: [

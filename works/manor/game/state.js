@@ -6,6 +6,7 @@
 import {
   SEASONS,
   SEASON_META,
+  TILE_TYPE,
   DAY_START_MIN,
   HOTBAR_SIZE,
   INVENTORY_SIZE,
@@ -18,7 +19,23 @@ import {
   BUNDLES,
   ITEMS,
 } from '../core/config.js';
-import { createInitialMap } from '../core/mapGen.js';
+import { createInitialMap, tileKey, parseTileKey, inBounds } from '../core/mapGen.js';
+
+export const MAP_LAYOUT_VERSION = 3;
+
+const MIGRATION_SOLID_TYPES = new Set([
+  'tree',
+  'rock',
+  'stump',
+  'fence',
+  'lantern',
+  'sprinkler',
+  'quality_sprinkler',
+  'scarecrow',
+  'keg',
+  'preserves_jar',
+  'cheese_press',
+]);
 
 export function rollWeatherForSeason(season) {
   const meta = SEASON_META[season] || SEASON_META.spring;
@@ -166,6 +183,7 @@ export function createInitialState() {
 
   return {
     version: 2,
+    mapLayoutVersion: MAP_LAYOUT_VERSION,
     day: 1,
     seasonIndex: 0,
     season: SEASONS[0],
@@ -265,6 +283,7 @@ export function serializeState(state) {
   if (!state) return null;
   const plain = {
     version: 2,
+    mapLayoutVersion: state.mapLayoutVersion || MAP_LAYOUT_VERSION,
     day: state.day,
     seasonIndex: state.seasonIndex,
     season: state.season,
@@ -459,9 +478,140 @@ export function deserializeState(raw) {
     const waterTier = Math.min(3, Math.max(0, toolTiers.watering_can || 0));
     const waterMax = TOOL_TIERS[waterTier].waterCap;
 
+    const buildings = Array.isArray(raw.buildings) ? deepCloneJson(raw.buildings) : [];
+    const animals = Array.isArray(raw.animals) ? deepCloneJson(raw.animals) : [];
+    const needsMapMigration = raw.mapLayoutVersion !== MAP_LAYOUT_VERSION;
+
+    let migratedGround = deepCloneJson(raw.map.ground);
+    let migratedVariant = Array.isArray(raw.map.variant)
+      ? deepCloneJson(raw.map.variant)
+      : fresh.map.variant;
+    let migratedSoil = raw.map.soil && typeof raw.map.soil === 'object'
+      ? deepCloneJson(raw.map.soil)
+      : {};
+    let migratedObjects = raw.map.objects && typeof raw.map.objects === 'object'
+      ? deepCloneJson(raw.map.objects)
+      : {};
+
+    let playerX = Number.isFinite(raw.player.x) ? raw.player.x : fresh.player.x;
+    let playerY = Number.isFinite(raw.player.y) ? raw.player.y : fresh.player.y;
+    let playerFacing = raw.player.facing || 'down';
+
+    if (needsMapMigration) {
+      migratedGround = fresh.map.ground;
+      migratedVariant = fresh.map.variant;
+
+      const blockedStructTiles = new Set();
+      for (const s of fresh.map.staticStructures) {
+        for (let dy = 0; dy < s.h; dy++) {
+          for (let dx = 0; dx < s.w; dx++) {
+            blockedStructTiles.add(tileKey(s.tx + dx, s.ty + dy));
+          }
+        }
+      }
+      const buildingTiles = new Set();
+      for (const b of buildings) {
+        const bw = b.w || 1;
+        const bh = b.h || 1;
+        for (let dy = 0; dy < bh; dy++) {
+          for (let dx = 0; dx < bw; dx++) {
+            buildingTiles.add(tileKey(b.tx + dx, b.ty + dy));
+          }
+        }
+      }
+
+      const isWaterOrSpan = (g) =>
+        g === TILE_TYPE.WATER || g === TILE_TYPE.BRIDGE || g === TILE_TYPE.PIER;
+
+      // Filter saved soil/crops against new organic ground & structures
+      const cleanSoil = {};
+      for (const [k, s] of Object.entries(migratedSoil)) {
+        const { tx, ty } = parseTileKey(k);
+        if (!inBounds(tx, ty)) continue;
+        const g = migratedGround[ty][tx];
+        if (isWaterOrSpan(g) || g === TILE_TYPE.COBBLESTONE) continue;
+        if (blockedStructTiles.has(k) || buildingTiles.has(k)) continue;
+        cleanSoil[k] = s;
+      }
+      migratedSoil = cleanSoil;
+
+      // Keep player machines, player-crafted lanterns & valid non-tree debris; replace old trees & street lanterns
+      const cleanObjects = {};
+      for (const [k, obj] of Object.entries(migratedObjects)) {
+        if (!obj || typeof obj !== 'object') continue;
+        if (obj.type === 'tree') continue;
+        if (obj.type === 'lantern' && obj.permanent) continue;
+        const { tx, ty } = parseTileKey(k);
+        if (!inBounds(tx, ty)) continue;
+        const g = migratedGround[ty][tx];
+        if (isWaterOrSpan(g)) continue;
+        if (blockedStructTiles.has(k) || buildingTiles.has(k)) continue;
+        cleanObjects[k] = obj;
+      }
+
+      // Inject fresh staggered 4-season Cherry/Pine/Oak groves & street lanterns on free tiles
+      for (const [k, obj] of Object.entries(fresh.map.objects)) {
+        if (obj.type !== 'tree' && obj.type !== 'lantern') continue;
+        if (cleanObjects[k] || buildingTiles.has(k) || blockedStructTiles.has(k) || migratedSoil[k]) {
+          continue;
+        }
+        cleanObjects[k] = deepCloneJson(obj);
+      }
+      migratedObjects = cleanObjects;
+
+      // Ensure player spawn isn't trapped by new water/trees/lanterns
+      const isPosBlocked = (x, y) => {
+        const minTx = Math.floor(x - 0.27);
+        const maxTx = Math.floor(x + 0.27);
+        const minTy = Math.floor(y - 0.21);
+        const maxTy = Math.floor(y + 0.21);
+        for (let ty = minTy; ty <= maxTy; ty++) {
+          for (let tx = minTx; tx <= maxTx; tx++) {
+            if (!inBounds(tx, ty)) return true;
+            if (migratedGround[ty][tx] === TILE_TYPE.WATER) return true;
+            const k = tileKey(tx, ty);
+            if (blockedStructTiles.has(k) || buildingTiles.has(k)) return true;
+            const o = migratedObjects[k];
+            if (o && MIGRATION_SOLID_TYPES.has(o.type)) return true;
+          }
+        }
+        return false;
+      };
+
+      if (isPosBlocked(playerX, playerY)) {
+        const sp = fresh.map.playerSpawn || { tx: 6, ty: 6, facing: 'down' };
+        playerX = sp.tx + 0.5;
+        playerY = sp.ty + 0.5;
+        playerFacing = sp.facing || 'down';
+      }
+
+      // Nudge any worker/animal off water tiles if the curved creek/pond shifted under them
+      for (const w of workers) {
+        const wx = Math.floor(w.x);
+        const wy = Math.floor(w.y);
+        if (!inBounds(wx, wy) || migratedGround[wy][wx] === TILE_TYPE.WATER) {
+          w.x = 7.5;
+          w.y = 10.5;
+          w.targetX = 7.5;
+          w.targetY = 10.5;
+        }
+      }
+      for (const a of animals) {
+        const ax = Math.floor(a.x);
+        const ay = Math.floor(a.y);
+        if (!inBounds(ax, ay) || migratedGround[ay][ax] === TILE_TYPE.WATER) {
+          a.x = 15.5;
+          a.y = 11.5;
+          a.targetX = 15.5;
+          a.targetY = 11.5;
+        }
+      }
+    }
+
     const state = {
       ...fresh,
       version: 2,
+      mapLayoutVersion: MAP_LAYOUT_VERSION,
       day: Math.max(1, Math.min(14, Math.floor(raw.day || 1))),
       seasonIndex,
       season,
@@ -479,11 +629,11 @@ export function deserializeState(raw) {
 
       player: {
         ...fresh.player,
-        x: Number.isFinite(raw.player.x) ? raw.player.x : fresh.player.x,
-        y: Number.isFinite(raw.player.y) ? raw.player.y : fresh.player.y,
+        x: playerX,
+        y: playerY,
         vx: 0,
         vy: 0,
-        facing: raw.player.facing || 'down',
+        facing: playerFacing,
         walkFrame: 0,
         energy: Math.max(0, Number(raw.player.energy ?? BASE_MAX_ENERGY)),
         maxEnergy: Math.max(BASE_MAX_ENERGY, Number(raw.player.maxEnergy) || BASE_MAX_ENERGY),
@@ -502,14 +652,14 @@ export function deserializeState(raw) {
       inventory,
       map: {
         ...fresh.map,
-        ground: deepCloneJson(raw.map.ground),
-        variant: Array.isArray(raw.map.variant) ? deepCloneJson(raw.map.variant) : fresh.map.variant,
-        soil: raw.map.soil && typeof raw.map.soil === 'object' ? deepCloneJson(raw.map.soil) : {},
-        objects: raw.map.objects && typeof raw.map.objects === 'object' ? deepCloneJson(raw.map.objects) : {},
+        ground: migratedGround,
+        variant: migratedVariant,
+        soil: migratedSoil,
+        objects: migratedObjects,
       },
 
-      buildings: Array.isArray(raw.buildings) ? deepCloneJson(raw.buildings) : [],
-      animals: Array.isArray(raw.animals) ? deepCloneJson(raw.animals) : [],
+      buildings,
+      animals,
       shippingBin: Array.isArray(raw.shippingBin) ? deepCloneJson(raw.shippingBin) : [],
       pendingOvernightSummary: raw.pendingOvernightSummary
         ? deepCloneJson(raw.pendingOvernightSummary)
