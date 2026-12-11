@@ -52,10 +52,10 @@ function getPackArtFallback(atlas, packId) {
     }
   } catch { /* fallback below */ }
   const map = {
-    meadow_pack: '../../assets/manor/v2/packs/pack_market.png',
-    harvest_five_pack: '../../assets/manor/v2/packs/pack_headhunt.png',
-    artisan_seal_pack: '../../assets/manor/v2/packs/pack_crossover.png',
-    legend_crest_pack: '../../assets/manor/v2/packs/pack_legend.png',
+    meadow_pack: '../../assets/manor/v4/pack_meadow.png',
+    harvest_five_pack: '../../assets/manor/v4/pack_starlight.png',
+    artisan_seal_pack: '../../assets/manor/v4/pack_artisan.png',
+    legend_crest_pack: '../../assets/manor/v4/pack_legend.png',
   };
   return map[packId] || map.meadow_pack;
 }
@@ -326,7 +326,7 @@ export class GachaStage {
         <!-- Seamless Full-Bleed Hero 3D Foil Pack Arena -->
         <section class="gs-pack-arena" id="gs-pack-arena">
           <div class="gs-pack-hint" id="gs-pack-hint">→ 向右拖动顶部金边撕开，或点击招募包直接启封</div>
-          <div class="gs-pack-wrapper" id="gs-pack-wrapper" style="--tear:0">
+          <div class="gs-pack-wrapper" id="gs-pack-wrapper" data-pack="meadow_pack" style="--tear:0">
             <i class="gs-pack-sparkle s1"></i>
             <i class="gs-pack-sparkle s2"></i>
             <i class="gs-pack-sparkle s3"></i>
@@ -339,6 +339,7 @@ export class GachaStage {
               <div class="gs-pack-tear-seam" id="gs-pack-tear-seam"></div>
               <div class="gs-pack-pouch">
                 <img class="gs-pack-foil" id="gs-pack-foil" src="" alt="招募卡包" draggable="false" />
+                <div class="gs-pack-pillow-shade" aria-hidden="true"></div>
                 <div class="gs-pack-glare" id="gs-pack-glare"></div>
                 <div class="gs-pack-name-ribbon" id="gs-pack-name-ribbon">田园草帽招募函</div>
                 <div class="gs-pack-rarity-bar">
@@ -349,6 +350,7 @@ export class GachaStage {
                   <span data-r="UR">UR</span>
                 </div>
               </div>
+              <div class="gs-pack-bottom-crimp" aria-hidden="true"></div>
             </div>
           </div>
           <div class="gs-pack-shadow"></div>
@@ -747,8 +749,8 @@ export class GachaStage {
       const art = getPackArtFallback(this.atlas, p.id);
       const sub = `${p.cost}G · ${p.count}连${p.guaranteeMinRarity ? `必${p.guaranteeMinRarity}+` : ''}`;
       return `
-        <button type="button" class="gs-pack-option ${active ? 'active' : ''}" data-select-pack="${p.id}" style="${gold < p.cost ? 'opacity:0.72' : ''}">
-          <img src="${art}" alt="${esc(p.name)}" />
+        <button type="button" class="gs-pack-option ${active ? 'active' : ''}" data-select-pack="${p.id}" data-pack="${p.id}" style="${gold < p.cost ? 'opacity:0.72' : ''}">
+          <img class="gs-pack-tab-img" src="${art}" alt="${esc(p.name)}" />
           <div class="gs-pack-opt-meta">
             <span class="gs-pack-opt-name">${esc(p.shortName || p.name)}</span>
             <span class="gs-pack-opt-sub">${esc(sub)}</span>
@@ -775,6 +777,7 @@ export class GachaStage {
     const canAfford = gold >= pack.cost;
 
     const pw = this.el.packWrapper;
+    pw.dataset.pack = pack.id;
     pw.classList.remove('is-tearing', 'is-dragging', 'is-snapback');
     pw.style.setProperty('--tear', '0');
     this.el.packBody.style.transform = '';

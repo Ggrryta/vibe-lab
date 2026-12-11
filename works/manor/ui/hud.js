@@ -216,10 +216,10 @@ export class ManorHUD {
       // fall through to verified v2 pack PNGs
     }
     const fallback = {
-      meadow_pack: '../../assets/manor/v2/packs/pack_market.png',
-      harvest_five_pack: '../../assets/manor/v2/packs/pack_headhunt.png',
-      artisan_seal_pack: '../../assets/manor/v2/packs/pack_crossover.png',
-      legend_crest_pack: '../../assets/manor/v2/packs/pack_legend.png',
+      meadow_pack: '../../assets/manor/v4/pack_meadow.png',
+      harvest_five_pack: '../../assets/manor/v4/pack_starlight.png',
+      artisan_seal_pack: '../../assets/manor/v4/pack_artisan.png',
+      legend_crest_pack: '../../assets/manor/v4/pack_legend.png',
     };
     return fallback[packId] || fallback.meadow_pack;
   }

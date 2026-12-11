@@ -178,10 +178,10 @@ const V4_NATURE_CELLS = {
 
 // Direct URL maps for DOM <img> tags (never block Canvas boot!)
 const PACK_URL_MAP = {
-  meadow_pack:       `${ASSET_ROOT}/v2/packs/pack_market.png`,
-  harvest_five_pack: `${ASSET_ROOT}/v2/packs/pack_headhunt.png`,
-  artisan_seal_pack: `${ASSET_ROOT}/v2/packs/pack_crossover.png`,
-  legend_crest_pack: `${ASSET_ROOT}/v2/packs/pack_legend.png`,
+  meadow_pack:       `${ASSET_ROOT}/v4/pack_meadow.png`,
+  harvest_five_pack: `${ASSET_ROOT}/v4/pack_starlight.png`,
+  artisan_seal_pack: `${ASSET_ROOT}/v4/pack_artisan.png`,
+  legend_crest_pack: `${ASSET_ROOT}/v4/pack_legend.png`,
 };
 const CARD_BACK_URL = `${ASSET_ROOT}/v2/packs/card_back.png`;
 

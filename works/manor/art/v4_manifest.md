@@ -17,6 +17,10 @@
 | `v4_props_9` | `../../assets/manor/v4/props_9.png` | `384×384` | `3×3` | `128×128` | `4px` (groundline at `y = 124`) |
 | `v4_nature_props_9` | `../../assets/manor/v4/nature_props_9.png` | `384×384` | `3×3` | `128×128` | `4px` (groundline at `y = 124`) |
 | `v4_card_biomes` | `../../assets/manor/v4/card_biomes.png` | `640×640` | `2×2` | `320×320` | `0px` (full-bleed opaque, lazy-loaded!) |
+| `v4_pack_meadow` | `../../assets/manor/v4/pack_meadow.png` | `300×400` | `1×1` | `300×400` | `0px` (full-bleed 3:4 booster cover, DOM lazy!) |
+| `v4_pack_starlight` | `../../assets/manor/v4/pack_starlight.png` | `300×400` | `1×1` | `300×400` | `0px` (full-bleed 3:4 booster cover, DOM lazy!) |
+| `v4_pack_artisan` | `../../assets/manor/v4/pack_artisan.png` | `300×400` | `1×1` | `300×400` | `0px` (full-bleed 3:4 booster cover, DOM lazy!) |
+| `v4_pack_legend` | `../../assets/manor/v4/pack_legend.png` | `300×400` | `1×1` | `300×400` | `0px` (full-bleed 3:4 booster cover, DOM lazy!) |
 
 ---
 
@@ -117,6 +121,14 @@
 | `[1, 0]` | `cherry_pond` | `(320, 0, 320, 320)` | `fishing` — Cherry blossom arched bridge, lotus pond & wooden pier (center cover-crop `v ≈ 0.54`) |
 | `[0, 1]` | `village_tavern` | `(0, 320, 320, 320)` | `tavern`, `hall` — Twilight lantern-lit half-timber village square & stone well (bias cover-crop slightly down `v ≈ 0.62`) |
 | `[1, 1]` | `windmill_forge` | `(320, 320, 320, 320)` | `workshop`, `ranch` — Autumn stone windmill, glowing hearth forge & waterwheel (center cover-crop `v ≈ 0.54`) |
+
+### Full-Bleed 3:4 Booster Pack Covers (`300×400` opaque PNGs, DOM lazy-loaded!)
+| Pack ID (`PACKS`) | Relative URL from `works/manor/` | Theme & Metallic Foil Crimp Palette |
+|---|---|---|
+| `meadow_pack` | `../../assets/manor/v4/pack_meadow.png` | Emerald Straw Hat & Clover — emerald-gold foil crimp |
+| `harvest_five_pack` | `../../assets/manor/v4/pack_starlight.png` | Midnight Starlight Moon & Star — midnight-indigo & silver-gold crimp |
+| `artisan_seal_pack` | `../../assets/manor/v4/pack_artisan.png` | Royal Amethyst 8-Point Sunburst — royal-amethyst & gold crimp |
+| `legend_crest_pack` | `../../assets/manor/v4/pack_legend.png` | Imperial Crimson Royal Crown — imperial-crimson & burnished gold crimp |
 
 ---
 
