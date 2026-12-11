@@ -32,6 +32,8 @@ import {
   RARITY_ORDER,
   RARITIES,
   GACHA_PITY,
+  GACHA_TROPHIES,
+  STATION_WISHES,
   WORK_STATIONS,
   PACK_MAP,
   WORKERS,
@@ -2553,33 +2555,175 @@ export class ManorEngine {
     return RARITY_ORDER.indexOf(rarity);
   }
 
+  _expToNextGachaLevel(lv) {
+    return 10 + (Math.max(1, lv) - 1) * 6;
+  }
+
+  _ensureGachaFields() {
+    const g = this.state.gacha;
+    if (!g.packsInventory || typeof g.packsInventory !== 'object') {
+      g.packsInventory = {
+        meadow_pack: 2,
+        harvest_five_pack: 0,
+        artisan_seal_pack: 0,
+        legend_crest_pack: 0,
+      };
+    }
+    if (!g.trophies || typeof g.trophies !== 'object') g.trophies = {};
+    if (!Array.isArray(g.pendingExpToasts)) g.pendingExpToasts = [];
+    if (!g.bestSpecimens || typeof g.bestSpecimens !== 'object') g.bestSpecimens = {};
+    if (!Number.isFinite(g.level) || g.level < 1) g.level = 1;
+    if (!Number.isFinite(g.exp) || g.exp < 0) g.exp = 0;
+    if (!Number.isFinite(g.totalOpened) || g.totalOpened < 0) g.totalOpened = this.state.stats.packsOpened || 0;
+    return g;
+  }
+
+  _rollSpecimenForWorker(workerDef, packId, stars = 1) {
+    const statKeys = ['frm', 'crf', 'fsh', 'biz', 'lck'];
+    const rolledStats = {};
+    for (const k of statKeys) {
+      const base = workerDef.stats?.[k] ?? 30;
+      let val = base + (Math.floor(Math.random() * 20) - 7); // -7..+12 IV variance
+      if (Math.random() < 0.08) {
+        // 8% God-Roll Breakout (+18..+28, capped at 128)
+        val += 18 + Math.floor(Math.random() * 11);
+      }
+      rolledStats[k] = clamp(val, 12, 128);
+    }
+
+    const foilChance = packId === 'artisan_seal_pack' || packId === 'legend_crest_pack' ? 0.24 : 0.12;
+    const isFoil = Math.random() < foilChance;
+    const statSum = statKeys.reduce((acc, k) => acc + rolledStats[k], 0);
+    const rarityBonus = { N: 8, R: 12, SR: 16, SSR: 22, UR: 28 }[workerDef.rarity] || 8;
+    const starBonus = Math.max(0, stars - 1) * 8;
+    const rawScore = Math.round(statSum * 0.45) + rarityBonus + starBonus;
+    const score = isFoil ? Math.round(rawScore * 1.1) : rawScore;
+
+    const serialIdx = WORKERS.findIndex((w) => w.id === workerDef.id);
+    const serial = serialIdx >= 0 ? serialIdx + 1 : 1;
+    const serialText = `NO. ${String(serial).padStart(3, '0')}`;
+    const randSuffix = String(1000 + Math.floor(Math.random() * 9000));
+    const serialNo = `${serialText}-${randSuffix}`;
+
+    const wishPool = STATION_WISHES[workerDef.station] || STATION_WISHES.farm;
+    const wish = pickRandom(wishPool) || workerDef.quips?.[0] || '愿星谷岁岁丰收。';
+    const seasonName = SEASON_META[this.state.season]?.fullName || '春季';
+    const caughtLabel = `第${this.state.year}年 ${seasonName}·第${this.state.day}日`;
+
+    return {
+      rolledStats,
+      isFoil,
+      score,
+      serial,
+      serialText,
+      serialNo,
+      wish,
+      caughtLabel,
+    };
+  }
+
+  _getTrophyProgress(trophy) {
+    const g = this._ensureGachaFields();
+    const codexKeys = Object.keys(g.codex || {}).filter((id) => g.codex[id]?.obtained);
+    const specimens = Object.values(g.bestSpecimens || {});
+
+    switch (trophy.id) {
+      case 'first_pull':
+        return Math.min(1, g.totalOpened || 0);
+      case 'five_pulls':
+        return Math.min(5, g.totalOpened || 0);
+      case 'codex_five':
+        return Math.min(5, codexKeys.length);
+      case 'codex_twelve':
+        return Math.min(12, codexKeys.length);
+      case 'first_sr':
+        return codexKeys.some((id) => ['SR', 'SSR', 'UR'].includes(WORKER_MAP[id]?.rarity)) ? 1 : 0;
+      case 'first_ssr':
+        return codexKeys.some((id) => ['SSR', 'UR'].includes(WORKER_MAP[id]?.rarity)) ? 1 : 0;
+      case 'first_ur':
+        return codexKeys.some((id) => WORKER_MAP[id]?.rarity === 'UR') ? 1 : 0;
+      case 'first_foil':
+        return specimens.some((sp) => sp && sp.isFoil) ? 1 : 0;
+      case 'god_roll_100':
+        return specimens.some((sp) => sp?.stats && Object.values(sp.stats).some((v) => v >= 100)) ? 1 : 0;
+      case 'first_star_up': {
+        let maxS = 1;
+        for (const c of Object.values(g.codex || {})) {
+          if (c?.maxStars > maxS) maxS = c.maxStars;
+        }
+        for (const w of this.state.workers || []) {
+          if (w.stars > maxS) maxS = w.stars;
+        }
+        return Math.min(2, maxS);
+      }
+      default:
+        return 0;
+    }
+  }
+
   openPack(packId) {
     const pack = PACK_MAP[packId];
     if (!pack) return { ok: false, error: '未知招募包', results: [] };
 
-    if (this.state.gold < pack.cost) {
-      this._emit('sfx', 'error');
-      this._emit('toast', `金币不足！开启【${pack.name}】需要 ${pack.cost}G。`, 'warn');
-      return { ok: false, error: '金币不足！', results: [] };
+    const g = this._ensureGachaFields();
+    const stock = g.packsInventory[packId] || 0;
+    let paidWithStock = false;
+    let costPaid = 0;
+
+    if (stock > 0) {
+      g.packsInventory[packId] = stock - 1;
+      paidWithStock = true;
+      costPaid = 0;
+    } else {
+      if (this.state.gold < pack.cost) {
+        this._emit('sfx', 'error');
+        this._emit('toast', `金币不足！开启【${pack.name}】需要 ${pack.cost}G。`, 'warn');
+        return { ok: false, error: '金币不足！', results: [] };
+      }
+      this.state.gold -= pack.cost;
+      costPaid = pack.cost;
     }
 
-    this.state.gold -= pack.cost;
     this.state.stats.packsOpened += 1;
+    g.totalOpened += 1;
 
     const results = [];
     let bestRarityRank = 0;
     let metPackGuarantee = !pack.guaranteeMinRarity;
     const minGuaranteeRank = pack.guaranteeMinRarity ? this._rarityRank(pack.guaranteeMinRarity) : 0;
 
+    let leveledUpCount = 0;
+    const newlyUnlockedTrophies = [];
+    const rewardedPacks = [];
+
+    const addGachaExp = (exp, label, tone) => {
+      if (exp <= 0) return;
+      if (g.pendingExpToasts.length >= 24) g.pendingExpToasts.shift();
+      g.pendingExpToasts.push({ label, exp, tone });
+      g.exp += exp;
+      while (g.exp >= this._expToNextGachaLevel(g.level)) {
+        g.exp -= this._expToNextGachaLevel(g.level);
+        g.level += 1;
+        leveledUpCount += 1;
+        const lv = g.level;
+        const rewardPackId = lv % 5 === 0 ? 'legend_crest_pack' : lv % 3 === 0 ? 'artisan_seal_pack' : 'meadow_pack';
+        g.packsInventory[rewardPackId] = (g.packsInventory[rewardPackId] || 0) + 1;
+        rewardedPacks.push({ packId: rewardPackId, count: 1, reason: 'level_up', level: lv });
+      }
+    };
+
+    const rarityExpMap = { N: 1, R: 2, SR: 4, SSR: 8, UR: 15 };
+    const rarityLabelMap = { N: '普通卡', R: '精良卡', SR: '稀有卡', SSR: '超稀有卡', UR: '传说卡' };
+
     for (let i = 0; i < pack.count; i++) {
-      this.state.gacha.totalPulls += 1;
-      this.state.gacha.pitySR += 1;
-      this.state.gacha.pitySSR += 1;
+      g.totalPulls += 1;
+      g.pitySR += 1;
+      g.pitySSR += 1;
 
       let rarity;
-      if (this.state.gacha.pitySSR >= GACHA_PITY.SSR_THRESHOLD) {
+      if (g.pitySSR >= GACHA_PITY.SSR_THRESHOLD) {
         rarity = Math.random() < 0.18 ? 'UR' : 'SSR';
-      } else if (this.state.gacha.pitySR >= GACHA_PITY.SR_THRESHOLD) {
+      } else if (g.pitySR >= GACHA_PITY.SR_THRESHOLD) {
         const srWeights = {
           N: 0,
           R: 0,
@@ -2602,27 +2746,35 @@ export class ManorEngine {
 
       // Reset pity counters appropriately
       if (rarity === 'SSR' || rarity === 'UR') {
-        this.state.gacha.pitySSR = 0;
-        this.state.gacha.pitySR = 0;
+        g.pitySSR = 0;
+        g.pitySR = 0;
       } else if (rarity === 'SR') {
-        this.state.gacha.pitySR = 0;
+        g.pitySR = 0;
       }
 
       const pool = WORKERS.filter((w) => w.rarity === rarity);
       const picked = pickRandom(pool) || WORKERS[0];
       const existing = this.state.workers.find((w) => w.workerId === picked.id);
-      const prevCodex = this.state.gacha.codex[picked.id];
-      const serialIdx = WORKERS.findIndex((w) => w.id === picked.id);
-      const serial = serialIdx >= 0 ? serialIdx + 1 : 1;
-      const serialText = `NO. ${String(serial).padStart(3, '0')}`;
+      const prevCodex = g.codex[picked.id];
+
+      let isNew = false;
+      let isDuplicate = false;
+      let isStarUp = false;
+      let prevStars = 0;
+      let newStars = 1;
+      let isMaxDup = false;
+      let refundGold = 0;
+      let legacyGain = 0;
+      let uid = '';
 
       if (!existing) {
-        // Recruit new worker
         const maxStam = picked.id === 'w_yugong' ? 135 : 100;
         const canAutoAssign = this.getActiveWorkerCount() < this.getWorkerCap();
         const assignedStation = canAutoAssign ? picked.station : 'idle';
         const anchor = this._getStationAnchor(assignedStation === 'idle' ? 'tavern' : assignedStation);
-        const uid = this._nextUid('wk');
+        uid = this._nextUid('wk');
+        isNew = !prevCodex?.obtained;
+        newStars = 1;
 
         this.state.workers.push({
           uid,
@@ -2648,96 +2800,205 @@ export class ManorEngine {
           todayEarned: 0,
         });
 
-        this.state.gacha.codex[picked.id] = {
+        g.codex[picked.id] = {
           obtained: true,
           count: (prevCodex?.count || 0) + 1,
           maxStars: Math.max(prevCodex?.maxStars || 1, 1),
         };
-
-        results.push({
-          workerId: picked.id,
-          def: picked,
-          rarity,
-          isNew: !prevCodex?.obtained,
-          isDuplicate: false,
-          isStarUp: false,
-          prevStars: 0,
-          newStars: 1,
-          isMaxDup: false,
-          refundGold: 0,
-          legacyGain: 0,
-          score: this.getWorkerScore(picked, 1),
-          serial,
-          serialText,
-          uid,
-        });
       } else if (existing.stars < GACHA_PITY.MAX_STARS) {
-        // Duplicate Star-Up (1★ -> 5★)
-        const prevStars = existing.stars;
+        prevStars = existing.stars;
         existing.stars += 1;
+        newStars = existing.stars;
         existing.stamina = existing.maxStamina;
         existing.mood = 100;
         existing.bubbleText = `升至 ${existing.stars}★！干劲翻倍！`;
         existing.bubbleTimer = 5.0;
+        isDuplicate = true;
+        isStarUp = true;
+        uid = existing.uid;
 
-        this.state.gacha.codex[picked.id] = {
+        g.codex[picked.id] = {
           obtained: true,
           count: (prevCodex?.count || 1) + 1,
           maxStars: Math.max(prevCodex?.maxStars || 1, existing.stars),
         };
-
-        results.push({
-          workerId: picked.id,
-          def: picked,
-          rarity,
-          isNew: false,
-          isDuplicate: true,
-          isStarUp: true,
-          prevStars,
-          newStars: existing.stars,
-          isMaxDup: false,
-          refundGold: 0,
-          legacyGain: 0,
-          score: this.getWorkerScore(picked, existing.stars),
-          serial,
-          serialText,
-          uid: existing.uid,
-        });
       } else {
-        // Already Max 5★ -> modest exploit-free refund + permanent Legacy Point
-        const refundGold = RARITIES[rarity].maxDupGold;
+        refundGold = RARITIES[rarity].maxDupGold;
         this.state.gold += refundGold;
-        this.state.gacha.legacyPoints += 1;
-        this.state.gacha.codex[picked.id] = {
+        g.legacyPoints += 1;
+        legacyGain = 1;
+        prevStars = GACHA_PITY.MAX_STARS;
+        newStars = GACHA_PITY.MAX_STARS;
+        isDuplicate = true;
+        isMaxDup = true;
+        uid = existing.uid;
+
+        g.codex[picked.id] = {
           obtained: true,
           count: (prevCodex?.count || 5) + 1,
           maxStars: 5,
         };
+      }
 
-        results.push({
-          workerId: picked.id,
-          def: picked,
-          rarity,
-          isNew: false,
-          isDuplicate: true,
-          isStarUp: false,
-          prevStars: GACHA_PITY.MAX_STARS,
-          newStars: GACHA_PITY.MAX_STARS,
-          isMaxDup: true,
-          refundGold,
-          legacyGain: 1,
-          score: this.getWorkerScore(picked, GACHA_PITY.MAX_STARS),
-          serial,
-          serialText,
-          uid: existing.uid,
-        });
+      // Roll unique Individual Specimen (IVs + 8% God-Roll Breakout + Foil chance)
+      const spec = this._rollSpecimenForWorker(picked, packId, newStars);
+      const prevBest = g.bestSpecimens[picked.id];
+      const isNewFoil = spec.isFoil && !prevBest?.isFoil;
+      const isBestRoll = !prevBest || spec.score > (prevBest.score || 0) || isNewFoil;
+
+      if (isBestRoll) {
+        g.bestSpecimens[picked.id] = {
+          stats: { ...spec.rolledStats },
+          score: spec.score,
+          isFoil: spec.isFoil || !!prevBest?.isFoil,
+          serialNo: spec.serialNo,
+          wish: spec.wish,
+          caughtLabel: spec.caughtLabel,
+        };
+      }
+
+      // Queue EXP capsules for Altar Flywheel
+      addGachaExp(rarityExpMap[rarity] || 1, rarityLabelMap[rarity] || '普通卡', rarity);
+      if (isNew) addGachaExp(3, '新图鉴', 'new');
+      if (spec.isFoil) addGachaExp(5, '异画闪卡', 'foil');
+
+      results.push({
+        workerId: picked.id,
+        worker: picked,
+        def: picked,
+        rarity,
+        isNew,
+        isDuplicate,
+        isStarUp,
+        prevStars,
+        newStars,
+        isMaxDup,
+        refundGold,
+        legacyGain,
+        isFoil: spec.isFoil,
+        isNewFoil,
+        isBestRoll,
+        rolledStats: spec.rolledStats,
+        score: spec.score,
+        serial: spec.serial,
+        serialText: spec.serialText,
+        serialNo: spec.serialNo,
+        wish: spec.wish,
+        caughtLabel: spec.caughtLabel,
+        uid,
+      });
+    }
+
+    // Evaluate all 10 Gacha Trophies & deposit reward packs immediately
+    for (const trophy of GACHA_TROPHIES) {
+      if (g.trophies[trophy.id]) continue;
+      if (this._getTrophyProgress(trophy) >= trophy.target) {
+        g.trophies[trophy.id] = Date.now();
+        newlyUnlockedTrophies.push(trophy);
+        if (trophy.packRewardId && trophy.packRewardCount > 0) {
+          g.packsInventory[trophy.packRewardId] =
+            (g.packsInventory[trophy.packRewardId] || 0) + trophy.packRewardCount;
+          rewardedPacks.push({
+            packId: trophy.packRewardId,
+            count: trophy.packRewardCount,
+            reason: 'trophy',
+            trophyId: trophy.id,
+            trophyName: trophy.name,
+          });
+        }
+        addGachaExp(trophy.expReward || 4, `奖杯·${trophy.name}`, 'trophy');
       }
     }
 
     this._emit('stateChange', this.state);
     this.save();
 
-    return { ok: true, results };
+    return {
+      ok: true,
+      packId,
+      results,
+      paidWithStock,
+      costPaid,
+      leveledUpCount,
+      newlyUnlockedTrophies,
+      rewardedPacks,
+    };
+  }
+
+  getPackStock(packId) {
+    const g = this._ensureGachaFields();
+    return Math.max(0, Math.floor(g.packsInventory[packId] || 0));
+  }
+
+  getTotalPackStock() {
+    const g = this._ensureGachaFields();
+    return Object.values(g.packsInventory).reduce((sum, n) => sum + Math.max(0, Math.floor(n || 0)), 0);
+  }
+
+  getGachaMeta() {
+    const g = this._ensureGachaFields();
+    const codexCount = Object.values(g.codex || {}).filter((c) => c?.obtained).length;
+    const trophiesUnlocked = Object.keys(g.trophies || {}).length;
+    return {
+      level: g.level,
+      exp: g.exp,
+      expToNext: this._expToNextGachaLevel(g.level),
+      totalOpened: g.totalOpened,
+      codexCount,
+      codexTotal: WORKERS.length,
+      trophiesUnlocked,
+      trophiesTotal: GACHA_TROPHIES.length,
+      totalStock: this.getTotalPackStock(),
+      pitySR: g.pitySR,
+      pitySSR: g.pitySSR,
+      legacyPoints: g.legacyPoints,
+    };
+  }
+
+  consumePendingExpToasts() {
+    const g = this._ensureGachaFields();
+    if (!g.pendingExpToasts.length) return [];
+    const list = [...g.pendingExpToasts];
+    g.pendingExpToasts = [];
+    this.save();
+    return list;
+  }
+
+  getTrophyList() {
+    const g = this._ensureGachaFields();
+    return GACHA_TROPHIES.map((t) => {
+      const unlockedAt = g.trophies[t.id] || null;
+      return {
+        ...t,
+        unlocked: !!unlockedAt,
+        unlockedAt,
+        progress: unlockedAt ? t.target : this._getTrophyProgress(t),
+      };
+    });
+  }
+
+  getWorkerSpecimen(workerId) {
+    const def = WORKER_MAP[workerId];
+    if (!def) return null;
+    const g = this._ensureGachaFields();
+    const saved = g.bestSpecimens[workerId];
+    if (saved) {
+      return {
+        ...saved,
+        stats: { ...saved.stats },
+      };
+    }
+    const serialIdx = WORKERS.findIndex((w) => w.id === workerId);
+    const serial = serialIdx >= 0 ? serialIdx + 1 : 1;
+    const wishPool = STATION_WISHES[def.station] || STATION_WISHES.farm;
+    return {
+      stats: { ...def.stats },
+      score: this.getWorkerScore(def),
+      isFoil: false,
+      serialNo: `NO. ${String(serial).padStart(3, '0')}-0001`,
+      wish: wishPool[serial % wishPool.length] || def.quips?.[0] || '愿星谷岁岁丰收。',
+      caughtLabel: '山谷名士档案',
+    };
   }
 
   isFavoriteWorker(workerId) {
@@ -2785,7 +3046,7 @@ export class ManorEngine {
     return Math.round(statSum * 0.45) + rarityBonus + starBonus;
   }
 
-  getWorkerArchiveRank(workerId, statKey = null) {
+  getWorkerArchiveRank(workerId, statKey = null, overrideVal = null) {
     const def = WORKER_MAP[workerId];
     if (!def) return null;
     const total = WORKERS.length;
@@ -2795,7 +3056,7 @@ export class ManorEngine {
     const statBadge = (val) => (val >= 95 ? 'UR' : val >= 85 ? 'SSR' : val >= 72 ? 'SR' : null);
 
     if (statKey) {
-      const val = def.stats?.[statKey] ?? 0;
+      const val = overrideVal != null ? overrideVal : (def.stats?.[statKey] ?? 0);
       const higherCount = WORKERS.filter((w) => (w.stats?.[statKey] ?? 0) > val).length;
       const rank = higherCount + 1;
       const topPct = Math.max(1, Math.round((rank / total) * 100));
@@ -2996,6 +3257,7 @@ export class ManorEngine {
     if (this._hasActiveWorkerTrait('grand_strategy')) bonus += 0.24;
     if (this._hasActiveWorkerTrait('poet_wine')) bonus += 0.30;
     if (this.state.unlocks.valley_festival) bonus += 0.20;
+    if (this.state.gacha?.bestSpecimens?.[worker.workerId]?.isFoil) bonus += 0.10;
 
     // Active hall workers grant leadership efficiency aura
     for (const hw of this.state.workers) {

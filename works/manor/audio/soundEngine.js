@@ -639,31 +639,71 @@ export class SoundEngine {
 
   // ===== 抽卡与派工专属触感音效 =====
 
-  foilCrinkle(progressOrOpts = 0.5) {
-    // 拖拽铝箔封口时随进度 (0..1) 变化的清脆铝箔揉搓颗粒音
-    const p = typeof progressOrOpts === 'number'
-      ? progressOrOpts
-      : (progressOrOpts && typeof progressOrOpts.progress === 'number' ? progressOrOpts.progress : 0.5);
-    const clamped = Math.max(0, Math.min(1, p));
-    const freqStart = 2200 + clamped * 1900;
-    const freqEnd = 1100 + clamped * 900;
-    this._noise(0.042, 0.048 + clamped * 0.028, 'bandpass', freqStart, freqEnd, 0);
-    this._tone(640 + clamped * 520, 0.026, 'triangle', 0.024, 0.004, 780 + clamped * 560);
+  foilCrinkle(speedOrOpts = 0.5) {
+    // 速度调制 ASMR 铝箔揉搓音：随真实拖拽速度 (0..1) 实时变化颗粒密度与频段！
+    const s = typeof speedOrOpts === 'number'
+      ? speedOrOpts
+      : (speedOrOpts && typeof speedOrOpts.speed === 'number'
+          ? speedOrOpts.speed
+          : (speedOrOpts && typeof speedOrOpts.progress === 'number' ? speedOrOpts.progress : 0.5));
+    const v = Math.max(0.05, Math.min(1, s));
+    const f1 = 2400 + v * 2600;
+    const f2 = 1200 + v * 1200;
+    const dur = 0.026 + (1 - v) * 0.022;
+    this._noise(dur, 0.042 + v * 0.045, 'highpass', f1, f2, 0);
+    // 细碎金属箔二次爆点（高速拖拽更密集清脆）
+    this._noise(0.018, 0.028 + v * 0.032, 'bandpass', f1 * 1.15, f2 * 0.9, 0.014);
+    this._tone(780 + v * 720, 0.02, 'triangle', 0.016 + v * 0.014, 0.003, 980 + v * 680);
   }
 
   packRip() {
-    // 封口彻底撕裂瞬间：清脆铝箔撕开 + 绷断微弹 + 金光溢出泛音
-    this._noise(0.26, 0.125, 'bandpass', 3600, 920, 0);
-    this._noise(0.14, 0.07, 'highpass', 2400, 1400, 0.03);
-    this._tone(280, 0.09, 'triangle', 0.085, 0.02, 740);
-    this._tone(880, 0.16, 'sine', 0.055, 0.09, 1318.5);
-    this._tone(1174.66, 0.22, 'sine', 0.04, 0.13);
+    // 两段式物理撕裂："shhhhh—SNAP!" + 暖金星光溢出
+    // Stage 1: 高频铝箔撕开摩擦
+    this._noise(0.16, 0.11, 'bandpass', 3800, 1400, 0);
+    this._noise(0.12, 0.075, 'highpass', 2800, 1800, 0.04);
+    // Stage 2: 末段脆断 SNAP + 金光微颤
+    this._noise(0.05, 0.125, 'bandpass', 4800, 1100, 0.14);
+    this._tone(310, 0.065, 'triangle', 0.095, 0.135, 860);
+    this._tone(987.77, 0.18, 'sine', 0.05, 0.16, 1318.51);
+    this._tone(1479.98, 0.24, 'sine', 0.036, 0.2);
   }
 
   cardSlide() {
-    // 卡片从牌堆滑出：细腻麻纹厚卡纸摩擦滑声
-    this._noise(0.095, 0.055, 'bandpass', 1550, 680, 0);
-    this._tone(360, 0.055, 'triangle', 0.042, 0.01, 560);
+    // 丝绒质感厚麻纹卡纸从袋口滑出声
+    this._noise(0.12, 0.062, 'bandpass', 1400, 560, 0);
+    this._noise(0.06, 0.032, 'lowpass', 900, 420, 0.04);
+    this._tone(320, 0.065, 'triangle', 0.038, 0.015, 510);
+  }
+
+  anticipationHum(rarityOrOpts = 'SR') {
+    // 高稀有度卡背悬念停顿的上升和声微鸣（SR / SSR / UR）
+    const r = typeof rarityOrOpts === 'string'
+      ? rarityOrOpts
+      : (rarityOrOpts && rarityOrOpts.rarity ? rarityOrOpts.rarity : 'SR');
+    if (r === 'UR') {
+      this._tone(196.0, 0.56, 'sine', 0.058, 0, 293.66);
+      this._tone(392.0, 0.54, 'triangle', 0.042, 0.04, 587.33);
+      this._tone(783.99, 0.44, 'sine', 0.032, 0.14, 1174.66);
+      this._tone(1174.66, 0.28, 'sine', 0.022, 0.3, 1567.98);
+    } else if (r === 'SSR') {
+      this._tone(220.0, 0.44, 'sine', 0.052, 0, 293.66);
+      this._tone(440.0, 0.4, 'triangle', 0.036, 0.05, 587.33);
+      this._tone(880.0, 0.3, 'sine', 0.026, 0.16, 1174.66);
+    } else if (r === 'SR') {
+      this._tone(261.63, 0.3, 'sine', 0.042, 0, 329.63);
+      this._tone(523.25, 0.28, 'triangle', 0.03, 0.04, 659.25);
+    }
+  }
+
+  expPop(stepOrOpts = 0) {
+    // 级联经验胶囊飞入等级条时的逐级递增清脆音阶！
+    const step = typeof stepOrOpts === 'number'
+      ? stepOrOpts
+      : (stepOrOpts && typeof stepOrOpts.step === 'number' ? stepOrOpts.step : 0);
+    const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
+    const freq = scale[Math.max(0, step) % scale.length];
+    this._tone(freq, 0.11, 'triangle', 0.062, 0);
+    this._tone(freq * 1.5, 0.08, 'sine', 0.026, 0.02);
   }
 
   radarFill() {

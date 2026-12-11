@@ -15,6 +15,7 @@ import {
   TOOL_TIERS,
   WORKERS,
   WORKER_MAP,
+  STATION_WISHES,
   VILLAGERS,
   BUNDLES,
   ITEMS,
@@ -251,8 +252,29 @@ export function createInitialState() {
       pitySR: 0,
       pitySSR: 0,
       totalPulls: 0,
+      totalOpened: 0,
+      level: 1,
+      exp: 0,
       legacyPoints: 0,
       favorites: [],
+      packsInventory: {
+        meadow_pack: 2,
+        harvest_five_pack: 0,
+        artisan_seal_pack: 0,
+        legend_crest_pack: 0,
+      },
+      trophies: {},
+      pendingExpToasts: [],
+      bestSpecimens: {
+        [starterWorker.workerId]: {
+          stats: { ...(WORKER_MAP[starterWorker.workerId]?.stats || { frm: 42, crf: 24, fsh: 22, biz: 20, lck: 26 }) },
+          score: 68,
+          isFoil: false,
+          serialNo: 'NO. 001-0001',
+          wish: STATION_WISHES.farm[0],
+          caughtLabel: '第1年 春季·第1日',
+        },
+      },
       codex: {
         [starterWorker.workerId]: {
           obtained: true,
@@ -671,10 +693,35 @@ export function deserializeState(raw) {
         pitySR: Math.max(0, Math.floor(raw.gacha?.pitySR || 0)),
         pitySSR: Math.max(0, Math.floor(raw.gacha?.pitySSR || 0)),
         totalPulls: Math.max(0, Math.floor(raw.gacha?.totalPulls || 0)),
+        totalOpened: Math.max(0, Math.floor(raw.gacha?.totalOpened ?? raw.stats?.packsOpened ?? 0)),
+        level: Math.max(1, Math.floor(raw.gacha?.level || 1)),
+        exp: Math.max(0, Math.floor(raw.gacha?.exp || 0)),
         legacyPoints: Math.max(0, Math.floor(raw.gacha?.legacyPoints || 0)),
         favorites: Array.isArray(raw.gacha?.favorites)
           ? [...new Set(raw.gacha.favorites.filter((id) => typeof id === 'string' && WORKER_MAP[id]))]
           : [],
+        packsInventory: raw.gacha?.packsInventory && typeof raw.gacha.packsInventory === 'object'
+          ? {
+              meadow_pack: Math.max(0, Math.floor(raw.gacha.packsInventory.meadow_pack || 0)),
+              harvest_five_pack: Math.max(0, Math.floor(raw.gacha.packsInventory.harvest_five_pack || 0)),
+              artisan_seal_pack: Math.max(0, Math.floor(raw.gacha.packsInventory.artisan_seal_pack || 0)),
+              legend_crest_pack: Math.max(0, Math.floor(raw.gacha.packsInventory.legend_crest_pack || 0)),
+            }
+          : {
+              meadow_pack: 2,
+              harvest_five_pack: 0,
+              artisan_seal_pack: 0,
+              legend_crest_pack: 0,
+            },
+        trophies: raw.gacha?.trophies && typeof raw.gacha.trophies === 'object'
+          ? deepCloneJson(raw.gacha.trophies)
+          : {},
+        pendingExpToasts: Array.isArray(raw.gacha?.pendingExpToasts)
+          ? deepCloneJson(raw.gacha.pendingExpToasts.slice(0, 24))
+          : [],
+        bestSpecimens: raw.gacha?.bestSpecimens && typeof raw.gacha.bestSpecimens === 'object'
+          ? deepCloneJson(raw.gacha.bestSpecimens)
+          : fresh.gacha.bestSpecimens,
         codex: raw.gacha?.codex && typeof raw.gacha.codex === 'object'
           ? deepCloneJson(raw.gacha.codex)
           : fresh.gacha.codex,

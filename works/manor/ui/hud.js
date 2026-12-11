@@ -776,6 +776,25 @@ export class ManorHUD {
     this.el.workerCount.textContent = wText;
     this.el.rosterBadge.textContent = wText;
 
+    // Free pack stockpile badge on main HUD 「抽打工人」 button
+    if (this.el.btnGacha && typeof this.engine.getTotalPackStock === 'function') {
+      const totalStock = this.engine.getTotalPackStock();
+      let badge = this.el.gachaStockBadge;
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'gs-hud-stock-badge hidden';
+        badge.id = 'gacha-stock-badge';
+        this.el.btnGacha.appendChild(badge);
+        this.el.gachaStockBadge = badge;
+      }
+      if (totalStock > 0) {
+        badge.textContent = `×${totalStock}`;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
     // Unread mail badge
     const hasUnread = (s.mail || []).some((m) => !m.read);
     this.el.mailUnreadDot.classList.toggle('hidden', !hasUnread);

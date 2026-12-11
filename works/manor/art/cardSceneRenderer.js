@@ -82,7 +82,7 @@ export function clearCardSceneCache() {
   SCENE_CACHE.clear();
 }
 
-export function drawWorkerCardSceneToCanvas(ctx, atlas, workerDef, width = 284, height = 148) {
+export function drawWorkerCardSceneToCanvas(ctx, atlas, workerDef, width = 284, height = 152, opts = {}) {
   ensureBiomesLoading();
   ctx.imageSmoothingEnabled = false;
 
@@ -90,6 +90,7 @@ export function drawWorkerCardSceneToCanvas(ctx, atlas, workerDef, width = 284, 
   const h = height;
   const station = workerDef?.station || 'farm';
   const rarity = workerDef?.rarity || 'N';
+  const isFoil = !!opts?.isFoil;
   const spec = STATION_BIOME[station] || STATION_BIOME.farm;
   const tint = RARITY_TINT[rarity] || RARITY_TINT.N;
   const seed = hashStr(workerDef?.id || 'w');
@@ -122,37 +123,48 @@ export function drawWorkerCardSceneToCanvas(ctx, atlas, workerDef, width = 284, 
     ctx.fillRect(0, 0, w, h);
   }
 
-  // 2. Subtle golden-hour sunlit rim glaze & bottom grounding shadow
+  // 2. Subtle golden-hour sunlit rim glaze (+ iridescent champagne sheen on Foil cards) & grounding fade
   ctx.fillStyle = tint.rim;
   ctx.fillRect(0, 0, w, h);
 
-  const botFade = ctx.createLinearGradient(0, h * 0.65, 0, h);
+  if (isFoil) {
+    const foilGrad = ctx.createLinearGradient(0, 0, w, h);
+    foilGrad.addColorStop(0, 'rgba(255, 222, 128, 0.16)');
+    foilGrad.addColorStop(0.45, 'rgba(255, 192, 232, 0.10)');
+    foilGrad.addColorStop(0.75, 'rgba(154, 240, 224, 0.12)');
+    foilGrad.addColorStop(1, 'rgba(255, 226, 130, 0.18)');
+    ctx.fillStyle = foilGrad;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  const botFade = ctx.createLinearGradient(0, h * 0.66, 0, h);
   botFade.addColorStop(0, 'rgba(34, 18, 10, 0)');
-  botFade.addColorStop(1, 'rgba(34, 18, 10, 0.28)');
+  botFade.addColorStop(1, 'rgba(34, 18, 10, 0.24)');
   ctx.fillStyle = botFade;
-  ctx.fillRect(0, Math.round(h * 0.65), w, Math.ceil(h * 0.35));
+  ctx.fillRect(0, Math.round(h * 0.66), w, Math.ceil(h * 0.34));
 
   // 3. Hero Worker Pixel Sprite standing naturally on foreground ground plane
-  //    (Centered slightly left at 34% — completely clear of bottom-left Heart button
-  //    AND bottom-right circular portrait cameo AND top-right wax seal!)
-  const charX = Math.round(w * 0.34);
-  const charY = Math.round(h * 0.89);
+  //    (Balanced at 44% width — unobstructed by bottom-left archival NO. tag,
+  //    top-right NEW/Foil ribbon, or right-side portrait cameo!)
+  const charX = Math.round(w * 0.44);
+  const charY = Math.round(h * 0.88);
 
-  if (tint.aura) {
+  if (tint.aura || isFoil) {
     ctx.save();
-    const auraGrad = ctx.createRadialGradient(charX, charY - 22, 4, charX, charY - 22, 34);
-    auraGrad.addColorStop(0, tint.aura);
+    const auraColor = isFoil ? 'rgba(255, 232, 138, 0.42)' : tint.aura;
+    const auraGrad = ctx.createRadialGradient(charX, charY - 22, 4, charX, charY - 22, isFoil ? 40 : 34);
+    auraGrad.addColorStop(0, auraColor);
     auraGrad.addColorStop(1, 'rgba(255, 224, 112, 0)');
     ctx.fillStyle = auraGrad;
     ctx.beginPath();
-    ctx.arc(charX, charY - 22, 34, 0, Math.PI * 2);
+    ctx.arc(charX, charY - 22, isFoil ? 40 : 34, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
 
   // Soft elliptical contact shadow under character feet
   ctx.save();
-  ctx.fillStyle = 'rgba(30, 16, 8, 0.36)';
+  ctx.fillStyle = 'rgba(30, 16, 8, 0.34)';
   ctx.beginPath();
   ctx.ellipse(charX, charY + 1, 16, 6, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -162,7 +174,7 @@ export function drawWorkerCardSceneToCanvas(ctx, atlas, workerDef, width = 284, 
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.translate(charX, charY);
-    ctx.scale(1.36, 1.36);
+    ctx.scale(1.38, 1.38);
     atlas.drawCharacter(ctx, workerDef, 0, 0, 'down', 0, 0.5, {
       rarity,
       isWorking: false,
@@ -170,18 +182,24 @@ export function drawWorkerCardSceneToCanvas(ctx, atlas, workerDef, width = 284, 
     ctx.restore();
   }
 
-  // 4. Delicate floating sunlit motes / cherry sparkles
-  const moteCount = rarity === 'UR' ? 12 : rarity === 'SSR' ? 9 : 6;
-  ctx.fillStyle = tint.spark;
+  // 4. Delicate floating sunlit motes / pixel glints (extra 4-point star sparkles for Foil variants!)
+  const moteCount = (rarity === 'UR' ? 12 : rarity === 'SSR' ? 9 : 6) + (isFoil ? 7 : 0);
   for (let i = 0; i < moteCount; i++) {
     const px = ((seed * 3 + i * 47) % (w - 24)) + 12;
     const py = ((seed + i * 29) % (h - 26)) + 10;
-    const sz = (i % 3 === 0) ? 2 : 1;
-    ctx.fillRect(px, py, sz, sz);
+    if (isFoil && i % 3 === 0) {
+      ctx.fillStyle = i % 2 === 0 ? '#fffbe2' : '#ffe082';
+      ctx.fillRect(px, py - 2, 1, 5);
+      ctx.fillRect(px - 2, py, 5, 1);
+    } else {
+      ctx.fillStyle = tint.spark;
+      const sz = (i % 3 === 0) ? 2 : 1;
+      ctx.fillRect(px, py, sz, sz);
+    }
   }
 }
 
-export function renderWorkerCardScene(atlas, workerDef, width = 284, height = 148) {
+export function renderWorkerCardScene(atlas, workerDef, width = 284, height = 152, opts = {}) {
   ensureBiomesLoading();
   const atlasVer = atlas ? (atlas.assetVersion || atlas.readyRevision || 0) : 0;
   const combinedVer = atlasVer * 100 + biomeVersion;
@@ -190,7 +208,8 @@ export function renderWorkerCardScene(atlas, workerDef, width = 284, height = 14
     cachedKeyVersion = combinedVer;
   }
 
-  const key = `${workerDef?.id || 'default'}:${width}x${height}:${combinedVer}`;
+  const foilFlag = opts && opts.isFoil ? 1 : 0;
+  const key = `${workerDef?.id || 'default'}:${width}x${height}:${foilFlag}:${combinedVer}`;
   if (SCENE_CACHE.has(key)) return SCENE_CACHE.get(key);
 
   if (typeof document === 'undefined') return '';
@@ -200,7 +219,7 @@ export function renderWorkerCardScene(atlas, workerDef, width = 284, height = 14
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
 
-  drawWorkerCardSceneToCanvas(ctx, atlas, workerDef, width, height);
+  drawWorkerCardSceneToCanvas(ctx, atlas, workerDef, width, height, opts);
 
   const url = canvas.toDataURL('image/png');
   SCENE_CACHE.set(key, url);

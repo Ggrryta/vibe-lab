@@ -1264,6 +1264,156 @@ export const PACKS = [
 
 export const PACK_MAP = Object.fromEntries(PACKS.map(p => [p.id, p]));
 
+// 10 Cozy Achievable Gacha Trophies (Fueling the Free-Pack & EXP Flywheel)
+export const GACHA_TROPHIES = [
+  {
+    id: 'first_pull',
+    name: '初启火漆',
+    icon: '✉️',
+    desc: '首次拆开招募卡包，开启星谷名士之旅。',
+    expReward: 4,
+    packRewardId: 'meadow_pack',
+    packRewardCount: 1,
+    target: 1,
+  },
+  {
+    id: 'five_pulls',
+    name: '卡包收藏家',
+    icon: '📦',
+    desc: '累计拆开 5 次招募卡包。',
+    expReward: 5,
+    packRewardId: 'meadow_pack',
+    packRewardCount: 1,
+    target: 5,
+  },
+  {
+    id: 'codex_five',
+    name: '星谷茶话会',
+    icon: '🌿',
+    desc: '名士图鉴收集达到 5 名不同的打工人。',
+    expReward: 5,
+    packRewardId: 'meadow_pack',
+    packRewardCount: 1,
+    target: 5,
+  },
+  {
+    id: 'codex_twelve',
+    name: '名士云集',
+    icon: '🏛️',
+    desc: '名士图鉴收集达到 12 名不同的打工人。',
+    expReward: 8,
+    packRewardId: 'artisan_seal_pack',
+    packRewardCount: 1,
+    target: 12,
+  },
+  {
+    id: 'first_sr',
+    name: '青蓝奇遇',
+    icon: '💠',
+    desc: '首次招募到 SR 稀有及以上名士。',
+    expReward: 5,
+    packRewardId: 'meadow_pack',
+    packRewardCount: 1,
+    target: 1,
+  },
+  {
+    id: 'first_ssr',
+    name: '紫金降临',
+    icon: '🌟',
+    desc: '首次招募到 SSR 史诗及以上传奇名士！',
+    expReward: 8,
+    packRewardId: 'artisan_seal_pack',
+    packRewardCount: 1,
+    target: 1,
+  },
+  {
+    id: 'first_ur',
+    name: '星谷神话',
+    icon: '👑',
+    desc: '招募到万中无一的 UR 传说级宗师！',
+    expReward: 12,
+    packRewardId: 'legend_crest_pack',
+    packRewardCount: 1,
+    target: 1,
+  },
+  {
+    id: 'first_foil',
+    name: '鎏金异画',
+    icon: '✨',
+    desc: '抽中 1 张稀有的「鎏金异画闪卡」！',
+    expReward: 6,
+    packRewardId: 'artisan_seal_pack',
+    packRewardCount: 1,
+    target: 1,
+  },
+  {
+    id: 'god_roll_100',
+    name: '天选神作',
+    icon: '🔥',
+    desc: '抽中单维属性突破 100+ 的神级个体标本！',
+    expReward: 6,
+    packRewardId: 'artisan_seal_pack',
+    packRewardCount: 1,
+    target: 1,
+  },
+  {
+    id: 'first_star_up',
+    name: '星辰进阶',
+    icon: '⭐',
+    desc: '通过重复招募令任意名士升星至 2★ 及以上。',
+    expReward: 5,
+    packRewardId: 'meadow_pack',
+    packRewardCount: 1,
+    target: 2,
+  },
+];
+
+// Personal Stardew-flavored Wishes per Station (rolled uniquely per specimen)
+export const STATION_WISHES = {
+  farm: [
+    '想在晨露未散前，把整片防风草田浇成深褐色。',
+    '希望今年秋天能种出比草帽还大的金星南瓜！',
+    '等雨过天晴，想和大家在田埂边分享刚摘的草莓。',
+    '偷偷把最甜的那颗蓝莓留给辛勤巡田的庄园主。',
+    '梦想把星谷的泥土翻得像刚烤好的面包一样松软。',
+  ],
+  fishing: [
+    '听说傍晚六点后的晶莹池塘，会浮现发光的星谷金鲤。',
+    '坐在木栈道上听风看浮标，一坐就是整个惬意的下午。',
+    '今晚想用新钓的溪红鳟，去烘焙屋借炉火烤一顿鱼宴！',
+    '哪怕鱼儿不咬钩，看山谷的云倒映在水面也很满足。',
+    '正悄悄在笔记本里记录每种季节鱼最爱的天气与时辰。',
+  ],
+  ranch: [
+    '希望每一只田园小鸡清晨都能睡到自然醒再下蛋。',
+    '想给卷毛绵羊编一顶用春天水仙花扎成的小花环！',
+    '刚挤出的鲜牛奶带着草香，配苏姨的面包再好不过。',
+    '轻轻挠一挠小奶牛的额头，它总会开心地甩起尾巴。',
+    '梦想把暖红畜棚打造成全山谷最柔软幸福的牧场。',
+  ],
+  workshop: [
+    '等这桶橡木果酒酿满八小时，酒香肯定会飘过小溪！',
+    '想把风车磨坊的木齿轮再润一遍油，转起来像在唱歌。',
+    '刚熬好的手工果酱在阳光下透着红宝石般的光泽。',
+    '正在琢磨怎样把窑烤面包的酥壳烤得更金黄诱人。',
+    '每一次敲敲打打，都是把山谷的丰收变成永恒的手艺。',
+  ],
+  tavern: [
+    '想为忙碌一天的伙伴，泡上一杯热腾腾的星谷手冲。',
+    '夜晚街灯亮起时，招募酒馆的壁炉火光是最温暖的归处。',
+    '正在试着在拿铁拉花上画出庄园风车的小小剪影。',
+    '听过往旅人讲山谷外的奇闻，再把好故事讲给伙计们听。',
+    '希望能把星谷咖啡馆经营成大家最爱聚会的小天地。',
+  ],
+  hall: [
+    '正在重新整理庄园出货账册，确保每枚金币都分毫不差。',
+    '盼望着把星谷四座收集龛全部点亮，迎接山谷庆典！',
+    '思考着如何排布风车与烘焙屋，让庄园产生绝妙相性。',
+    '每天看着大家在山谷各司其职的背影，心里就充满自豪。',
+    '梦想着把星谷庄园的名字，传遍大陆的每一座小镇。',
+  ],
+};
+
 // 28 Distinct Original & Public-Domain Cross-Era Workers
 export const WORKERS = [
   // ===================== N (8) =====================
