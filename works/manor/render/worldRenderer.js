@@ -33,10 +33,10 @@ const MAX_ZOOM = 3.0;
 const LIGHT_SCALE = 1.0; // 1:1 CSS-pixel offscreen lighting buffer (crisp with imageSmoothingEnabled = false)
 
 const SEASON_BG = {
-  spring: '#254423',
-  summer: '#1e3c1f',
-  autumn: '#3d2a18',
-  winter: '#2b4154',
+  spring: '#45612a',
+  summer: '#335226',
+  autumn: '#664320',
+  winter: '#465e73',
 };
 
 const STATION_CUE = {
@@ -160,12 +160,13 @@ export class WorldRenderer {
     this._lastSeason = null;
     this._assetsVersion = 0;
 
-    // Cached 8-neighbor 47-tile CC0 autotile bitmasks (rebuilt only when map.ground changes)
+    // Cached 8-neighbor 47-tile CC0 autotile bitmasks & bridge spans (rebuilt only when map.ground changes)
     this._maskCacheGround = null;
     this._dirtMasks = null;
     this._waterMasks = null;
     this._cobbleMasks = null;
-    this._maskArg = { dirtMask: 255, waterMask: 255, cobbleMask: 255, ground: null, tx: 0, ty: 0 };
+    this._bridgeSpans = [];
+    this._maskArg = { dirtMask: 255, waterMask: 255, cobbleMask: 255, ground: null, tx: 0, ty: 0, skipBridgeDeck: false };
 
     // React cleanly when real 16-bit CC0/v2 PNG sheets finish async loading
     if (this.atlas && typeof this.atlas.onReady === 'function') {
@@ -198,6 +199,11 @@ export class WorldRenderer {
       [0.42, 'rgba(130, 218, 255, 0.35)'],
       [0.78, 'rgba(255, 224, 130, 0.10)'],
       [1.0, 'rgba(120, 200, 255, 0.0)'],
+    ]);
+    this._cloudShadowStamp = createRadialStamp(128, [
+      [0.0, 'rgba(28, 42, 22, 0.14)'],
+      [0.52, 'rgba(28, 42, 22, 0.08)'],
+      [1.0, 'rgba(28, 42, 22, 0.0)'],
     ]);
 
     // Ambient weather & life pools
@@ -370,12 +376,13 @@ export class WorldRenderer {
     // Layer 3: Strict Y-sorted entities (crops, objects, structures, buildings, animals, villagers, workers, player)
     this._drawYSortedWorld(ctx, state, season, weather, animTime, dt, isNight, minTx, maxTx, minTy, maxTy);
 
-    // Layer 4: World-space smoke, fishing bobber, engine particles, flying harvested items, critters
+    // Layer 4: World-space smoke, fishing bobber, engine particles, flying harvested items, critters, cloud shadows
     this._drawSmokePuffs(ctx);
     this._drawCritters(ctx, animTime, season, weather, atmo);
     this._drawFishingBobber(ctx, state, animTime);
     this._drawEngineParticles(ctx, state);
     this._drawFlyingItems(ctx, state);
+    this._drawCloudShadows(ctx, animTime, weather, atmo);
 
     ctx.restore(); // Exit world-space transform
 
@@ -494,6 +501,39 @@ export class WorldRenderer {
     this._dirtMasks = dirtMasks;
     this._waterMasks = waterMasks;
     this._cobbleMasks = cobbleMasks;
+
+    // Auto-detect contiguous wooden-and-stone arch bridge spans (e.g. 3x2 creek crossings)
+    const visited = new Uint8Array(total);
+    const spans = [];
+    for (let ty = 0; ty < MAP_H; ty++) {
+      for (let tx = 0; tx < MAP_W; tx++) {
+        const idx = ty * MAP_W + tx;
+        if (visited[idx] || ground[ty]?.[tx] !== TILE_TYPE.BRIDGE) continue;
+        let minX = tx, maxX = tx, minY = ty, maxY = ty;
+        const stack = [[tx, ty]];
+        visited[idx] = 1;
+        while (stack.length) {
+          const [cx, cy] = stack.pop();
+          if (cx < minX) minX = cx;
+          if (cx > maxX) maxX = cx;
+          if (cy < minY) minY = cy;
+          if (cy > maxY) maxY = cy;
+          const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+          for (const [dx, dy] of dirs) {
+            const nx = cx + dx;
+            const ny = cy + dy;
+            if (!inBounds(nx, ny)) continue;
+            const nIdx = ny * MAP_W + nx;
+            if (!visited[nIdx] && ground[ny]?.[nx] === TILE_TYPE.BRIDGE) {
+              visited[nIdx] = 1;
+              stack.push([nx, ny]);
+            }
+          }
+        }
+        spans.push({ tx: minX, ty: minY, w: maxX - minX + 1, h: maxY - minY + 1 });
+      }
+    }
+    this._bridgeSpans = spans;
   }
 
   _drawGroundLayer(ctx, state, season, weather, animTime, minTx, maxTx, minTy, maxTy) {
@@ -507,8 +547,10 @@ export class WorldRenderer {
     const dirtMasks = this._dirtMasks;
     const waterMasks = this._waterMasks;
     const cobbleMasks = this._cobbleMasks;
+    const hasHeroBridge = typeof this.atlas.drawBridge === 'function';
     const maskArg = this._maskArg;
     maskArg.ground = ground;
+    maskArg.skipBridgeDeck = hasHeroBridge;
 
     for (let ty = minTy; ty <= maxTy; ty++) {
       const gRow = ground[ty];
@@ -534,7 +576,7 @@ export class WorldRenderer {
         maskArg.tx = tx;
         maskArg.ty = ty;
 
-        // CC0 47-tile autotiled terrain (grass, dirt/path, water banks, bridges/piers over water, plaza, soil)
+        // CC0 47-tile autotiled terrain (grass, dirt/path, water banks, piers, plaza, soil)
         this.atlas.drawTile(ctx, tileType, px, py, v, season, animTime, soilState, maskArg);
 
         // Subtle pixel water shimmer glint on visible water tiles
@@ -563,6 +605,15 @@ export class WorldRenderer {
             }
           }
         }
+      }
+    }
+
+    // Draw unbroken V4 Arched Wooden-and-Stone Footbridges spanning above the autotiled creek banks!
+    if (hasHeroBridge && this._bridgeSpans.length > 0) {
+      for (let i = 0; i < this._bridgeSpans.length; i++) {
+        const sp = this._bridgeSpans[i];
+        if (sp.tx + sp.w < minTx - 1 || sp.tx > maxTx + 1 || sp.ty + sp.h < minTy - 1 || sp.ty > maxTy + 1) continue;
+        this.atlas.drawBridge(ctx, sp.tx * TILE, sp.ty * TILE, sp.w, sp.h);
       }
     }
 
@@ -947,15 +998,15 @@ export class WorldRenderer {
         const shakeTimer = shakes[k] || 0;
         const shakeX = shakeTimer > 0 ? Math.sin(shakeTimer * 58) * Math.min(3.5, shakeTimer * 15) : 0;
 
-        // Smooth tree canopy translucency when farmer walks behind tree (expanded for hero/cluster canopies)
+        // Smooth tree canopy translucency when farmer walks behind tall V4 4-season canopies
         let canopyAlpha = 1;
         if (obj.type === 'tree') {
           const isWide = obj.variant === 'cherry' || obj.variant === 'pine_cluster' || obj.variant === 'oak_cluster';
-          const halfW = isWide ? 1.85 : 1.35;
+          const halfW = isWide ? 2.05 : 1.55;
           const behind = player &&
             Math.abs(player.x - (tx + 0.5)) < halfW &&
             player.y < ty + 0.55 &&
-            player.y > ty - 2.45;
+            player.y > ty - 3.05;
           const targetAlpha = behind ? 0.45 : 1.0;
           const prevAlpha = this._treeAlpha.has(k) ? this._treeAlpha.get(k) : 1.0;
           canopyAlpha = lerp(prevAlpha, targetAlpha, 1 - Math.exp(-12 * dt));
@@ -1701,24 +1752,27 @@ export class WorldRenderer {
       this._lightningAlpha = Math.max(0, this._lightningAlpha - dt * 2.2);
     }
 
-    // 3. Chimney Smoke Spawning (Farmhouse, Recruitment Tavern, Blacksmith, working Bakeries)
+    // 3. Chimney Smoke Spawning (aligned to V4 Farmhouse stone chimney, Tavern, Blacksmith hearth & Bakery oven)
     this._smokeSpawnAcc += dt;
     if (this._smokeSpawnAcc >= 0.42 && this._smokePuffs.length < 36) {
       this._smokeSpawnAcc = 0;
       const structures = state.map?.staticStructures || [];
       for (const s of structures) {
-        if (s.chimney) {
+        if (s.type === 'farmhouse') {
+          // V4 Farmhouse stone chimney sits at top-right (u=0.77, v=0.05) above roof ridge
+          this._spawnSmoke((s.tx + s.w * 0.77) * TILE, (s.ty - 0.65) * TILE);
+        } else if (s.chimney) {
           this._spawnSmoke(s.chimney.x * TILE, s.chimney.y * TILE);
         } else if (s.type === 'recruitment_tavern' && Math.random() < 0.55) {
-          this._spawnSmoke((s.tx + 3.2) * TILE, (s.ty + 0.35) * TILE);
-        } else if (s.type === 'blacksmith_stall' && Math.random() < 0.65) {
-          this._spawnSmoke((s.tx + 2.3) * TILE, (s.ty + 0.2) * TILE);
+          this._spawnSmoke((s.tx + 3.1) * TILE, (s.ty - 0.35) * TILE);
+        } else if (s.type === 'blacksmith_stall' && Math.random() < 0.70) {
+          this._spawnSmoke((s.tx + 2.25) * TILE, (s.ty - 0.15) * TILE);
         }
       }
       const buildings = state.buildings || [];
       for (const b of buildings) {
-        if (b.type === 'bakery' && (b.processing || Math.random() < 0.4)) {
-          this._spawnSmoke((b.tx + 2.2) * TILE, (b.ty + 0.3) * TILE);
+        if (b.type === 'bakery' && (b.processing || Math.random() < 0.45)) {
+          this._spawnSmoke((b.tx + 2.35) * TILE, (b.ty - 0.4) * TILE);
         }
       }
     }
@@ -1780,6 +1834,24 @@ export class WorldRenderer {
       maxLife: 1.9 + Math.random() * 0.9,
       seed: Math.random() * 6.28,
     });
+  }
+
+  _drawCloudShadows(ctx, animTime, weather, atmo) {
+    // Gentle sunlit drifting cloud shadows across sunny/windy daytime valley (zero per-frame allocs!)
+    if ((weather !== 'sunny' && weather !== 'windy') || atmo.night >= 0.25) return;
+    const strength = (1 - atmo.night / 0.25) * (weather === 'windy' ? 0.55 : 0.42);
+    const speed = weather === 'windy' ? 16 : 8;
+    ctx.save();
+    ctx.globalAlpha = strength;
+    const spanW = MAP_PX_W + 440;
+    for (let i = 0; i < 3; i++) {
+      const cx = ((animTime * speed + i * 520) % spanW) - 220;
+      const cy = 110 + i * 230 + Math.sin(animTime * 0.18 + i * 2.1) * 28;
+      const rw = 210 + i * 38;
+      const rh = 96 + i * 16;
+      ctx.drawImage(this._cloudShadowStamp, Math.round(cx - rw * 0.5), Math.round(cy - rh * 0.5), rw, rh);
+    }
+    ctx.restore();
   }
 
   _drawCritters(ctx, animTime, season, weather, atmo) {
@@ -2061,7 +2133,8 @@ export class WorldRenderer {
       const tx = Number(key.slice(0, comma));
       const ty = Number(key.slice(comma + 1));
       const flicker = 1 + Math.sin(animTime * 4.5 + tx * 2.1 + ty * 1.7) * 0.04;
-      pushLight(tx + 0.5, ty - 0.45, (obj.lightRadius || 4.5) * flicker, 0.94, 0.30, false);
+      // Centered cleanly on the V4 hanging lantern glass pane
+      pushLight(tx + 0.65, ty + 0.35, (obj.lightRadius || 4.5) * flicker, 0.94, 0.32, false);
     }
 
     // 4. Playable Farmer warm personal lantern aura

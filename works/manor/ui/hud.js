@@ -221,6 +221,34 @@ export class ManorHUD {
     return '../../assets/manor/v2/packs/card_back.png';
   }
 
+  _buildingThumbUrl(buildingId) {
+    if (!this.atlas || typeof this.atlas.drawBuilding !== 'function') return '';
+    const rev = this.atlas.assetVersion ?? this.atlas.readyRevision ?? 0;
+    const key = `${buildingId}@${rev}`;
+    if (!this._buildingThumbCache) this._buildingThumbCache = new Map();
+    if (this._buildingThumbCache.has(key)) return this._buildingThumbCache.get(key);
+    try {
+      const def = BUILDINGS[buildingId];
+      if (!def) return '';
+      const c = document.createElement('canvas');
+      c.width = 96;
+      c.height = 96;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      const scale = Math.min(72 / (def.w * 32), 52 / (def.h * 32));
+      ctx.save();
+      ctx.translate(48 - (def.w * 32 * scale) / 2, 86 - def.h * 32 * scale);
+      ctx.scale(scale, scale);
+      this.atlas.drawBuilding(ctx, buildingId, 0, 0, def.w, def.h, this.engine.state.season, 0, { isNight: false });
+      ctx.restore();
+      const url = c.toDataURL('image/png');
+      this._buildingThumbCache.set(key, url);
+      return url;
+    } catch {
+      return '';
+    }
+  }
+
   // ==========================================================================
   // Hotbar & Tooltip
   // ==========================================================================
@@ -1632,10 +1660,14 @@ export class ManorHUD {
 
       const combos = BUILDING_COMBOS.filter((c) => c.types.includes(b.id));
       const comboText = combos.map((c) => `✨ 相性「${c.name}」`).join(' · ');
+      const bThumb = this._buildingThumbUrl(b.id);
 
       return `
         <div class="shop-card">
           <div class="shop-card-top">
+            <div class="shop-ico-box" style="width:56px;height:56px">
+              ${bThumb ? `<img class="pixel-img" src="${bThumb}" alt="${escHtml(b.name)}" style="width:52px;height:52px;object-fit:contain" />` : '🏡'}
+            </div>
             <div class="shop-meta">
               <strong>${escHtml(b.name)} <span style="font-size:11.5px;color:var(--ink-soft)">(${b.w}×${b.h})</span></strong>
               <div class="shop-tags">

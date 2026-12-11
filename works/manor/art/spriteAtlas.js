@@ -1,13 +1,14 @@
 // ============================================================================
-// 星谷庄园物语 — Professional CC0 16×16 Pixel-Art Sprite Atlas
-// Powered by 6 curated CC0 1.0 Ninja Adventure master sheets (131 KB total)
-// + Kenney Tiny-Farm (crops/tools/icons) + Hero V2 Buildings/Characters/Animals.
+// 星谷庄园物语 — V4 Studio-Grade Pixel-Art Sprite Atlas
+// Fields of Mistria × Stardew Valley Deluxe cohesive painterly 16-bit art!
 //
-// Lean Boot Loader: ONLY 21 Canvas sheets (Tier 1: 7 tiny core sheets ~150 KB,
-// Tier 2: 14 hero sheets). Portraits & Gacha Packs are served directly via URLs
-// for native DOM <img> loading (lazy-loaded on canvas only if ever needed).
-// Incremental onReady() + assetVersion/readyRevision updates guarantee Hotbar
-// icons and world tiles NEVER get stuck on loading placeholders!
+// Lean 17-Sheet Canvas Boot Preload:
+//   - Tier 1 (8 sheets): 6 CC0 47-tile terrain/nature sheets (warm sunlit graded!)
+//                        + Tiny-Farm (tools/seed bags/icons) + V4 crops_16.png
+//   - Tier 2 (9 sheets): V4 buildings_1/2/3, trees_4season, props_9
+//                        + animated worker_sheet & 3 ranch animal sheets
+// Portraits & Gacha Packs are served directly via URLs for native DOM <img> loading.
+// Incremental onReady() + assetVersion/readyRevision prevent any loading stalls!
 // ============================================================================
 
 import {
@@ -31,7 +32,6 @@ import {
 const ASSET_ROOT = '../../assets/manor';
 
 // Exact 47-Tile Godot Blob Auto-Tile Lookup (mask -> [dc, dr] relative to biome origin)
-// Bitmask: N=1, E=2, S=4, W=8, NE=16, SE=32, SW=64, NW=128
 export const BLOB_47_MAP = {
   0:   [3, 3],
   1:   [3, 2],
@@ -84,13 +84,13 @@ export const BLOB_47_MAP = {
 
 // Biome origins in cc0/TilesetFloor.png (16x16 grid, 11x7 blocks)
 const FLOOR_BIOMES = {
-  spring: { oc: 0,  or: 7  }, // Olive meadow + warm terracotta dirt/path
-  summer: { oc: 11, or: 7  }, // Lush emerald meadow + rich brown dirt/path
-  autumn: { oc: 0,  or: 0  }, // Golden ochre meadow + warm amber dirt/path
-  winter: { oc: 0,  or: 14 }, // Crisp snow meadow + frost dirt/path
+  spring: { oc: 0,  or: 7  },
+  summer: { oc: 11, or: 7  },
+  autumn: { oc: 0,  or: 0  },
+  winter: { oc: 0,  or: 14 },
 };
 
-// Tier 1: 7 lightweight master sheets (~150 KB total) — boot priority!
+// Tier 1 (8 sheets): Core terrain, crops & icon sheets
 const TIER1_MANIFEST = {
   cc0_floor:   `${ASSET_ROOT}/cc0/TilesetFloor.png`,
   cc0_detail:  `${ASSET_ROOT}/cc0/TilesetFloorDetail.png`,
@@ -99,27 +99,73 @@ const TIER1_MANIFEST = {
   cc0_house:   `${ASSET_ROOT}/cc0/TilesetHouse.png`,
   cc0_element: `${ASSET_ROOT}/cc0/TilesetElement.png`,
   tiny_farm:   `${ASSET_ROOT}/tiny-farm/Tilemap/tilemap_packed.png`,
+  v4_crops:    `${ASSET_ROOT}/v4/crops_16.png`,
 };
 
-// Tier 2: 14 hero sprite sheets (characters, animals, hero v2 buildings)
+// Tier 2 (9 sheets): V4 Studio Buildings, 4-Season Trees, Props, Characters & Animals
 const TIER2_MANIFEST = {
-  worker_sheet:      `${ASSET_ROOT}/v2/workers/worker_sheet.png`,
-  animal_chicken:    `${ASSET_ROOT}/v2/terrain/animal_chicken_sheet.png`,
-  animal_cow:        `${ASSET_ROOT}/v2/terrain/animal_cow_sheet.png`,
-  animal_sheep:      `${ASSET_ROOT}/v2/terrain/animal_sheep_sheet.png`,
-  b_manor_hall:      `${ASSET_ROOT}/v2/buildings/manor_hall.png`,
-  b_tavern:          `${ASSET_ROOT}/v2/buildings/tavern.png`,
-  b_bakery:          `${ASSET_ROOT}/v2/buildings/bakery.png`,
-  b_coffee_house:    `${ASSET_ROOT}/v2/buildings/coffee_house.png`,
-  b_dorm:            `${ASSET_ROOT}/v2/buildings/dorm.png`,
-  b_smithy_sheet:    `${ASSET_ROOT}/v2/buildings/smithy_sheet.png`,
-  b_windmill_base:   `${ASSET_ROOT}/v2/buildings/windmill_base.png`,
-  b_windmill_blades: `${ASSET_ROOT}/v2/buildings/windmill_blades.png`,
-  b_academy:         `${ASSET_ROOT}/v2/buildings/academy.png`,
-  b_wonder_tower:    `${ASSET_ROOT}/v2/buildings/wonder_tower.png`,
+  v4_buildings_1: `${ASSET_ROOT}/v4/buildings_1.png`,
+  v4_buildings_2: `${ASSET_ROOT}/v4/buildings_2.png`,
+  v4_buildings_3: `${ASSET_ROOT}/v4/buildings_3.png`,
+  v4_trees:       `${ASSET_ROOT}/v4/trees_4season.png`,
+  v4_props:       `${ASSET_ROOT}/v4/props_9.png`,
+  worker_sheet:   `${ASSET_ROOT}/v2/workers/worker_sheet.png`,
+  animal_chicken: `${ASSET_ROOT}/v2/terrain/animal_chicken_sheet.png`,
+  animal_cow:     `${ASSET_ROOT}/v2/terrain/animal_cow_sheet.png`,
+  animal_sheep:   `${ASSET_ROOT}/v2/terrain/animal_sheep_sheet.png`,
 };
 
-// Direct URL maps for DOM <img> tags (never block Canvas boot loader!)
+// Exact V4 Building Cell Specs (sheet, cell col/row, tight content bounds, widthScale)
+const V4_BUILDING_SPECS = {
+  farmhouse:          { sheet: 'v4_buildings_1', col: 0, row: 0, bx: 6,  by: 7,  bw: 244, bh: 243, scale: 1.24, yOff: 5, cc0: [192, 0, 64, 48] },
+  seed_shop:          { sheet: 'v4_buildings_1', col: 1, row: 0, bx: 6,  by: 42, bw: 244, bh: 208, scale: 1.30, yOff: 5, cc0: [256, 0, 48, 48] },
+  recruitment_tavern: { sheet: 'v4_buildings_1', col: 0, row: 1, bx: 6,  by: 32, bw: 244, bh: 218, scale: 1.32, yOff: 5, cc0: [0, 0, 64, 48] },
+  carpenter_shop:     { sheet: 'v4_buildings_1', col: 1, row: 1, bx: 6,  by: 52, bw: 244, bh: 198, scale: 1.32, yOff: 5, cc0: [304, 0, 64, 48] },
+  coop:               { sheet: 'v4_buildings_2', col: 0, row: 0, bx: 9,  by: 6,  bw: 238, bh: 244, scale: 1.18, yOff: 5, cc0: [416, 0, 48, 48] },
+  barn:               { sheet: 'v4_buildings_2', col: 1, row: 0, bx: 24, by: 6,  bw: 208, bh: 244, scale: 1.12, yOff: 5, cc0: [400, 112, 64, 80] },
+  bakery:             { sheet: 'v4_buildings_2', col: 0, row: 1, bx: 9,  by: 6,  bw: 237, bh: 244, scale: 1.28, yOff: 5, cc0: [368, 0, 48, 48] },
+  coffee_house:       { sheet: 'v4_buildings_2', col: 1, row: 1, bx: 16, by: 6,  bw: 224, bh: 244, scale: 1.24, yOff: 5, cc0: [464, 0, 64, 48] },
+  blacksmith_stall:   { sheet: 'v4_buildings_3', col: 0, row: 0, bx: 6,  by: 12, bw: 244, bh: 238, scale: 1.30, yOff: 5, cc0: [304, 0, 64, 48] },
+  windmill:           { sheet: 'v4_buildings_3', col: 1, row: 0, bx: 44, by: 6,  bw: 168, bh: 244, scale: 1.20, yOff: 5, cc0: [464, 64, 48, 64] },
+  community_shrine:   { sheet: 'v4_buildings_3', col: 0, row: 1, bx: 6,  by: 61, bw: 244, bh: 189, scale: 1.32, yOff: 5, cc0: [16, 80, 32, 32] },
+  manor_hall:         { sheet: 'v4_buildings_3', col: 0, row: 1, bx: 6,  by: 61, bw: 244, bh: 189, scale: 1.22, yOff: 5, cc0: [192, 0, 64, 48] },
+  dormitory:          { sheet: 'v4_buildings_3', col: 1, row: 1, bx: 20, by: 6,  bw: 215, bh: 244, scale: 1.22, yOff: 5, cc0: [128, 0, 64, 48] },
+};
+
+// Exact V4 Crop Cell Specs in v4/crops_16.png (256x256, 4x4 cells of 64x64)
+const V4_CROP_CELLS = {
+  parsnip:       { col: 0, row: 0, bx: 5,  by: 3,  bw: 54, bh: 58, tall: false },
+  strawberry:    { col: 1, row: 0, bx: 3,  by: 10, bw: 58, bh: 51, tall: false },
+  cauliflower:   { col: 2, row: 0, bx: 3,  by: 12, bw: 58, bh: 49, tall: false },
+  tulip:         { col: 3, row: 0, bx: 11, by: 3,  bw: 42, bh: 58, tall: true  },
+  blueberry:     { col: 0, row: 1, bx: 3,  by: 7,  bw: 58, bh: 54, tall: false },
+  melon:         { col: 1, row: 1, bx: 3,  by: 10, bw: 58, bh: 51, tall: false },
+  starfruit:     { col: 2, row: 1, bx: 3,  by: 9,  bw: 58, bh: 52, tall: false },
+  corn:          { col: 3, row: 1, bx: 14, by: 3,  bw: 36, bh: 58, tall: true  },
+  pumpkin:       { col: 0, row: 2, bx: 3,  by: 11, bw: 58, bh: 50, tall: false },
+  cranberry:     { col: 1, row: 2, bx: 3,  by: 5,  bw: 58, bh: 56, tall: false },
+  grape:         { col: 2, row: 2, bx: 3,  by: 5,  bw: 58, bh: 56, tall: true  },
+  sweet_yam:     { col: 3, row: 2, bx: 3,  by: 7,  bw: 58, bh: 54, tall: false },
+  winter_root:   { col: 0, row: 3, bx: 4,  by: 3,  bw: 56, bh: 58, tall: false },
+  crystal_fruit: { col: 1, row: 3, bx: 5,  by: 3,  bw: 53, bh: 58, tall: true  },
+  sprout_mid:    { col: 2, row: 3, bx: 3,  by: 6,  bw: 58, bh: 55, tall: false },
+  seedling:      { col: 3, row: 3, bx: 3,  by: 10, bw: 58, bh: 51, tall: false },
+};
+
+// Exact V4 Prop Cell Specs in v4/props_9.png (384x384, 3x3 cells of 128x128)
+const V4_PROP_CELLS = {
+  keg:               { col: 0, row: 0, bx: 4,  by: 4,  bw: 119, bh: 120, dw: 36, dh: 36 },
+  preserves_jar:     { col: 1, row: 0, bx: 9,  by: 4,  bw: 109, bh: 120, dw: 33, dh: 36 },
+  cheese_press:      { col: 2, row: 0, bx: 15, by: 4,  bw: 98,  bh: 120, dw: 31, dh: 38 },
+  sprinkler:         { col: 0, row: 1, bx: 8,  by: 4,  bw: 112, bh: 120, dw: 31, dh: 33 },
+  quality_sprinkler: { col: 1, row: 1, bx: 11, by: 4,  bw: 105, bh: 120, dw: 32, dh: 36 },
+  scarecrow:         { col: 2, row: 1, bx: 12, by: 4,  bw: 104, bh: 120, dw: 39, dh: 45 },
+  lantern:           { col: 0, row: 2, bx: 31, by: 4,  bw: 66,  bh: 120, dw: 28, dh: 51 },
+  shipping_bin:      { col: 1, row: 2, bx: 4,  by: 30, bw: 120, bh: 94,  dw: 54, dh: 42 },
+  arch_bridge:       { col: 2, row: 2, bx: 4,  by: 48, bw: 120, bh: 76,  dw: 106, dh: 67 },
+};
+
+// Direct URL maps for DOM <img> tags (never block Canvas boot!)
 const PACK_URL_MAP = {
   meadow_pack:       `${ASSET_ROOT}/v2/packs/pack_market.png`,
   harvest_five_pack: `${ASSET_ROOT}/v2/packs/pack_headhunt.png`,
@@ -188,8 +234,8 @@ const PORTRAIT_MAP = {
   player: '016',
 };
 
-// All 14 crops mapped to Tiny-Farm rows 0..5 with crisp non-green fruit/bulb remapping
-const CROP_SHEET_SPEC = {
+// Tiny-Farm seed bag remapping specs (for crisp color-coded seed packets)
+const CROP_SEED_SPEC = {
   parsnip:       { row: 0, targetHex: '#f5e4b3', hiHex: '#fff8de', shadeHex: '#cfa968' },
   tulip:         { row: 1, targetHex: '#f26699', hiHex: '#ffa8c8', shadeHex: '#bd3368' },
   cauliflower:   { row: 4, targetHex: '#f5f2e6', hiHex: '#ffffff', shadeHex: '#cfc7b0', centerOnly: true },
@@ -250,9 +296,12 @@ export class SpriteAtlas {
     this.assetVersion = 0;
     this.readyRevision = 0;
 
-    // Offscreen processed caches (zero per-frame allocations!)
+    // Baked offscreen caches (computed ONCE on load — zero per-frame allocations!)
+    this._gradedFloorSheet = null;
+    this._gradedDetailSheet = null;
     this._alphaWaterSheet = null;
     this._alphaPlazaSheet = null;
+    this._v4GreenPineCanvas = null;
     this.soilCache = new Map();
     this.cropCache = new Map();
     this.treeCache = new Map();
@@ -264,7 +313,7 @@ export class SpriteAtlas {
   }
 
   // --------------------------------------------------------------------------
-  // Lean Two-Tier Progressive Loader (Never stalls on slow/unused images!)
+  // Lean Two-Tier Progressive Loader (17 sheets total, zero boot stalls!)
   // --------------------------------------------------------------------------
 
   _bootLoad() {
@@ -321,31 +370,37 @@ export class SpriteAtlas {
       }
     };
 
-    // Start Tier 1 (7 tiny CC0 + Tiny-Farm sheets = ~150 KB) first, then Tier 2!
     loadBatch(tier1Entries, true);
     loadBatch(tier2Entries, false);
   }
 
   _onImageLoaded(key) {
-    if (key === 'tiny_farm') {
+    if (key === 'tiny_farm' || key === 'v4_crops' || key === 'v4_props') {
       this.iconCanvasCache.clear();
       this.iconUrlCache.clear();
       this.cropCache.clear();
       this.toolTileCache.clear();
-      this.soilCache.clear();
+      if (key === 'tiny_farm') this.soilCache.clear();
       this._scheduleNotify();
     } else if (key === 'cc0_water') {
       this._alphaWaterSheet = null;
       this._scheduleNotify();
     } else if (key === 'cc0_floor') {
+      this._gradedFloorSheet = null;
       this._alphaPlazaSheet = null;
       this._scheduleNotify();
-    } else if (key === 'cc0_nature') {
+    } else if (key === 'cc0_detail') {
+      this._gradedDetailSheet = null;
+      this._scheduleNotify();
+    } else if (key === 'v4_trees' || key === 'cc0_nature') {
+      this._v4GreenPineCanvas = null;
       this.treeCache.clear();
       this._scheduleNotify();
     } else if (key === 'cc0_element' || key === 'cc0_house') {
       this.iconCanvasCache.clear();
       this.iconUrlCache.clear();
+      this._scheduleNotify();
+    } else if (key.startsWith('v4_buildings_')) {
       this._scheduleNotify();
     }
   }
@@ -402,7 +457,6 @@ export class SpriteAtlas {
     this.season = season;
   }
 
-  // Optional grass sheet hook for renderer compatibility (returns null so worldRenderer uses drawTile CC0 meadow!)
   getGrassImage() {
     return null;
   }
@@ -434,11 +488,108 @@ export class SpriteAtlas {
   }
 
   // --------------------------------------------------------------------------
-  // Alpha-Keyed Seamless CC0 Sheet Baking (Cached ONCE on load!)
+  // Warm Sunlit Palette Color-Grader & Alpha-Keyed CC0 Sheets (Baked ONCE!)
+  // Harmonizes CC0 47-tile terrain to Fields of Mistria × Stardew Valley Deluxe:
+  //   - Mossy spring grass: #82ad49 / #6e993b + golden-ochre dirt: #d8a758 / #c49042
+  //   - Sunlit turquoise crystal water: #4ea6ba / #388da3
+  //   - Honey-sandstone village plaza: #b8a58a / #9c8970
   // --------------------------------------------------------------------------
 
-  // Knocks out the flat sand corner RGB(255,203,141) on TilesetWater.png so rounded
-  // earthen banks & white surf foam blend seamlessly directly onto 4-season grass!
+  _getGradedFloorSheet() {
+    if (this._gradedFloorSheet) return this._gradedFloorSheet;
+    const src = this._img('cc0_floor');
+    if (!src) return null;
+
+    const w = src.naturalWidth;
+    const h = src.naturalHeight;
+    const { c, ctx } = makeCanvas(w, h);
+    ctx.drawImage(src, 0, 0);
+    try {
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+
+      for (let py = 0; py < h; py++) {
+        const row = py >> 4;
+        for (let px = 0; px < w; px++) {
+          const idx = (py * w + px) * 4;
+          if (d[idx + 3] < 32) continue;
+          const col = px >> 4;
+          const r = d[idx], g = d[idx + 1], b = d[idx + 2];
+
+          if (col < 11 && row >= 7 && row < 14) {
+            // SPRING biome (origin 0,7): Mossy #82ad49 grass + warm golden-ochre #d8a758 dirt
+            if (g >= r - 12 && g > b + 24) {
+              d[idx]     = clamp(Math.round(r * 0.75), 0, 255);
+              d[idx + 1] = clamp(Math.round(g * 0.92), 0, 255);
+              d[idx + 2] = clamp(Math.round(b * 1.24 + 2), 0, 255);
+            } else if (r > g + 8) {
+              d[idx]     = clamp(Math.round(r * 1.13 + 2), 0, 255);
+              d[idx + 1] = clamp(Math.round(g * 1.37 + 2), 0, 255);
+              d[idx + 2] = clamp(Math.round(b * 0.96), 0, 255);
+            }
+          } else if (col >= 11 && row >= 7 && row < 14) {
+            // SUMMER biome (origin 11,7): Lush warm meadow + sunlit golden path
+            if (g >= r - 6 && g > b + 22) {
+              d[idx]     = clamp(Math.round(r * 1.02), 0, 255);
+              d[idx + 1] = clamp(Math.round(g * 1.03), 0, 255);
+              d[idx + 2] = clamp(Math.round(b * 1.30 + 2), 0, 255);
+            } else if (r > g + 8) {
+              d[idx]     = clamp(Math.round(r * 1.25 + 3), 0, 255);
+              d[idx + 1] = clamp(Math.round(g * 1.44 + 2), 0, 255);
+              d[idx + 2] = clamp(Math.round(b * 1.06), 0, 255);
+            }
+          } else if (col < 11 && row < 7) {
+            // AUTUMN biome (origin 0,0): Cozy golden-harvest grass + rich russet-ochre earth
+            if (b > 112 && r > 225) {
+              d[idx]     = clamp(Math.round(r * 0.80), 0, 255);
+              d[idx + 1] = clamp(Math.round(g * 0.74), 0, 255);
+              d[idx + 2] = clamp(Math.round(b * 0.62), 0, 255);
+            } else {
+              d[idx]     = clamp(Math.round(r * 0.84), 0, 255);
+              d[idx + 1] = clamp(Math.round(g * 0.82), 0, 255);
+              d[idx + 2] = clamp(Math.round(b * 0.72), 0, 255);
+            }
+          } else if (col < 11 && row >= 14 && row < 21) {
+            // WINTER biome (origin 0,14): Crisp warm-cool snow & frosted path
+            d[idx]     = clamp(Math.round(r * 0.93), 0, 255);
+            d[idx + 1] = clamp(Math.round(g * 0.99 + 2), 0, 255);
+            d[idx + 2] = clamp(Math.round(b * 1.01 + 3), 0, 255);
+          }
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+    } catch { /* fallback to raw sheet */ }
+    this._gradedFloorSheet = c;
+    return c;
+  }
+
+  _getGradedDetailSheet() {
+    if (this._gradedDetailSheet) return this._gradedDetailSheet;
+    const src = this._img('cc0_detail');
+    if (!src) return null;
+
+    const w = src.naturalWidth;
+    const h = src.naturalHeight;
+    const { c, ctx } = makeCanvas(w, h);
+    ctx.drawImage(src, 0, 0);
+    try {
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 32) continue;
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        if (g >= r - 12 && g > b + 24) {
+          d[i]     = clamp(Math.round(r * 0.78), 0, 255);
+          d[i + 1] = clamp(Math.round(g * 0.92), 0, 255);
+          d[i + 2] = clamp(Math.round(b * 1.24 + 2), 0, 255);
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+    } catch { /* ignore */ }
+    this._gradedDetailSheet = c;
+    return c;
+  }
+
   _getAlphaWaterSheet() {
     if (this._alphaWaterSheet) return this._alphaWaterSheet;
     const src = this._img('cc0_water');
@@ -449,15 +600,28 @@ export class SpriteAtlas {
     try {
       const imgData = ctx.getImageData(0, 0, c.width, c.height);
       const d = imgData.data;
-      const kr = d[0], kg = d[1], kb = d[2]; // Exact outer sand corner RGB(255,203,141)
-      // Only knock out flat sand surround in the 11x5 blob region (cols 0..10, x < 176)
+      const kr = d[0], kg = d[1], kb = d[2];
       for (let py = 0; py < c.height; py++) {
-        for (let px = 0; px < 176; px++) {
+        for (let px = 0; px < c.width; px++) {
           const idx = (py * c.width + px) * 4;
           if (d[idx + 3] < 32) continue;
-          const diff = Math.abs(d[idx] - kr) + Math.abs(d[idx + 1] - kg) + Math.abs(d[idx + 2] - kb);
-          if (diff <= 6) {
-            d[idx + 3] = 0;
+          const r = d[idx], g = d[idx + 1], b = d[idx + 2];
+          if (px < 176) {
+            const diff = Math.abs(r - kr) + Math.abs(g - kg) + Math.abs(b - kb);
+            if (diff <= 6) {
+              d[idx + 3] = 0;
+              continue;
+            }
+          }
+          const isWhiteFoam = (r > 228 && g > 228 && b > 228);
+          if (!isWhiteFoam && b > r + 20 && g > r + 10) {
+            d[idx]     = clamp(Math.round(r * 0.69), 0, 255);
+            d[idx + 1] = clamp(Math.round(g * 0.75), 0, 255);
+            d[idx + 2] = clamp(Math.round(b * 0.78), 0, 255);
+          } else if (!isWhiteFoam && r > b + 22) {
+            d[idx]     = clamp(Math.round(r * 0.97), 0, 255);
+            d[idx + 1] = clamp(Math.round(g * 0.95), 0, 255);
+            d[idx + 2] = clamp(Math.round(b * 0.86), 0, 255);
           }
         }
       }
@@ -467,27 +631,30 @@ export class SpriteAtlas {
     return c;
   }
 
-  // Knocks out the flat surround RGB(179,149,127) on TilesetFloor.png Village Plaza
-  // block (origin 11, 14) so the 47-tile stone-earth courtyard sits organically on any season's grass!
   _getAlphaPlazaSheet() {
     if (this._alphaPlazaSheet) return this._alphaPlazaSheet;
     const src = this._img('cc0_floor');
     if (!src) return null;
 
-    const w = 11 * 16; // 176
-    const h = 5 * 16;  // 80
+    const w = 11 * 16;
+    const h = 5 * 16;
     const { c, ctx } = makeCanvas(w, h);
     ctx.drawImage(src, 11 * 16, 14 * 16, w, h, 0, 0, w, h);
     try {
       const imgData = ctx.getImageData(0, 0, w, h);
       const d = imgData.data;
-      const kr = d[0], kg = d[1], kb = d[2]; // Exact outer corner RGB(179,149,127)
+      const kr = d[0], kg = d[1], kb = d[2];
       for (let i = 0; i < d.length; i += 4) {
         if (d[i + 3] < 32) continue;
-        const diff = Math.abs(d[i] - kr) + Math.abs(d[i + 1] - kg) + Math.abs(d[i + 2] - kb);
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        const diff = Math.abs(r - kr) + Math.abs(g - kg) + Math.abs(b - kb);
         if (diff <= 6) {
           d[i + 3] = 0;
+          continue;
         }
+        d[i]     = clamp(Math.round(r * 1.38 + 6), 0, 255);
+        d[i + 1] = clamp(Math.round(g * 1.52 + 7), 0, 255);
+        d[i + 2] = clamp(Math.round(b * 1.54 + 7), 0, 255);
       }
       ctx.putImageData(imgData, 0, 0);
     } catch { /* fallback to raw */ }
@@ -495,17 +662,57 @@ export class SpriteAtlas {
     return c;
   }
 
+  // Bake a lush sunlit green evergreen pine once from V4 winter_pine [1,1]
+  // so Spring/Summer/Autumn pines share the EXACT V4 painterly brushwork!
+  _getV4GreenPineCanvas() {
+    if (this._v4GreenPineCanvas) return this._v4GreenPineCanvas;
+    const sheet = this._img('v4_trees');
+    if (!sheet) return null;
+
+    const { c, ctx } = makeCanvas(192, 192);
+    ctx.drawImage(sheet, 192, 192, 192, 192, 0, 0, 192, 192);
+    try {
+      const imgData = ctx.getImageData(0, 0, 192, 192);
+      const d = imgData.data;
+      for (let py = 0; py < 166; py++) {
+        for (let px = 0; px < 192; px++) {
+          const i = (py * 192 + px) * 4;
+          if (d[i + 3] < 32) continue;
+          const r = d[i], g = d[i + 1], b = d[i + 2];
+          // Leave warm brown trunk/bark pixels untouched
+          if (r > b + 20 && r > g - 4) continue;
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          if (lum > 145 && b >= r - 8) {
+            // Convert bright white/ice-blue snowdrifts into warm sunlit emerald pine needles!
+            const t = clamp((lum - 145) / 110, 0, 1);
+            d[i]     = clamp(Math.round(72 + t * 52), 0, 255);
+            d[i + 1] = clamp(Math.round(126 + t * 50), 0, 255);
+            d[i + 2] = clamp(Math.round(58 + t * 24), 0, 255);
+          } else if (b >= r - 6 && lum > 48) {
+            // Warm deep teal-winter needles into lush forest pine green
+            d[i]     = clamp(Math.round(r * 0.92 + 12), 0, 255);
+            d[i + 1] = clamp(Math.round(g * 1.06 + 10), 0, 255);
+            d[i + 2] = clamp(Math.round(b * 0.68), 0, 255);
+          }
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+    } catch { /* ignore */ }
+    this._v4GreenPineCanvas = c;
+    return c;
+  }
+
   // --------------------------------------------------------------------------
-  // Offscreen Crop, Tool, Soil & Seasonal Tree Baking (Zero per-frame allocs!)
+  // Offscreen Seed Packet, Tool & Soil Baking (Zero per-frame allocations!)
   // --------------------------------------------------------------------------
 
-  _getTinyFarmCropSprite(cropId, col) {
-    const key = `${cropId}:${col}`;
+  _getTinyFarmSeedSprite(cropId, col = 9) {
+    const key = `tf:${cropId}:${col}`;
     if (this.cropCache.has(key)) return this.cropCache.get(key);
     const sheet = this._img('tiny_farm');
     if (!sheet) return null;
 
-    const spec = CROP_SHEET_SPEC[cropId] || CROP_SHEET_SPEC.parsnip;
+    const spec = CROP_SEED_SPEC[cropId] || CROP_SEED_SPEC.parsnip;
     const { c, ctx } = makeCanvas(16, 16);
     ctx.drawImage(sheet, col * 16, spec.row * 16, 16, 16, 0, 0, 16, 16);
 
@@ -618,7 +825,6 @@ export class SpriteAtlas {
     const pal = getSeasonPalette(season);
     const ramp = watered ? pal.soilWet : pal.soilDry;
 
-    // Warm rounded garden-bed rim inset cleanly by 2px
     ctx.fillStyle = watered ? '#361a0c' : '#633719';
     ctx.fillRect(3, 2, 26, 28);
     ctx.fillRect(2, 3, 28, 26);
@@ -643,7 +849,6 @@ export class SpriteAtlas {
       ctx.fillRect(3, 3, 26, 26);
     }
 
-    // Horizontal Stardew furrow ridges + moisture glints
     for (let fy = 7; fy <= 24; fy += 6) {
       ctx.fillStyle = watered ? 'rgba(28, 12, 5, 0.54)' : 'rgba(92, 48, 20, 0.34)';
       ctx.fillRect(5, fy, 22, 2);
@@ -663,15 +868,13 @@ export class SpriteAtlas {
     return c;
   }
 
-  // Seasonal CC0 tree sprite cache (using TilesetNature.png 48x48 hero trees,
-  // 32x32 pine/oak trees, and 64x48 multi-tree forest clusters!)
-  _getCC0TreeCanvas(variant, season) {
+  // Fallback CC0 tree sprite (only used briefly if v4_trees is still downloading)
+  _getCC0TreeFallback(variant, season) {
     const key = `cc0tree:${variant}:${season}`;
     if (this.treeCache.has(key)) return this.treeCache.get(key);
     const nat = this._img('cc0_nature');
     if (!nat) return null;
 
-    // 1. 4-Season 48x48 Hero Tree ('cherry' -> Spring Cherry Blossom, Summer Lush, Autumn Golden Maple, Winter Snowy!)
     if (variant === 'cherry') {
       const heroRect = {
         spring: [128, 80, 48, 48],
@@ -685,7 +888,6 @@ export class SpriteAtlas {
       return c;
     }
 
-    // 2. Individual Pine / Oak (32x32) & Perimeter Clusters (64x48)
     const srcMap = {
       pine:         [32,  0,  32, 32],
       oak:          [128, 0,  32, 32],
@@ -695,78 +897,27 @@ export class SpriteAtlas {
     const r = srcMap[variant] || srcMap.pine;
     const { c, ctx } = makeCanvas(r[2], r[3]);
     ctx.drawImage(nat, r[0], r[1], r[2], r[3], 0, 0, r[2], r[3]);
-
-    // Apply crisp seasonal foliage tint for Autumn (golden maple/pine) & Winter (snow-capped)
-    if (season === 'autumn' || season === 'winter') {
-      const isPine = variant === 'pine' || variant === 'pine_cluster';
-      try {
-        const imgData = ctx.getImageData(0, 0, c.width, c.height);
-        const d = imgData.data;
-        for (let i = 0; i < d.length; i += 4) {
-          if (d[i + 3] < 40) continue;
-          const red = d[i], grn = d[i + 1], blu = d[i + 2];
-          const py = Math.floor((i / 4) / c.width);
-          if (py > c.height - 9) continue; // Keep warm trunks untouched
-          const isLeaf = grn > blu + 12 && grn >= red - 20;
-          if (!isLeaf) continue;
-
-          if (season === 'autumn') {
-            if (isPine) {
-              d[i] = clamp(Math.round(red * 1.15 + 10), 0, 255);
-              d[i + 1] = clamp(Math.round(grn * 0.94), 0, 255);
-              d[i + 2] = clamp(Math.round(blu * 0.8), 0, 255);
-            } else {
-              // Fiery golden-orange oak leaves
-              d[i] = clamp(Math.round(grn * 1.18 + 26), 0, 255);
-              d[i + 1] = clamp(Math.round(grn * 0.68 + 14), 0, 255);
-              d[i + 2] = clamp(Math.round(blu * 0.45 + 10), 0, 255);
-            }
-          } else if (season === 'winter') {
-            const lum = 0.299 * red + 0.587 * grn + 0.114 * blu;
-            if (lum > 135) {
-              // Bright snow cap on sunlit canopy tops
-              d[i] = 236; d[i + 1] = 247; d[i + 2] = 255;
-            } else if (isPine) {
-              // Deep frosty teal-pine needles
-              d[i] = clamp(Math.round(red * 0.72 + 24), 0, 255);
-              d[i + 1] = clamp(Math.round(grn * 0.88 + 22), 0, 255);
-              d[i + 2] = clamp(Math.round(blu * 1.2 + 52), 0, 255);
-            } else {
-              d[i] = clamp(Math.round(red * 0.45 + 115), 0, 255);
-              d[i + 1] = clamp(Math.round(grn * 0.48 + 128), 0, 255);
-              d[i + 2] = clamp(Math.round(blu * 0.45 + 145), 0, 255);
-            }
-          }
-        }
-        ctx.putImageData(imgData, 0, 0);
-      } catch { /* ignore */ }
-    }
-
     this.treeCache.set(key, c);
     return c;
   }
 
   // --------------------------------------------------------------------------
-  // 1. Ground Terrain Tiles — Full 47-Tile CC0 Blob Autotiling!
-  //    Signature backward-compatible: optional 9th param `neighborMasks`
-  //    { dirtMask, waterMask, cobbleMask, ground, tx, ty }
+  // 1. Ground Terrain Tiles — Warm Graded 47-Tile Blob Autotiling + V4 Bridge
   // --------------------------------------------------------------------------
 
   _drawSeasonalGrassBase(ctx, floorImg, detailImg, x, y, tx, ty, season, addDetail) {
     const biome = FLOOR_BIOMES[season] || FLOOR_BIOMES.spring;
     const h = hash2i(tx, ty);
     if (floorImg) {
-      // 65% calm clean grass [0,5], 35% subtle organic variations [1..4,5] -> ZERO checkerboard!
       const roll = h % 20;
       const dc = roll < 13 ? 0 : (roll < 15 ? 1 : roll < 17 ? 2 : roll < 19 ? 3 : 4);
       const sx = (biome.oc + dc) * 16;
       const sy = (biome.or + 5) * 16;
       ctx.drawImage(floorImg, sx, sy, 16, 16, x, y, TILE, TILE);
 
-      // Subtle grass tuft / clover detail overlay on ~15% of open grass tiles
       if (addDetail && detailImg && (h % 7 === 0)) {
         const dRow = season === 'winter' ? 3 : 2;
-        const dCol = (h >>> 4) % 5; // gentle grass tufts 0..4
+        const dCol = (h >>> 4) % 5;
         ctx.drawImage(detailImg, dCol * 16, dRow * 16, 16, 16, x, y, TILE, TILE);
       }
     } else {
@@ -783,38 +934,32 @@ export class SpriteAtlas {
     if (waterSheet) {
       ctx.drawImage(waterSheet, rel[0] * 16, rel[1] * 16, 16, 16, x, y, TILE, TILE);
 
-      // Animated water surface details ONLY on full interior water tiles (mask === 255)
       if (mask === 255) {
         const h = hash2i(tx, ty);
         const t = animTime || 0;
-        const rawWater = this._img('cc0_water') || waterSheet;
 
-        // Subtle animated bright water shimmer glint (col 11, row 2)
         const shimmerPhase = (t * 0.9 + (h % 19) * 0.35) % 4.2;
         if (shimmerPhase < 1.35) {
           const alpha = Math.sin((shimmerPhase / 1.35) * Math.PI) * 0.65;
           const gx = Math.round(Math.sin(t * 1.4 + tx) * 2);
           ctx.save();
           ctx.globalAlpha *= alpha;
-          ctx.drawImage(rawWater, 11 * 16, 2 * 16, 16, 16, x + gx, y, TILE, TILE);
+          ctx.drawImage(waterSheet, 11 * 16, 2 * 16, 16, 16, x + gx, y, TILE, TILE);
           ctx.restore();
         }
 
-        // Lush green lily pad (col 11, row 3) on deterministic pond tiles (not winter)
         if (season !== 'winter' && (h % 13 === 3)) {
           const bob = Math.round(Math.sin(t * 1.8 + tx * 0.7 + ty) * 1.0);
-          ctx.drawImage(rawWater, 11 * 16, 3 * 16, 16, 16, x, y + bob, TILE, TILE);
+          ctx.drawImage(waterSheet, 11 * 16, 3 * 16, 16, 16, x, y + bob, TILE, TILE);
         } else if (h % 17 === 5) {
-          // Gently drifting swimming fish shadow (col 11, row 4)
           const swimX = Math.round(Math.sin(t * 0.7 + h) * 4);
           const swimY = Math.round(Math.cos(t * 0.5 + h) * 2);
           ctx.save();
           ctx.globalAlpha *= 0.72;
-          ctx.drawImage(rawWater, 11 * 16, 4 * 16, 16, 16, x + swimX, y + swimY, TILE, TILE);
+          ctx.drawImage(waterSheet, 11 * 16, 4 * 16, 16, 16, x + swimX, y + swimY, TILE, TILE);
           ctx.restore();
         } else if (h % 19 === 11) {
-          // Submerged pebbles (col 11, row 1)
-          ctx.drawImage(rawWater, 11 * 16, 1 * 16, 16, 16, x, y, TILE, TILE);
+          ctx.drawImage(waterSheet, 11 * 16, 1 * 16, 16, 16, x, y, TILE, TILE);
         }
       }
     } else {
@@ -824,19 +969,58 @@ export class SpriteAtlas {
     }
   }
 
+  // Dedicated Hero V4 Wooden-and-Stone Arch Footbridge renderer (for 3x2 creek crossings!)
+  drawBridge(ctx, x, y, wTiles = 3, hTiles = 2) {
+    ctx.imageSmoothingEnabled = false;
+    const fw = wTiles * TILE;
+    const fh = hTiles * TILE;
+    const props = this._img('v4_props');
+    if (props) {
+      const p = V4_PROP_CELLS.arch_bridge;
+      const sx = p.col * 128 + p.bx;
+      const sy = p.row * 128 + p.by;
+      // Span slightly wider (+14px) so stone abutments rest firmly on both earthen creek banks!
+      const drawW = Math.round(fw + 14);
+      const drawH = Math.round(drawW * (p.bh / p.bw));
+      const dx = Math.round(x + (fw - drawW) / 2);
+      const dy = Math.round(y + fh - drawH + 4);
+      // Soft water shadow under the stone arch
+      ctx.save();
+      ctx.fillStyle = 'rgba(20, 44, 58, 0.30)';
+      ctx.fillRect(dx + 8, y + fh - 4, drawW - 16, 7);
+      ctx.restore();
+      ctx.drawImage(props, sx, sy, p.bw, p.bh, dx, dy, drawW, drawH);
+      return true;
+    }
+
+    // Fallback to CC0 horizontal wooden bridge planks while v4_props streams in
+    const house = this._img('cc0_house');
+    if (house) {
+      for (let ry = 0; ry < hTiles; ry++) {
+        for (let cx = 0; cx < wTiles; cx++) {
+          const bCol = cx === 0 ? 10 : cx === wTiles - 1 ? 12 : 11;
+          const bRow = ry === 0 ? 15 : ry === hTiles - 1 ? 17 : 16;
+          ctx.drawImage(house, bCol * 16, bRow * 16, 16, 16, x + cx * TILE, y + ry * TILE, TILE, TILE);
+        }
+      }
+      return true;
+    }
+    return false;
+  }
+
   drawTile(ctx, tileType, x, y, variant, season, animTime, soilState = null, neighborMasks = null) {
     ctx.imageSmoothingEnabled = false;
     const s = season || this.season;
     const tx = neighborMasks && typeof neighborMasks.tx === 'number' ? neighborMasks.tx : Math.floor(x / TILE);
     const ty = neighborMasks && typeof neighborMasks.ty === 'number' ? neighborMasks.ty : Math.floor(y / TILE);
-    const floorImg = this._img('cc0_floor');
-    const detailImg = this._img('cc0_detail');
+    const floorImg = this._getGradedFloorSheet();
+    const detailImg = this._getGradedDetailSheet();
     const natureImg = this._img('cc0_nature');
     const houseImg = this._img('cc0_house');
     const waterSheet = this._getAlphaWaterSheet();
     const isTilled = !!(soilState && soilState.tilled);
 
-    // 1. WATER: Grass underneath + 47-tile rounded earthen-bank water + lily pads & glints
+    // 1. WATER
     if (tileType === TILE_TYPE.WATER) {
       const wMask = neighborMasks && typeof neighborMasks.waterMask === 'number' ? neighborMasks.waterMask : 255;
       if (wMask !== 255) {
@@ -846,7 +1030,7 @@ export class SpriteAtlas {
       return;
     }
 
-    // 2. BRIDGE & PIER: Autotiled water flowing underneath + CC0 warm wooden planks!
+    // 2. BRIDGE & PIER (water flows underneath; bridge deck skipped if renderer draws V4 arch bridge!)
     if (tileType === TILE_TYPE.BRIDGE || tileType === TILE_TYPE.PIER) {
       const wMask = neighborMasks && typeof neighborMasks.waterMask === 'number' ? neighborMasks.waterMask : 255;
       if (wMask !== 255) {
@@ -854,31 +1038,48 @@ export class SpriteAtlas {
       }
       this._drawWaterBase(ctx, waterSheet, x, y, tx, ty, s, animTime, wMask);
 
+      if (tileType === TILE_TYPE.BRIDGE && neighborMasks && neighborMasks.skipBridgeDeck) {
+        return;
+      }
+
       const g = neighborMasks && neighborMasks.ground;
       const isSame = (nx, ny) => !!(g && g[ny] && g[ny][nx] === tileType);
 
-      if (houseImg) {
-        if (tileType === TILE_TYPE.BRIDGE) {
-          // Horizontal wooden bridge from TilesetHouse.png (cols 10..12, rows 15..17)
+      if (tileType === TILE_TYPE.BRIDGE) {
+        // Fallback when caller doesn't use drawBridge(): draw crisp V4 arch bridge on bottom-right tile of span
+        const props = this._img('v4_props');
+        if (props && g) {
+          const isRightEdge = !isSame(tx + 1, ty);
+          const isBottomEdge = !isSame(tx, ty + 1);
+          if (isRightEdge && isBottomEdge) {
+            let startTx = tx;
+            while (isSame(startTx - 1, ty)) startTx--;
+            let startTy = ty;
+            while (isSame(tx, startTy - 1)) startTy--;
+            this.drawBridge(ctx, startTx * TILE, startTy * TILE, tx - startTx + 1, ty - startTy + 1);
+          }
+          return;
+        }
+        if (houseImg) {
           const bCol = !isSame(tx - 1, ty) ? 10 : !isSame(tx + 1, ty) ? 12 : 11;
           const bRow = !isSame(tx, ty - 1) ? 15 : !isSame(tx, ty + 1) ? 17 : 16;
           ctx.drawImage(houseImg, bCol * 16, bRow * 16, 16, 16, x, y, TILE, TILE);
-        } else {
-          // Wooden Fishing Pier extending into Crystal Pond with timber pilings
-          const pCol = !isSame(tx - 1, ty) ? 10 : !isSame(tx + 1, ty) ? 12 : 11;
-          // Timber pilings dipping into water
-          ctx.fillStyle = OUTLINE.warm;
-          ctx.fillRect(x + 3, y + 26, 6, 6);
-          ctx.fillRect(x + 23, y + 26, 6, 6);
-          ctx.fillStyle = MATERIALS.woodDark.mid;
-          ctx.fillRect(x + 4, y + 26, 4, 5);
-          ctx.fillRect(x + 24, y + 26, 4, 5);
-          // Warm pier plank deck
-          ctx.drawImage(houseImg, pCol * 16, 16 * 16, 16, 16, x, y, TILE, TILE);
-          // Subtle top railing shadow border
-          ctx.fillStyle = 'rgba(58, 32, 18, 0.45)';
-          ctx.fillRect(x, y, TILE, 2);
         }
+        return;
+      }
+
+      // Fishing Pier
+      if (houseImg) {
+        const pCol = !isSame(tx - 1, ty) ? 10 : !isSame(tx + 1, ty) ? 12 : 11;
+        ctx.fillStyle = OUTLINE.warm;
+        ctx.fillRect(x + 3, y + 26, 6, 6);
+        ctx.fillRect(x + 23, y + 26, 6, 6);
+        ctx.fillStyle = MATERIALS.woodDark.mid;
+        ctx.fillRect(x + 4, y + 26, 4, 5);
+        ctx.fillRect(x + 24, y + 26, 4, 5);
+        ctx.drawImage(houseImg, pCol * 16, 16 * 16, 16, 16, x, y, TILE, TILE);
+        ctx.fillStyle = 'rgba(58, 32, 18, 0.45)';
+        ctx.fillRect(x, y, TILE, 2);
       } else {
         ctx.fillStyle = MATERIALS.woodPlank.mid;
         ctx.fillRect(x, y, TILE, TILE);
@@ -886,13 +1087,12 @@ export class SpriteAtlas {
       return;
     }
 
-    // 3. DIRT & PATH: Seamless 47-Tile Organic Scalloped Seasonal Dirt/Footpath!
+    // 3. DIRT & PATH (warm golden-ochre 47-tile scalloped country lanes!)
     if (tileType === TILE_TYPE.DIRT || tileType === TILE_TYPE.PATH) {
       if (floorImg) {
         const biome = FLOOR_BIOMES[s] || FLOOR_BIOMES.spring;
         const dMask = neighborMasks && typeof neighborMasks.dirtMask === 'number' ? neighborMasks.dirtMask : 255;
         let rel = BLOB_47_MAP[dMask] || BLOB_47_MAP[255];
-        // Subtle organic twig/pebble interior variation on ~9% of untiled center dirt
         if (dMask === 255 && !isTilled) {
           const h = hash2i(tx, ty);
           if (h % 23 === 0) rel = [0, 4];
@@ -910,7 +1110,7 @@ export class SpriteAtlas {
       return;
     }
 
-    // 4. COBBLESTONE (Village Plaza): Seasonal grass base + 47-tile rounded Warm Stone-Earth Plaza!
+    // 4. COBBLESTONE (Village Plaza — honey-sandstone 47-tile organic plaza!)
     if (tileType === TILE_TYPE.COBBLESTONE) {
       const cMask = neighborMasks && typeof neighborMasks.cobbleMask === 'number' ? neighborMasks.cobbleMask : 255;
       if (cMask !== 255) {
@@ -920,7 +1120,6 @@ export class SpriteAtlas {
       if (plazaSheet) {
         const rel = BLOB_47_MAP[cMask] || BLOB_47_MAP[255];
         ctx.drawImage(plazaSheet, rel[0] * 16, rel[1] * 16, 16, 16, x, y, TILE, TILE);
-        // Occasional warm cream stepping stones / pebbles on interior plaza tiles
         if (cMask === 255 && detailImg) {
           const h = hash2i(tx, ty);
           if (h % 11 === 0) {
@@ -937,7 +1136,7 @@ export class SpriteAtlas {
       return;
     }
 
-    // 5. GRASS & FLOWERS: Calm seasonal CC0 meadow + wildflowers + optional tilled soil
+    // 5. GRASS & FLOWERS
     this._drawSeasonalGrassBase(ctx, floorImg, detailImg, x, y, tx, ty, s, !isTilled && tileType !== TILE_TYPE.FLOWERS);
 
     if (tileType === TILE_TYPE.FLOWERS && !isTilled) {
@@ -949,15 +1148,15 @@ export class SpriteAtlas {
       } else if (natureImg && detailImg) {
         const pick = h % 5;
         if (pick === 0) {
-          ctx.drawImage(natureImg, 2 * 16, 10 * 16, 16, 16, x + 2 + sway, y + 2, 26, 26); // White daisy
+          ctx.drawImage(natureImg, 2 * 16, 10 * 16, 16, 16, x + 2 + sway, y + 2, 26, 26);
         } else if (pick === 1) {
-          ctx.drawImage(natureImg, 5 * 16, 10 * 16, 16, 16, x + 3 + sway, y + 2, 26, 26); // Red poppy
+          ctx.drawImage(natureImg, 5 * 16, 10 * 16, 16, 16, x + 3 + sway, y + 2, 26, 26);
         } else if (pick === 2) {
-          ctx.drawImage(detailImg, 5 * 16, 2 * 16, 16, 16, x + sway, y, TILE, TILE); // Wildflower cluster
+          ctx.drawImage(detailImg, 5 * 16, 2 * 16, 16, 16, x + sway, y, TILE, TILE);
         } else if (pick === 3) {
-          ctx.drawImage(natureImg, 4 * 16, 11 * 16, 16, 16, x + 4 + sway, y + 4, 24, 24); // Clover
+          ctx.drawImage(natureImg, 4 * 16, 11 * 16, 16, 16, x + 4 + sway, y + 4, 24, 24);
         } else {
-          ctx.drawImage(natureImg, 1 * 16, 9 * 16, 16, 16, x + 2 + sway, y, 28, 28); // Sunflower
+          ctx.drawImage(natureImg, 1 * 16, 9 * 16, 16, 16, x + 2 + sway, y, 28, 28);
         }
       }
     }
@@ -968,7 +1167,7 @@ export class SpriteAtlas {
   }
 
   // --------------------------------------------------------------------------
-  // 2. Crops (All 14 Crops × 4 Growth Stages via Real Tiny-Farm 16-Bit Art!)
+  // 2. Crops — V4 Studio-Grade Painterly Crops (v4/crops_16.png, 64x64 cells!)
   // --------------------------------------------------------------------------
 
   drawCrop(ctx, cropId, stage, x, y, animTime, mature = false) {
@@ -988,31 +1187,43 @@ export class SpriteAtlas {
       return;
     }
 
-    const sheetCol = st === 1 ? 4 : st === 2 ? 5 : 6;
-    const sprite = this._getTinyFarmCropSprite(cropId, sheetCol);
+    const v4Crops = this._img('v4_crops');
+    if (v4Crops) {
+      const cellKey = st === 1 ? 'seedling' : st === 2 ? 'sprout_mid' : (V4_CROP_CELLS[cropId] ? cropId : 'parsnip');
+      const cSpec = V4_CROP_CELLS[cellKey];
+      const sx = cSpec.col * 64 + cSpec.bx;
+      const sy = cSpec.row * 64 + cSpec.by;
 
-    if (sprite) {
       if (st >= 2) {
-        ctx.fillStyle = 'rgba(32, 16, 6, 0.22)';
-        ctx.fillRect(x + 6, y + 23, 20, 5);
+        ctx.save();
+        ctx.fillStyle = 'rgba(32, 16, 6, 0.24)';
+        ctx.beginPath();
+        ctx.ellipse(x + 16, y + 27, st === 3 ? 12 : 9, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
-      const scale = st === 1 ? 22 : st === 2 ? 28 : 32;
-      const dx = x + Math.round((TILE - scale) / 2) + sway;
-      const dy = y + TILE - scale - (st === 3 ? 3 : 2);
-      ctx.drawImage(sprite, 0, 0, 16, 16, dx, dy, scale, scale);
+
+      const maxDim = st === 1 ? 22 : st === 2 ? 30 : (cSpec.tall ? 42 : 38);
+      const ratio = cSpec.bw / cSpec.bh;
+      const dw = ratio >= 1 ? maxDim : Math.round(maxDim * ratio);
+      const dh = ratio >= 1 ? Math.round(maxDim / ratio) : maxDim;
+      const dx = Math.round(x + (TILE - dw) / 2) + sway;
+      const dy = Math.round(y + TILE - dh - (st === 1 ? 3 : 2));
+      ctx.drawImage(v4Crops, sx, sy, cSpec.bw, cSpec.bh, dx, dy, dw, dh);
     } else {
-      const c = CROPS[cropId]?.color || '#7dd455';
-      ctx.fillStyle = OUTLINE.foliage;
-      ctx.fillRect(x + 11 + sway, y + 10, 10, 14);
-      ctx.fillStyle = st === 3 ? c : '#6ec244';
-      ctx.fillRect(x + 12 + sway, y + 11, 8, 12);
+      const sheetCol = st === 1 ? 4 : st === 2 ? 5 : 6;
+      const sprite = this._getTinyFarmSeedSprite(cropId, sheetCol);
+      if (sprite) {
+        const scale = st === 1 ? 22 : st === 2 ? 28 : 32;
+        ctx.drawImage(sprite, 0, 0, 16, 16, x + Math.round((TILE - scale) / 2) + sway, y + TILE - scale - 2, scale, scale);
+      }
     }
 
     if (mature || st >= 3) {
       const pulse = ((animTime || 0) * 2.4 + x * 0.17 + y * 0.23) % 2.6;
       if (pulse < 0.75) {
-        const spx = x + 22 + sway;
-        const spy = y + 5 + Math.round(Math.sin((animTime || 0) * 4) * 1.5);
+        const spx = x + 23 + sway;
+        const spy = y + 3 + Math.round(Math.sin((animTime || 0) * 4) * 1.5);
         ctx.fillStyle = '#fff9c4';
         ctx.fillRect(spx, spy - 2, 2, 6);
         ctx.fillRect(spx - 2, spy, 6, 2);
@@ -1023,20 +1234,8 @@ export class SpriteAtlas {
   }
 
   // --------------------------------------------------------------------------
-  // 3. Buildings & Static Landmarks (Hero V2 PNGs + Cohesive CC0 Cottages!)
-  //    Zero crude placeholder boxes — falls back to Tier-1 CC0 TilesetHouse!
+  // 3. Buildings & Static Landmarks — V4 Studio-Grade Buildings + CC0 Fallbacks
   // --------------------------------------------------------------------------
-
-  _drawBuildingImage(ctx, img, x, y, fw, fh, widthScale = 1.08, yOffset = 2) {
-    const iw = img.naturalWidth || img.width;
-    const ih = img.naturalHeight || img.height;
-    const targetW = Math.round(fw * widthScale);
-    const targetH = Math.round(targetW * (ih / iw));
-    const drawX = Math.round(x + (fw - targetW) / 2);
-    const drawY = Math.round(y + fh - targetH + yOffset);
-    ctx.drawImage(img, 0, 0, iw, ih, drawX, drawY, targetW, targetH);
-    return { drawX, drawY, targetW, targetH };
-  }
 
   _drawCC0HouseSlice(ctx, sx, sy, sw, sh, x, y, fw, fh, widthScale = 1.06, yOffset = 2) {
     const house = this._img('cc0_house');
@@ -1055,42 +1254,47 @@ export class SpriteAtlas {
     const fh = (h || 2) * TILE;
     const t = animTime || 0;
     const elem = this._img('cc0_element');
-    const house = this._img('cc0_house');
-    const tf = this._img('tiny_farm');
+    const props = this._img('v4_props');
 
-    // Grounded elliptical shadow beneath every multi-tile building
+    // Grounded soft elliptical shadow beneath multi-tile buildings
     if (type !== 'mailbox' && type !== 'shipping_bin') {
       ctx.save();
-      ctx.fillStyle = 'rgba(28, 16, 8, 0.26)';
+      ctx.fillStyle = 'rgba(28, 16, 8, 0.28)';
       ctx.beginPath();
-      ctx.ellipse(x + fw / 2, y + fh - 3, fw * 0.48, Math.max(8, fh * 0.16), 0, 0, Math.PI * 2);
+      ctx.ellipse(x + fw / 2, y + fh - 3, fw * 0.50, Math.max(9, fh * 0.16), 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // --- 1. Shipping Bin (CC0 TilesetElement closed/open wooden chest + side crate!) ---
+    // --- 1. Shipping Bin (V4 Props [1,2] sturdy iron-banded wooden chest!) ---
     if (type === 'shipping_bin') {
-      ctx.fillStyle = 'rgba(28, 16, 8, 0.26)';
-      ctx.fillRect(x + 4, y + fh - 6, fw - 8, 5);
-      if (elem) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(28, 16, 8, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(x + fw / 2, y + fh - 3, fw * 0.42, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      const lift = opts.lidOpen ? -3 : 0;
+      if (props) {
+        const p = V4_PROP_CELLS.shipping_bin;
+        const dw = Math.min(fw + 4, p.dw);
+        const dh = Math.round(dw * (p.bh / p.bw));
+        const dx = Math.round(x + (fw - dw) / 2);
+        const dy = Math.round(y + fh - dh + 2 + lift);
+        ctx.drawImage(props, p.col * 128 + p.bx, p.row * 128 + p.by, p.bw, p.bh, dx, dy, dw, dh);
+      } else if (elem) {
         const chestCol = opts.lidOpen ? 7 : 6;
-        if (fw >= TILE * 2) {
-          // Side produce crate + main shipping chest centered across 2x1 footprint
-          ctx.drawImage(elem, 0, 0, 16, 16, x + 4, y + fh - 28, 26, 26);
-          ctx.drawImage(elem, chestCol * 16, 0, 16, 16, x + 28, y + fh - 36, 34, 34);
-        } else {
-          ctx.drawImage(elem, chestCol * 16, 0, 16, 16, x - 1, y + fh - 34, 34, 34);
-        }
-        if (opts.lidOpen) {
-          const sp = Math.round(Math.sin(t * 6) * 2);
-          ctx.fillStyle = '#fff5a8';
-          ctx.fillRect(x + Math.round(fw * 0.62), y - 2 + sp, 4, 4);
-        }
+        ctx.drawImage(elem, chestCol * 16, 0, 16, 16, x + Math.round(fw / 2 - 17), y + fh - 34 + lift, 34, 34);
+      }
+      if (opts.lidOpen) {
+        const sp = Math.round(Math.sin(t * 6) * 2);
+        ctx.fillStyle = '#fff5a8';
+        ctx.fillRect(x + Math.round(fw * 0.5) - 2, y - 6 + sp, 4, 4);
       }
       return;
     }
 
-    // --- 2. Mailbox (CC0 TilesetElement roofed wooden notice/mailbox post!) ---
+    // --- 2. Mailbox (CC0 TilesetElement roofed wooden post) ---
     if (type === 'mailbox') {
       ctx.fillStyle = 'rgba(28, 16, 8, 0.25)';
       ctx.fillRect(x + 8, y + 25, 16, 4);
@@ -1100,7 +1304,7 @@ export class SpriteAtlas {
       return;
     }
 
-    // --- 3. Well & Village Well (CC0 TilesetElement roofed stone well!) ---
+    // --- 3. Well & Village Well (CC0 TilesetElement roofed stone well) ---
     if (type === 'well' || type === 'village_well') {
       if (elem) {
         const drawW = 46;
@@ -1112,116 +1316,46 @@ export class SpriteAtlas {
       return;
     }
 
-    // --- 4. CC0 Cohesive Village Shops & Ranch Buildings (TilesetHouse.png) ---
-    if (type === 'seed_shop') {
-      const rect = this._drawCC0HouseSlice(ctx, 256, 0, 48, 48, x, y, fw, fh, 1.06, 4);
-      if (rect && house) {
-        // Colorful produce baskets tucked beside entrance
-        ctx.drawImage(house, 19 * 16, 14 * 16, 16, 16, rect.drawX - 4, rect.drawY + rect.targetH - 22, 22, 22);
-        ctx.drawImage(house, 20 * 16, 14 * 16, 16, 16, rect.drawX + rect.targetW - 18, rect.drawY + rect.targetH - 22, 22, 22);
-      }
-      return;
-    }
-
-    if (type === 'carpenter_shop') {
-      const rect = this._drawCC0HouseSlice(ctx, 304, 0, 64, 48, x, y, fw, fh, 1.12, 4);
-      if (rect && house) {
-        // Stacked timber logs beside woodworker lodge
-        ctx.drawImage(house, 31 * 16, 16 * 16, 16, 32, rect.drawX + rect.targetW - 14, rect.drawY + rect.targetH - 36, 20, 36);
-      }
-      return;
-    }
-
-    if (type === 'coop') {
-      const rect = this._drawCC0HouseSlice(ctx, 416, 0, 48, 48, x, y, fw, fh, 1.04, 4);
-      if (rect && tf) {
-        ctx.drawImage(tf, 0, 8 * 16, 16, 16, rect.drawX - 4, rect.drawY + rect.targetH - 20, 20, 20);
-      }
-      this._drawBuildingReadyBubble(ctx, x + fw / 2, y - 22, opts, t);
-      return;
-    }
-
-    if (type === 'barn') {
-      const rect = this._drawCC0HouseSlice(ctx, 400, 112, 64, 80, x, y, fw, fh, 1.02, 4);
-      if (rect && tf) {
-        ctx.drawImage(tf, 0, 8 * 16, 16, 16, rect.drawX - 6, rect.drawY + rect.targetH - 24, 24, 24);
-        ctx.drawImage(tf, 16, 8 * 16, 16, 16, rect.drawX + rect.targetW - 18, rect.drawY + rect.targetH - 24, 24, 24);
-      }
-      this._drawBuildingReadyBubble(ctx, x + fw / 2, y - 28, opts, t);
-      return;
-    }
-
+    // --- 4. Silo (CC0 TilesetHouse round timber/stone tower) ---
     if (type === 'silo') {
       this._drawCC0HouseSlice(ctx, 464, 64, 48, 64, x, y, fw, fh, 1.18, 4);
       return;
     }
 
-    // --- 5. Windmill (Hero v2 windmill_base + live rotating windmill_blades!) ---
-    if (type === 'windmill') {
-      const base = this._img('b_windmill_base');
-      const blades = this._img('b_windmill_blades');
-      if (base) {
-        const rect = this._drawBuildingImage(ctx, base, x, y, fw, fh, 1.06, 2);
-        if (blades) {
-          const hubX = rect.drawX + rect.targetW * 0.49;
-          const hubY = rect.drawY + rect.targetH * 0.23;
-          const bladeSize = Math.round(rect.targetW * 0.96);
-          const angle = typeof opts.sailAngle === 'number' ? opts.sailAngle : t * 0.9;
+    // --- 5. ALL 13 Hero V4 Studio Buildings (buildings_1 / 2 / 3.png) ---
+    const spec = V4_BUILDING_SPECS[type];
+    if (spec) {
+      const sheet = this._img(spec.sheet);
+      if (sheet) {
+        const sx = spec.col * 256 + spec.bx;
+        const sy = spec.row * 256 + spec.by;
+        const targetW = Math.round(fw * spec.scale);
+        const targetH = Math.round(targetW * (spec.bh / spec.bw));
+        const drawX = Math.round(x + (fw - targetW) / 2);
+        const drawY = Math.round(y + fh - targetH + spec.yOff);
+        ctx.drawImage(sheet, sx, sy, spec.bw, spec.bh, drawX, drawY, targetW, targetH);
+
+        // Subtle animated blacksmith hearth ember glow & flickering spark
+        if (type === 'blacksmith_stall') {
+          const glow = 0.22 + 0.14 * Math.sin(t * 7.5);
           ctx.save();
-          ctx.translate(Math.round(hubX), Math.round(hubY));
-          ctx.rotate(angle);
-          ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(blades, -bladeSize / 2, -bladeSize / 2, bladeSize, bladeSize);
+          ctx.fillStyle = `rgba(255, 168, 52, ${glow.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.ellipse(drawX + targetW * 0.67, drawY + targetH * 0.60, 14, 10, 0, 0, Math.PI * 2);
+          ctx.fill();
           ctx.restore();
         }
-      } else {
-        this._drawCC0HouseSlice(ctx, 464, 64, 48, 64, x, y, fw, fh, 1.0, 2);
-      }
-      this._drawBuildingReadyBubble(ctx, x + fw / 2, y - 24, opts, t);
-      return;
-    }
-
-    // --- 6. Blacksmith (Animated 2-frame glowing forge fire smithy_sheet.png!) ---
-    if (type === 'blacksmith_stall') {
-      const sheet = this._img('b_smithy_sheet');
-      if (sheet) {
-        const frame = Math.floor(t * 3.5) & 1;
-        const targetW = Math.round(fw * 1.12);
-        const targetH = Math.round(targetW * (160 / 128));
-        const drawX = Math.round(x + (fw - targetW) / 2);
-        const drawY = Math.round(y + fh - targetH + 4);
-        ctx.drawImage(sheet, frame * 128, 0, 128, 160, drawX, drawY, targetW, targetH);
-        return;
-      }
-      this._drawCC0HouseSlice(ctx, 304, 0, 64, 48, x, y, fw, fh, 1.08, 4);
-      return;
-    }
-
-    // --- 7. Hero V2 Buildings with Cohesive CC0 Fallbacks (Never crude boxes!) ---
-    const heroMap = {
-      farmhouse:          { img: 'b_manor_hall',   scale: 1.08, yOff: 4, cc0: [192, 0, 64, 48] },
-      recruitment_tavern: { img: 'b_tavern',       scale: 1.14, yOff: 4, cc0: [0, 0, 64, 48] },
-      bakery:             { img: 'b_bakery',       scale: 1.10, yOff: 4, cc0: [368, 0, 48, 48] },
-      coffee_house:       { img: 'b_coffee_house', scale: 1.10, yOff: 4, cc0: [464, 0, 64, 48] },
-      dormitory:          { img: 'b_dorm',         scale: 1.10, yOff: 4, cc0: [128, 0, 64, 48] },
-      manor_hall:         { img: 'b_academy',      scale: 1.08, yOff: 4, cc0: [192, 0, 64, 48] },
-      community_shrine:   { img: 'b_wonder_tower', scale: 1.10, yOff: 4, cc0: [16, 80, 32, 32] },
-    };
-
-    const spec = heroMap[type];
-    if (spec) {
-      const img = this._img(spec.img);
-      if (img) {
-        const rect = this._drawBuildingImage(ctx, img, x, y, fw, fh, spec.scale, spec.yOff);
+        // Subtle animated working steam puff on Windmill/Bakery/Coffee House
         if (opts.working) {
           const puff = (t * 14) % 16;
-          ctx.fillStyle = `rgba(255, 250, 238, ${(0.7 - puff / 24).toFixed(2)})`;
-          ctx.fillRect(rect.drawX + rect.targetW * 0.72, rect.drawY + 8 - puff, 6, 5);
+          ctx.fillStyle = `rgba(255, 250, 238, ${(0.68 - puff / 24).toFixed(2)})`;
+          ctx.fillRect(drawX + Math.round(targetW * 0.72), drawY + 6 - puff, 6, 5);
         }
       } else {
+        // Cohesive CC0 cottage fallback while Tier-2 V4 sheet streams in (zero solid boxes!)
         this._drawCC0HouseSlice(ctx, spec.cc0[0], spec.cc0[1], spec.cc0[2], spec.cc0[3], x, y, fw, fh, 1.06, 4);
       }
-      this._drawBuildingReadyBubble(ctx, x + fw / 2, y - 24, opts, t);
+      this._drawBuildingReadyBubble(ctx, x + fw / 2, y - 28, opts, t);
     }
   }
 
@@ -1246,8 +1380,37 @@ export class SpriteAtlas {
   }
 
   // --------------------------------------------------------------------------
-  // 4. Single-Tile World Objects (CC0 4-Season Trees, Lanterns, Props, Machines)
+  // 4. Single-Tile World Objects (V4 4-Season Trees, V4 Props/Machines/Lantern)
   // --------------------------------------------------------------------------
+
+  _drawV4Tree(ctx, sheet, cellCol, cellRow, x, y, drawSize, canopyAlpha, sway, customCanvas = null) {
+    const src = customCanvas || sheet;
+    const sx = customCanvas ? 0 : cellCol * 192;
+    const sy = customCanvas ? 0 : cellRow * 192;
+    const dx = Math.round(x + (TILE - drawSize) / 2);
+    // Trunk base sits at y = 186 in 192px cell (6px bottom transparent margin)
+    const bottomPad = Math.round((6 / 192) * drawSize);
+    const dy = Math.round(y + TILE - drawSize + bottomPad + 2);
+
+    const trunkCutSrc = 142; // Split right where lush canopy meets sturdy trunk
+    const trunkCutDst = Math.round((trunkCutSrc / 192) * drawSize);
+
+    // Opaque trunk base
+    ctx.drawImage(
+      src,
+      sx, sy + trunkCutSrc, 192, 192 - trunkCutSrc,
+      dx, dy + trunkCutDst, drawSize, drawSize - trunkCutDst
+    );
+    // Gently swaying lush canopy with translucency when player walks behind!
+    ctx.save();
+    ctx.globalAlpha *= canopyAlpha;
+    ctx.drawImage(
+      src,
+      sx, sy, 192, trunkCutSrc,
+      dx + sway, dy, drawSize, trunkCutDst
+    );
+    ctx.restore();
+  }
 
   drawObject(ctx, obj, x, y, season, animTime, opts = {}) {
     if (!obj) return;
@@ -1260,74 +1423,136 @@ export class SpriteAtlas {
     const elem = this._img('cc0_element');
     const house = this._img('cc0_house');
     const tf = this._img('tiny_farm');
+    const v4Trees = this._img('v4_trees');
+    const v4Props = this._img('v4_props');
 
-    // --- Trees (Cherry Blossom / Seasonal Hero, Pine, Oak, Pine Cluster, Oak Cluster) ---
+    // --- 1. V4 Studio-Grade 4-Season Painterly Trees! ---
     if (obj.type === 'tree') {
       const variant = obj.variant || 'pine';
-      const treeCanvas = this._getCC0TreeCanvas(variant, s);
       const canopyAlpha = typeof opts.canopyAlpha === 'number' ? opts.canopyAlpha : 1.0;
-      const sway = Math.round(Math.sin(t * 1.4 + x * 0.06 + y * 0.04) * 1.0);
-
+      const sway = Math.round(Math.sin(t * 1.4 + x * 0.06 + y * 0.04) * 1.1);
       const isCluster = variant === 'pine_cluster' || variant === 'oak_cluster';
-      const isHero = variant === 'cherry';
-      const tw = isCluster ? 92 : isHero ? 74 : 56;
-      const th = isCluster ? 70 : isHero ? 74 : 56;
-      const shadowRx = isCluster ? 34 : isHero ? 22 : 18;
+      const isPine = variant === 'pine' || variant === 'pine_cluster';
 
-      // Grounded elliptical shadow
+      // Soft elliptical ground shadow
       ctx.save();
-      ctx.fillStyle = 'rgba(26, 15, 7, 0.25)';
+      ctx.fillStyle = 'rgba(26, 15, 7, 0.26)';
       ctx.beginPath();
-      ctx.ellipse(x + 16, y + 27, shadowRx, isCluster ? 9 : 7, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + 16, y + 27, isCluster ? 36 : 24, isCluster ? 10 : 8, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
-      if (treeCanvas) {
-        const dx = Math.round(ox + (TILE - tw) / 2);
-        const dy = Math.round(y + TILE - th + 3);
-        const trunkCutY = Math.round(treeCanvas.height * 0.76);
-        const destCutY = Math.round(th * 0.76);
+      if (v4Trees) {
+        let cellCol = 0, cellRow = 0;
+        let customCanvas = null;
+        if (variant === 'cherry') {
+          if (s === 'spring')      { cellCol = 0; cellRow = 0; }
+          else if (s === 'summer') { cellCol = 1; cellRow = 0; }
+          else if (s === 'autumn') { cellCol = 0; cellRow = 1; }
+          else                     { cellCol = 1; cellRow = 1; }
+        } else if (isPine) {
+          if (s === 'winter') {
+            cellCol = 1; cellRow = 1;
+          } else {
+            customCanvas = this._getV4GreenPineCanvas();
+          }
+        } else {
+          // oak & oak_cluster
+          if (s === 'autumn')      { cellCol = 0; cellRow = 1; }
+          else if (s === 'winter') { cellCol = 1; cellRow = 1; }
+          else                     { cellCol = 1; cellRow = 0; }
+        }
 
-        // Opaque trunk base
-        ctx.drawImage(
-          treeCanvas,
-          0, trunkCutY, treeCanvas.width, treeCanvas.height - trunkCutY,
-          dx, dy + destCutY, tw, th - destCutY
-        );
-        // Swaying canopy with translucency when player walks behind
-        ctx.save();
-        ctx.globalAlpha *= canopyAlpha;
-        ctx.drawImage(
-          treeCanvas,
-          0, 0, treeCanvas.width, trunkCutY,
-          dx + sway, dy, tw, destCutY
-        );
-        ctx.restore();
+        if (isCluster) {
+          // Lush double-tree perimeter forest cluster (back-left companion + front-right hero!)
+          this._drawV4Tree(ctx, v4Trees, cellCol, cellRow, ox - 16, y - 6, 86, canopyAlpha, sway, customCanvas);
+          this._drawV4Tree(ctx, v4Trees, cellCol, cellRow, ox + 12, y + 1, 98, canopyAlpha, sway, customCanvas);
+        } else {
+          const size = variant === 'cherry' ? 98 : 92;
+          this._drawV4Tree(ctx, v4Trees, cellCol, cellRow, ox, y, size, canopyAlpha, sway, customCanvas);
+        }
+        return;
+      }
+
+      // Brief CC0 fallback while v4_trees loads
+      const fb = this._getCC0TreeFallback(variant, s);
+      if (fb) {
+        const tw = isCluster ? 92 : 68;
+        const th = isCluster ? 70 : 68;
+        ctx.drawImage(fb, Math.round(ox + (TILE - tw) / 2), Math.round(y + TILE - th + 3), tw, th);
       }
       return;
     }
 
-    // --- Warm Wooden Street Lantern Post (CC0 TilesetElement col 6, rows 3..4!) ---
+    // --- 2. V4 Hanging Wrought-Iron & Timber Street Lantern (v4/props_9 [0,2]!) ---
     if (obj.type === 'lantern') {
       const isNight = !!opts.isNight;
+      ctx.save();
       ctx.fillStyle = 'rgba(26, 15, 7, 0.26)';
-      ctx.fillRect(ox + 9, y + 26, 14, 4);
+      ctx.beginPath();
+      ctx.ellipse(x + 14, y + 27, 9, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      if (v4Props) {
+        const p = V4_PROP_CELLS.lantern;
+        const dx = Math.round(ox + (TILE - p.dw) / 2);
+        const dy = Math.round(y + TILE - p.dh + 1);
+        ctx.drawImage(v4Props, p.col * 128 + p.bx, p.row * 128 + p.by, p.bw, p.bh, dx, dy, p.dw, p.dh);
+        if (isNight) {
+          const flick = 0.45 + 0.2 * Math.sin(t * 7 + x);
+          ctx.save();
+          ctx.fillStyle = `rgba(255, 206, 84, ${flick.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(dx + Math.round(p.dw * 0.72), dy + Math.round(p.dh * 0.56), 9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fff9cc';
+          ctx.fillRect(dx + Math.round(p.dw * 0.72) - 2, dy + Math.round(p.dh * 0.56) - 2, 4, 4);
+          ctx.restore();
+        }
+        return;
+      }
       if (elem) {
         ctx.drawImage(elem, 6 * 16, 3 * 16, 16, 32, ox, y - 30, 32, 62);
-        if (isNight) {
-          const flick = Math.sin(t * 7 + x) > 0 ? '#fff9c4' : '#ffe066';
-          ctx.fillStyle = 'rgba(255, 198, 74, 0.45)';
-          ctx.fillRect(ox + 8, y - 24, 16, 16);
-          ctx.fillStyle = '#ffae34';
-          ctx.fillRect(ox + 12, y - 20, 8, 8);
-          ctx.fillStyle = flick;
-          ctx.fillRect(ox + 14, y - 18, 4, 4);
-        }
       }
       return;
     }
 
-    // --- Cozy Wooden Fences (CC0 TilesetHouse cols 8..12, rows 6..7!) ---
+    // --- 3. V4 Scarecrow, Sprinklers & Artisan Machines (v4/props_9.png!) ---
+    if (V4_PROP_CELLS[obj.type]) {
+      const p = V4_PROP_CELLS[obj.type];
+      const isWorking = !!obj.processing;
+      const isScarecrow = obj.type === 'scarecrow';
+      const pulse = isWorking ? Math.sin(t * 7 + x) : 0;
+      const sway = isScarecrow ? Math.round(Math.sin(t * 2 + x * 0.1) * 0.8) : 0;
+      const sxOff = isWorking ? Math.round(pulse * 1.2) : sway;
+      const syOff = isWorking ? Math.round(Math.abs(pulse) * -1.4) : 0;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(26, 15, 7, 0.26)';
+      ctx.beginPath();
+      ctx.ellipse(x + 16, y + 26, isScarecrow ? 10 : 13, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      if (v4Props) {
+        const dx = Math.round(ox + (TILE - p.dw) / 2) + sxOff;
+        const dy = Math.round(y + TILE - p.dh + 1) + syOff;
+        ctx.drawImage(v4Props, p.col * 128 + p.bx, p.row * 128 + p.by, p.bw, p.bh, dx, dy, p.dw, p.dh);
+        return;
+      }
+      // Fallback to CC0 element if v4_props hasn't arrived yet
+      if (elem) {
+        const fbMap = { keg: [4, 0], preserves_jar: [3, 0], cheese_press: [7, 1], scarecrow: [15, 0] };
+        const fb = fbMap[obj.type];
+        if (fb) {
+          ctx.drawImage(elem, fb[0] * 16, fb[1] * 16, 16, 16, ox + 1 + sxOff, y - 1 + syOff, 30, 30);
+          return;
+        }
+      }
+    }
+
+    // --- 4. Cozy Wooden Fences (CC0 TilesetHouse) ---
     if (obj.type === 'fence') {
       if (house) {
         if (obj.variant === 'v') {
@@ -1339,7 +1564,7 @@ export class SpriteAtlas {
       return;
     }
 
-    // --- Weeds, Stumps, Twigs, Rocks (CC0 TilesetNature!) ---
+    // --- 5. Weeds, Stumps, Twigs, Rocks (CC0 TilesetNature) ---
     if (obj.type === 'weed') {
       const sway = Math.round(Math.sin(t * 2.5 + x * 0.1) * 0.8);
       if (nat) {
@@ -1379,7 +1604,7 @@ export class SpriteAtlas {
       }
     }
 
-    // --- Seasonal Forageables ---
+    // --- 6. Seasonal Forageables ---
     if (obj.type === 'forage') {
       const bob = Math.round(Math.sin(t * 2.2 + x * 0.1) * 0.7);
       if (obj.itemId === 'daffodil' && nat) {
@@ -1394,70 +1619,11 @@ export class SpriteAtlas {
       return;
     }
 
-    // --- Scarecrow (Real CC0 TilesetElement col 15, row 0!) ---
-    if (obj.type === 'scarecrow') {
-      const sway = Math.round(Math.sin(t * 2 + x * 0.1) * 0.7);
-      ctx.fillStyle = 'rgba(26, 15, 7, 0.26)';
-      ctx.fillRect(ox + 8, y + 25, 16, 5);
-      if (elem) {
-        ctx.drawImage(elem, 15 * 16, 0, 16, 16, ox + sway, y - 4, 32, 32);
-        return;
-      }
-    }
-
-    // --- Sprinklers ---
-    if (obj.type === 'sprinkler' || obj.type === 'quality_sprinkler') {
-      const isQual = obj.type === 'quality_sprinkler';
-      const metal = isQual ? MATERIALS.metal.gold : MATERIALS.metal.iron;
-      ctx.fillStyle = 'rgba(26, 15, 7, 0.25)';
-      ctx.fillRect(ox + 7, y + 21, 18, 6);
-      ctx.fillStyle = OUTLINE.metal;
-      ctx.fillRect(ox + 6, y + 13, 20, 6);
-      ctx.fillRect(ox + 13, y + 6, 6, 20);
-      ctx.fillStyle = metal[2];
-      ctx.fillRect(ox + 7, y + 14, 18, 4);
-      ctx.fillRect(ox + 14, y + 7, 4, 18);
-      ctx.fillStyle = OUTLINE.metal;
-      ctx.fillRect(ox + 10, y + 10, 12, 12);
-      ctx.fillStyle = metal[1];
-      ctx.fillRect(ox + 11, y + 11, 10, 10);
-      ctx.fillStyle = metal[0];
-      ctx.fillRect(ox + 12, y + 11, 5, 4);
-      ctx.fillStyle = '#5cd4ff';
-      ctx.fillRect(ox + 14, y + 14, 4, 4);
-      ctx.fillStyle = '#dff8ff';
-      ctx.fillRect(ox + 14, y + 14, 2, 2);
-      return;
-    }
-
-    // --- Artisan Machines (CC0 TilesetElement Oak Barrel, Red Crock, Press Vat!) ---
-    if (obj.type === 'keg' || obj.type === 'preserves_jar' || obj.type === 'cheese_press') {
-      const isWorking = !!obj.processing;
-      const pulse = isWorking ? Math.sin(t * 7 + x) : 0;
-      const sx = isWorking ? Math.round(pulse * 1.2) : 0;
-      const sy = isWorking ? Math.round(Math.abs(pulse) * -1.4) : 0;
-
-      ctx.fillStyle = 'rgba(26, 15, 7, 0.26)';
-      ctx.fillRect(ox + 5, y + 24, 22, 5);
-
-      if (elem) {
-        if (obj.type === 'keg') {
-          ctx.drawImage(elem, 4 * 16, 0, 16, 16, ox + 1 + sx, y - 1 + sy, 30, 30);
-        } else if (obj.type === 'preserves_jar') {
-          ctx.drawImage(elem, 3 * 16, 0, 16, 16, ox + 1 + sx, y - 1 + sy, 30, 30);
-        } else {
-          ctx.drawImage(elem, 7 * 16, 1 * 16, 16, 16, ox + 1 + sx, y - 1 + sy, 30, 30);
-        }
-        return;
-      }
-    }
-
     this.drawItemIcon(ctx, obj.itemId || obj.type, ox + 4, y + 4, 24, {});
   }
 
   // --------------------------------------------------------------------------
   // 5. Characters (Playable Farmer, 6 Villagers & 28 Gacha Workers)
-  //    x, y = feet-center world pixel coordinates!
   // --------------------------------------------------------------------------
 
   drawCharacter(ctx, spec, x, y, facing, walkFrame, animTime, opts = {}) {
@@ -1633,7 +1799,7 @@ export class SpriteAtlas {
   }
 
   // --------------------------------------------------------------------------
-  // 7. Crisp 16×16 / 32×32 Item Icons (Tiny-Farm + CC0 + Crafted 16-bit Pixel Art)
+  // 7. Crisp 32×32 Item Icons (V4 Crops + V4 Props + Tiny-Farm Tools & Seeds)
   // --------------------------------------------------------------------------
 
   _bakeItemIconCanvas(itemId, toolTier = 0) {
@@ -1644,11 +1810,13 @@ export class SpriteAtlas {
     const sheet = this._img('tiny_farm');
     const elem = this._img('cc0_element');
     const nat = this._img('cc0_nature');
+    const v4Crops = this._img('v4_crops');
+    const v4Props = this._img('v4_props');
 
-    // A. Seed packets (`seed_<cropId>`)
+    // A. Seed packets (`seed_<cropId>`) -> Tiny-Farm color-coded seed bag
     if (itemId && itemId.startsWith('seed_')) {
       const cropId = itemId.slice(5);
-      const sp = this._getTinyFarmCropSprite(cropId, 9);
+      const sp = this._getTinyFarmSeedSprite(cropId, 9);
       if (sp) {
         ctx.drawImage(sp, 0, 0, 16, 16, 2, 2, 28, 28);
         this.iconCanvasCache.set(key, c);
@@ -1656,17 +1824,39 @@ export class SpriteAtlas {
       }
     }
 
-    // B. Harvested Crops
-    if (CROPS[itemId]) {
-      const sp = this._getTinyFarmCropSprite(itemId, 8);
-      if (sp) {
-        ctx.drawImage(sp, 0, 0, 16, 16, 2, 2, 28, 28);
-        this.iconCanvasCache.set(key, c);
-        return c;
-      }
+    // B. All 14 Harvested Crops -> Crisp V4 Studio Crop Art!
+    if (CROPS[itemId] && v4Crops && V4_CROP_CELLS[itemId]) {
+      const cs = V4_CROP_CELLS[itemId];
+      const maxS = 28;
+      const ratio = cs.bw / cs.bh;
+      const dw = ratio >= 1 ? maxS : Math.round(maxS * ratio);
+      const dh = ratio >= 1 ? Math.round(maxS / ratio) : maxS;
+      ctx.drawImage(
+        v4Crops,
+        cs.col * 64 + cs.bx, cs.row * 64 + cs.by, cs.bw, cs.bh,
+        Math.round((32 - dw) / 2), Math.round((32 - dh) / 2), dw, dh
+      );
+      this.iconCanvasCache.set(key, c);
+      return c;
     }
 
-    // C. Tools from Tiny-Farm (with Copper/Steel/Gold tier recoloring!)
+    // C. V4 Placeable Machines & Props (keg, preserves_jar, cheese_press, sprinklers, scarecrow, lantern)
+    if (v4Props && V4_PROP_CELLS[itemId] && itemId !== 'arch_bridge' && itemId !== 'shipping_bin') {
+      const ps = V4_PROP_CELLS[itemId];
+      const maxS = 28;
+      const ratio = ps.bw / ps.bh;
+      const dw = ratio >= 1 ? maxS : Math.round(maxS * ratio);
+      const dh = ratio >= 1 ? Math.round(maxS / ratio) : maxS;
+      ctx.drawImage(
+        v4Props,
+        ps.col * 128 + ps.bx, ps.row * 128 + ps.by, ps.bw, ps.bh,
+        Math.round((32 - dw) / 2), Math.round((32 - dh) / 2), dw, dh
+      );
+      this.iconCanvasCache.set(key, c);
+      return c;
+    }
+
+    // D. Tools & Farm Goods from Tiny-Farm
     if (sheet) {
       if (itemId === 'watering_can') {
         const sp = this._getTinyFarmToolSprite(0, 7, toolTier);
@@ -1684,7 +1874,6 @@ export class SpriteAtlas {
         const sp = this._getTinyFarmToolSprite(4, 7, toolTier);
         if (sp) { ctx.drawImage(sp, 0, 0, 16, 16, 2, 2, 28, 28); this.iconCanvasCache.set(key, c); return c; }
       }
-
       const directTF = {
         stone: [5, 7],
         fiber: [8, 6],
@@ -1700,33 +1889,21 @@ export class SpriteAtlas {
       }
     }
 
-    // D. CC0 Element / Nature Icons (Machines, Scarecrow, Lantern, Daffodil)
-    if (elem) {
-      const directElem = {
-        keg:           [4, 0, 16, 16],
-        preserves_jar: [3, 0, 16, 16],
-        cheese_press:  [7, 1, 16, 16],
-        scarecrow:     [15, 0, 16, 16],
-        lantern:       [6, 3, 16, 32],
-      }[itemId];
-      if (directElem) {
-        if (directElem[3] === 32) {
-          ctx.drawImage(elem, directElem[0] * 16, directElem[1] * 16, 16, 32, 9, 1, 14, 30);
-        } else {
-          ctx.drawImage(elem, directElem[0] * 16, directElem[1] * 16, 16, 16, 2, 2, 28, 28);
-        }
-        this.iconCanvasCache.set(key, c);
-        return c;
-      }
-    }
     if (itemId === 'daffodil' && nat) {
       ctx.drawImage(nat, 1 * 16, 9 * 16, 16, 16, 2, 2, 28, 28);
       this.iconCanvasCache.set(key, c);
       return c;
     }
 
-    // E. Crisp 16x16 (2x scaled) Pixel Icons for Pickaxe, Fishing Rod, Wood, Wool,
-    //    8 Fish, Artisan Goods, Sprinklers, Mushroom, Winter Holly (+ pre-load fallback!)
+    if (elem) {
+      const fbElem = { keg: [4, 0], preserves_jar: [3, 0], cheese_press: [7, 1], scarecrow: [15, 0] }[itemId];
+      if (fbElem) {
+        ctx.drawImage(elem, fbElem[0] * 16, fbElem[1] * 16, 16, 16, 2, 2, 28, 28);
+        this.iconCanvasCache.set(key, c);
+        return c;
+      }
+    }
+
     this._drawCrafted16Icon(ctx, itemId, toolTier);
     this.iconCanvasCache.set(key, c);
     return c;
@@ -1742,7 +1919,6 @@ export class SpriteAtlas {
       : toolTier === 3 ? MATERIALS.metal.gold
       : MATERIALS.metal.iron;
 
-    // Clean pre-load pixel tool fallbacks (so even frame 0 never shows solid color blocks!)
     if (itemId === 'hoe') {
       for (let i = 0; i < 9; i++) {
         px(3 + i, 12 - i, 2, 2, OUTLINE.warm);
@@ -1955,7 +2131,6 @@ export class SpriteAtlas {
       return;
     }
 
-    // Warm parcel fallback
     const fallbackColor = ITEMS[itemId]?.color || '#e0b05c';
     px(3, 3, 10, 10, OUTLINE.warm);
     px(4, 4, 8, 8, fallbackColor);
@@ -1994,7 +2169,7 @@ export class SpriteAtlas {
   }
 
   // --------------------------------------------------------------------------
-  // 8. Painted Pixel Portraits & Foil Booster Packs (Lazy-loaded on Canvas only!)
+  // 8. Painted Pixel Portraits & Foil Booster Packs (Lazy-loaded on Canvas!)
   // --------------------------------------------------------------------------
 
   drawPortrait(ctx, entityId, kind, x, y, size) {
