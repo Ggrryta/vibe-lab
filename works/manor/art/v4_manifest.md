@@ -16,6 +16,7 @@
 | `v4_crops_16` | `../../assets/manor/v4/crops_16.png` | `256×256` | `4×4` | `64×64` | `3px` (root base at `y = 61`) |
 | `v4_props_9` | `../../assets/manor/v4/props_9.png` | `384×384` | `3×3` | `128×128` | `4px` (groundline at `y = 124`) |
 | `v4_nature_props_9` | `../../assets/manor/v4/nature_props_9.png` | `384×384` | `3×3` | `128×128` | `4px` (groundline at `y = 124`) |
+| `v4_card_biomes` | `../../assets/manor/v4/card_biomes.png` | `640×640` | `2×2` | `320×320` | `0px` (full-bleed opaque, lazy-loaded!) |
 
 ---
 
@@ -108,6 +109,14 @@
 | `[0, 2]` | `mailbox` | `(0, 256, 128, 128)` | `(28, 4, 71, 120)` | Country wooden mailbox w/ red flag (`mailbox`, draw ~`28×44` anchored bottom-center) |
 | `[1, 2]` | `tilled_soil` | `(128, 256, 128, 128)` | `(4, 25, 120, 99)` | Organic rounded 3-furrow tilled soil bed (slice exact content `(132, 281, 120, 99)` centered into `30×28` tile; multiply dark moist tint for watered soil!) |
 | `[2, 2]` | `fishing_pier` | `(256, 256, 128, 128)` | `(4, 12, 120, 112)` | Wooden plank fishing pier deck w/ corner pilings (slice `(260, 268, 120, 112)` spanning `PIER` tiles cleanly over pond water!) |
+
+### `card_biomes.png` (`640×640`, `cell = 320×320`, full-bleed opaque, lazy-loaded!)
+| Cell `[col, row]` | Biome ID | Pixel Slice `(sx, sy, sw, sh)` | Mapped Stations & Cover-Crop Notes |
+|---|---|---|---|
+| `[0, 0]` | `farmstead` | `(0, 0, 320, 320)` | `farm` — Sunlit cottage, strawberry/pumpkin beds & golden lane (bias cover-crop slightly down `v ≈ 0.58`) |
+| `[1, 0]` | `cherry_pond` | `(320, 0, 320, 320)` | `fishing` — Cherry blossom arched bridge, lotus pond & wooden pier (center cover-crop `v ≈ 0.54`) |
+| `[0, 1]` | `village_tavern` | `(0, 320, 320, 320)` | `tavern`, `hall` — Twilight lantern-lit half-timber village square & stone well (bias cover-crop slightly down `v ≈ 0.62`) |
+| `[1, 1]` | `windmill_forge` | `(320, 320, 320, 320)` | `workshop`, `ranch` — Autumn stone windmill, glowing hearth forge & waterwheel (center cover-crop `v ≈ 0.54`) |
 
 ---
 

@@ -1,9 +1,9 @@
 // ============================================================================
-// 星谷庄园物语 — Tactile 100bcards-Grade Gacha Altar & 3D Collector Card Stage
-// Physical drag-to-tear foil booster pack, God Rays & rarity spotlight theater,
-// physical multi-card stack, 3-layer linen collector cards w/ 3D tilt & holo
-// glare, miniature Stardew biome postcards, interactive 5-axis SVG radar chart,
-// frosted stat/trait popovers, Codex gallery, 3D Inspector & flying reward pills.
+// 星谷庄园物语 — Tactile 60 FPS 100bcards-Grade Gacha Altar & Editorial 3D Cards
+// Zero synchronous pointermove style-recalc thrashing (single rAF lerp loop),
+// pure GPU transform/opacity sheen, no-spoiler progressive topbar counters,
+// museum-grade centered 5-axis SVG radar w/ inline numbers & standout badges,
+// full-width trait banner, drag-to-tear foil pack, Codex & 3D Card Inspector.
 // ============================================================================
 
 import {
@@ -16,7 +16,9 @@ import {
   GACHA_PITY,
   WORK_STATIONS,
 } from '../core/config.js';
-import { renderWorkerCardScene } from '../art/cardSceneRenderer.js';
+import * as cardSceneMod from '../art/cardSceneRenderer.js';
+
+const renderWorkerCardScene = cardSceneMod.renderWorkerCardScene;
 
 const STAT_META = [
   { key: 'frm', short: '农耕', name: '农耕种植', desc: '决定农田自动浇水、收获速度与金星作物产出率。' },
@@ -90,17 +92,26 @@ export class GachaStage {
     this.codexFilter = 'ALL';
     this.selectedPackId = PACKS[0].id;
 
-    // Pack drag-to-tear state
+    // Physical drag-to-tear state (rendered via rAF, never synchronous pointermove!)
     this._drag = null;
     this._lastCrinkleTear = 0;
 
-    // Staged reveal session state
-    this._session = null; // { packId, results, index, busy, newCount, starUpCount, legacyCount }
+    // Single shared rAF lerp controller for 60 FPS GPU 3D tilt & drag
+    this._rafId = 0;
+    this._tiltState = null; // { targetEl, glareEl, rx, ry, trx, try_, mx, my, tmx, tmy, active, maxTiltX, maxTiltY }
+
+    // Staged reveal session state (with no-spoiler snapshots)
+    this._session = null;
     this._timers = [];
     this._inspectedWorkerId = null;
 
     this._mountDom();
     this._bindEvents();
+
+    // Auto-refresh card backdrops once lazy-loaded v4/card_biomes.png finishes decoding
+    if (typeof cardSceneMod.onCardBiomesReady === 'function') {
+      cardSceneMod.onCardBiomesReady(() => this.refreshOnAtlasReady());
+    }
   }
 
   _setTimer(fn, ms) {
@@ -116,6 +127,145 @@ export class GachaStage {
     this._timers.forEach((id) => clearTimeout(id));
     this._timers = [];
   }
+
+  // ==========================================================================
+  // Single Shared rAF Lerp Loop (Pure GPU Transform + Opacity, Auto-Sleeps!)
+  // ==========================================================================
+
+  _ensureRafLoop() {
+    if (this._rafId) return;
+    const step = () => {
+      this._rafId = 0;
+      let keepRunning = false;
+
+      // 1. Smooth 3D hover tilt lerp for active Pack or Collector Card
+      const ts = this._tiltState;
+      if (ts && ts.targetEl) {
+        const ease = ts.active ? 0.22 : 0.16;
+        ts.rx += (ts.trx - ts.rx) * ease;
+        ts.ry += (ts.try_ - ts.ry) * ease;
+        ts.mx += (ts.tmx - ts.mx) * ease;
+        ts.my += (ts.tmy - ts.my) * ease;
+
+        ts.targetEl.style.transform = `perspective(950px) rotateX(${ts.rx.toFixed(2)}deg) rotateY(${ts.ry.toFixed(2)}deg)`;
+        if (ts.glareEl) {
+          const gx = (ts.mx - 0.5) * 46;
+          const gy = (ts.my - 0.5) * 46;
+          ts.glareEl.style.transform = `translate3d(${gx.toFixed(1)}%, ${gy.toFixed(1)}%, 0)`;
+          ts.glareEl.style.opacity = ts.active ? ts.glareMax : ts.glareRest;
+        }
+
+        const settled =
+          !ts.active &&
+          Math.abs(ts.rx - ts.trx) < 0.04 &&
+          Math.abs(ts.ry - ts.try_) < 0.04 &&
+          Math.abs(ts.mx - ts.tmx) < 0.004 &&
+          Math.abs(ts.my - ts.tmy) < 0.004;
+
+        if (settled) {
+          ts.targetEl.classList.remove('is-tilting');
+          ts.targetEl.style.transform = '';
+          if (ts.glareEl) {
+            ts.glareEl.style.transform = '';
+            ts.glareEl.style.opacity = ts.glareRest;
+          }
+          this._tiltState = null;
+        } else {
+          keepRunning = true;
+        }
+      }
+
+      // 2. Smooth drag-to-tear foil peel lerp (at most 1 style write per frame!)
+      const d = this._drag;
+      if (d) {
+        d.curTear += (d.targetTear - d.curTear) * 0.35;
+        this.el.packWrapper.style.setProperty('--tear', d.curTear.toFixed(3));
+        if (d.curTear > 0.02) {
+          this.el.packTearPct.textContent = `${Math.round(d.curTear * 100)}%`;
+        }
+        if (d.curTear > 0.14) {
+          this.el.packHint.classList.add('is-faded');
+          this.el.godRays.style.setProperty('--rarity-glow', 'rgba(255, 214, 92, 0.48)');
+          this.el.godRays.classList.add('is-active');
+        }
+        keepRunning = true;
+      }
+
+      if (keepRunning && this.isOpen()) {
+        this._rafId = requestAnimationFrame(step);
+      }
+    };
+    this._rafId = requestAnimationFrame(step);
+  }
+
+  _stopRafLoop() {
+    if (this._rafId) {
+      cancelAnimationFrame(this._rafId);
+      this._rafId = 0;
+    }
+    if (this._tiltState && this._tiltState.targetEl) {
+      this._tiltState.targetEl.classList.remove('is-tilting');
+      this._tiltState.targetEl.style.transform = '';
+    }
+    this._tiltState = null;
+  }
+
+  _bindGpuTilt(listenEl, transformEl, glareEl, opts = {}) {
+    const maxRx = opts.maxRx || 12;
+    const maxRy = opts.maxRy || 14;
+    const glareMax = opts.glareMax || '0.78';
+    const glareRest = opts.glareRest || '0.28';
+
+    listenEl.addEventListener('pointermove', (e) => {
+      if (opts.guard && !opts.guard()) return;
+      const rect = listenEl.getBoundingClientRect();
+      const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+      const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / Math.max(1, rect.height)));
+
+      if (!this._tiltState || this._tiltState.targetEl !== transformEl) {
+        if (this._tiltState && this._tiltState.targetEl) {
+          this._tiltState.targetEl.classList.remove('is-tilting');
+        }
+        transformEl.classList.add('is-tilting');
+        this._tiltState = {
+          targetEl: transformEl,
+          glareEl,
+          rx: 0,
+          ry: 0,
+          trx: 0,
+          try_: 0,
+          mx: 0.5,
+          my: 0.35,
+          tmx: 0.5,
+          tmy: 0.35,
+          active: true,
+          glareMax,
+          glareRest,
+        };
+      }
+      this._tiltState.active = true;
+      this._tiltState.trx = (0.5 - ny) * maxRx * 2;
+      this._tiltState.try_ = (nx - 0.5) * maxRy * 2;
+      this._tiltState.tmx = nx;
+      this._tiltState.tmy = ny;
+      this._ensureRafLoop();
+    });
+
+    listenEl.addEventListener('pointerleave', () => {
+      if (this._tiltState && this._tiltState.targetEl === transformEl) {
+        this._tiltState.active = false;
+        this._tiltState.trx = 0;
+        this._tiltState.try_ = 0;
+        this._tiltState.tmx = 0.5;
+        this._tiltState.tmy = 0.35;
+        this._ensureRafLoop();
+      }
+    });
+  }
+
+  // ==========================================================================
+  // DOM Mounting & Event Binding
+  // ==========================================================================
 
   _mountDom() {
     let overlay = document.getElementById('gacha-altar-overlay');
@@ -173,23 +323,23 @@ export class GachaStage {
           <div class="gs-particles" id="gs-particles"></div>
         </div>
 
-        <!-- Hero 3D Foil Pack Arena -->
+        <!-- Seamless Full-Bleed Hero 3D Foil Pack Arena -->
         <section class="gs-pack-arena" id="gs-pack-arena">
           <div class="gs-pack-hint" id="gs-pack-hint">→ 向右拖动顶部金边撕开，或点击招募包直接启封</div>
-          <div class="gs-pack-wrapper" id="gs-pack-wrapper" style="--tear:0;--rx:0deg;--ry:0deg;--mx:38%;--my:28%;--shine:0.72">
+          <div class="gs-pack-wrapper" id="gs-pack-wrapper" style="--tear:0">
             <i class="gs-pack-sparkle s1"></i>
             <i class="gs-pack-sparkle s2"></i>
             <i class="gs-pack-sparkle s3"></i>
+            <span class="gs-pack-count-badge" id="gs-pack-count-badge">1张</span>
             <div class="gs-pack-body" id="gs-pack-body">
               <div class="gs-pack-top-strip" id="gs-pack-top-strip">
                 <span class="gs-pack-handle"><span class="gs-pack-handle-arrow">➜</span> 拖动撕开</span>
-                <span class="gs-pack-tear-pct" id="gs-pack-tear-pct">0%</span>
+                <span class="gs-pack-tear-pct" id="gs-pack-tear-pct"></span>
               </div>
               <div class="gs-pack-tear-seam" id="gs-pack-tear-seam"></div>
               <div class="gs-pack-pouch">
                 <img class="gs-pack-foil" id="gs-pack-foil" src="" alt="招募卡包" draggable="false" />
-                <div class="gs-pack-glare"></div>
-                <span class="gs-pack-count-badge" id="gs-pack-count-badge">1张</span>
+                <div class="gs-pack-glare" id="gs-pack-glare"></div>
                 <div class="gs-pack-name-ribbon" id="gs-pack-name-ribbon">田园草帽招募函</div>
                 <div class="gs-pack-rarity-bar">
                   <span data-r="N">N</span>
@@ -253,7 +403,7 @@ export class GachaStage {
     inspector.setAttribute('aria-modal', 'true');
     inspector.innerHTML = `
       <div id="gs-inspector-mount"></div>
-      <div class="gs-inspector-hint">移动鼠标感受 3D 麻纹卡面与全息反光 · 点击雷达图属性或特性可查看详情 · 点击空白处或按 ESC 关闭</div>
+      <div class="gs-inspector-hint">移动鼠标感受 3D 典藏卡面与金属光泽 · 点击五维雷达顶点或特性查看详情 · 按 ESC 关闭</div>
       <button type="button" class="gs-secondary-btn" id="gs-inspector-close">✕ 关闭检视</button>
     `;
 
@@ -278,6 +428,8 @@ export class GachaStage {
       packArena: overlay.querySelector('#gs-pack-arena'),
       packHint: overlay.querySelector('#gs-pack-hint'),
       packWrapper: overlay.querySelector('#gs-pack-wrapper'),
+      packBody: overlay.querySelector('#gs-pack-body'),
+      packGlare: overlay.querySelector('#gs-pack-glare'),
       packTopStrip: overlay.querySelector('#gs-pack-top-strip'),
       packTearPct: overlay.querySelector('#gs-pack-tear-pct'),
       packFoil: overlay.querySelector('#gs-pack-foil'),
@@ -312,7 +464,6 @@ export class GachaStage {
   }
 
   _bindEvents() {
-    // Top tabs
     this.el.overlay.querySelectorAll('[data-gs-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.sound?.unlock();
@@ -352,7 +503,6 @@ export class GachaStage {
       this._skipToLastCard();
     });
 
-    // Inspector close
     this.el.inspectorClose.addEventListener('click', () => {
       this.sound?.play('uiClick');
       this.closeInspector();
@@ -364,59 +514,17 @@ export class GachaStage {
       }
     });
 
-    // Pack 3D hover tilt & physical drag-to-tear
+    // GPU rAF 3D tilt on Hero Foil Booster Pack
     const pw = this.el.packWrapper;
-
-    pw.addEventListener('pointermove', (e) => {
-      if (this._session) return;
-      const rect = pw.getBoundingClientRect();
-      const nx = (e.clientX - rect.left) / Math.max(1, rect.width);
-      const ny = (e.clientY - rect.top) / Math.max(1, rect.height);
-      const rx = (0.5 - ny) * 18;
-      const ry = (nx - 0.5) * 20;
-      pw.style.setProperty('--rx', `${rx.toFixed(1)}deg`);
-      pw.style.setProperty('--ry', `${ry.toFixed(1)}deg`);
-      pw.style.setProperty('--mx', `${(nx * 100).toFixed(1)}%`);
-      pw.style.setProperty('--my', `${(ny * 100).toFixed(1)}%`);
-      pw.style.setProperty('--shine', '0.95');
-
-      if (this._drag && this._drag.pointerId === e.pointerId) {
-        const dx = Math.max(0, e.clientX - this._drag.startX);
-        const dist = Math.hypot(e.clientX - this._drag.startX, e.clientY - this._drag.startY);
-        if (dist > 6) this._drag.moved = true;
-
-        const tear = Math.max(0, Math.min(1, dx / 155));
-        this._drag.tear = tear;
-        pw.style.setProperty('--tear', tear.toFixed(3));
-        this.el.packTearPct.textContent = `${Math.round(tear * 100)}%`;
-        this.el.packHint.classList.toggle('is-faded', tear > 0.12);
-
-        // Soft golden rays preview while tearing
-        if (tear > 0.15) {
-          this.el.godRays.style.setProperty('--rarity-glow', 'rgba(255, 214, 92, 0.45)');
-          this.el.godRays.classList.add('is-active');
-        }
-
-        // Tactile crinkle tick every ~12% progress
-        if (Math.abs(tear - this._lastCrinkleTear) >= 0.11) {
-          this._lastCrinkleTear = tear;
-          this.sound?.play('foilCrinkle', tear);
-        }
-
-        if (tear >= 0.58) {
-          this._releaseDrag(e.pointerId, true);
-        }
-      }
+    this._bindGpuTilt(pw, this.el.packBody, this.el.packGlare, {
+      maxRx: 9,
+      maxRy: 11,
+      glareMax: '0.88',
+      glareRest: '0.32',
+      guard: () => !this._session,
     });
 
-    pw.addEventListener('pointerleave', () => {
-      if (!this._drag) {
-        pw.style.setProperty('--rx', '0deg');
-        pw.style.setProperty('--ry', '0deg');
-        pw.style.setProperty('--shine', '0.68');
-      }
-    });
-
+    // Physical drag-to-tear (writes ONLY numeric targetTear on pointermove; rAF applies DOM update)
     pw.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || this._session) return;
       this.sound?.unlock();
@@ -429,10 +537,32 @@ export class GachaStage {
         pointerId: e.pointerId,
         startX: e.clientX,
         startY: e.clientY,
-        tear: 0,
+        targetTear: 0,
+        curTear: 0,
         moved: false,
       };
       this.sound?.play('foilCrinkle', 0.08);
+      this._ensureRafLoop();
+    });
+
+    pw.addEventListener('pointermove', (e) => {
+      const d = this._drag;
+      if (!d || d.pointerId !== e.pointerId || this._session) return;
+      const dx = Math.max(0, e.clientX - d.startX);
+      const dist = Math.hypot(e.clientX - d.startX, e.clientY - d.startY);
+      if (dist > 6) d.moved = true;
+
+      const tear = Math.max(0, Math.min(1, dx / 155));
+      d.targetTear = tear;
+
+      if (Math.abs(tear - this._lastCrinkleTear) >= 0.12) {
+        this._lastCrinkleTear = tear;
+        this.sound?.play('foilCrinkle', tear);
+      }
+
+      if (tear >= 0.56) {
+        this._releaseDrag(e.pointerId, true);
+      }
     });
 
     const onUp = (e) => {
@@ -451,15 +581,15 @@ export class GachaStage {
     try { pw.releasePointerCapture?.(pointerId); } catch { /* ignore */ }
     pw.classList.remove('is-dragging');
 
-    if (forcedCommit || (d && d.tear >= 0.55) || (d && !d.moved)) {
+    if (forcedCommit || (d && d.targetTear >= 0.55) || (d && !d.moved)) {
       this._commitTearPack();
       return;
     }
 
-    // Released early (< 55%): spring snapback!
+    // Spring snapback if released < 55%
     pw.classList.add('is-snapback');
     pw.style.setProperty('--tear', '0');
-    this.el.packTearPct.textContent = '0%';
+    this.el.packTearPct.textContent = '';
     this.el.packHint.classList.remove('is-faded');
     this.el.godRays.classList.remove('is-active');
     this.sound?.play('uiClick');
@@ -475,6 +605,7 @@ export class GachaStage {
 
   open(initialTab = 'altar') {
     this._clearTimers();
+    this._stopRafLoop();
     this.opened = true;
     this._session = null;
     this._drag = null;
@@ -488,6 +619,7 @@ export class GachaStage {
 
   close() {
     this._clearTimers();
+    this._stopRafLoop();
     this.opened = false;
     this._session = null;
     this._drag = null;
@@ -505,14 +637,14 @@ export class GachaStage {
         const cur = this._session.results[this._session.index];
         const img = this.el.cardFlipWrap.querySelector('.gc-scene-img');
         if (img && WORKER_MAP[cur.workerId]) {
-          img.src = renderWorkerCardScene(this.atlas, WORKER_MAP[cur.workerId], 260, 132);
+          img.src = renderWorkerCardScene(this.atlas, WORKER_MAP[cur.workerId], 284, 148);
         }
       }
     }
     if (this.inspectorOpen && this._inspectedWorkerId) {
       const img = this.el.inspectorMount.querySelector('.gc-scene-img');
       if (img && WORKER_MAP[this._inspectedWorkerId]) {
-        img.src = renderWorkerCardScene(this.atlas, WORKER_MAP[this._inspectedWorkerId], 260, 132);
+        img.src = renderWorkerCardScene(this.atlas, WORKER_MAP[this._inspectedWorkerId], 284, 148);
       }
     }
   }
@@ -522,18 +654,15 @@ export class GachaStage {
 
     if (e.code === 'Escape') {
       e.preventDefault();
-      // 1. Close open frosted popover first
       const openPop = document.querySelector('.gc-popover.is-open');
       if (openPop) {
         openPop.classList.remove('is-open');
         return true;
       }
-      // 2. Close 3D Inspector
       if (this.inspectorOpen) {
         this.closeInspector();
         return true;
       }
-      // 3. Close Gacha Altar
       if (this.opened) {
         this.close();
         return true;
@@ -568,7 +697,7 @@ export class GachaStage {
   }
 
   // ==========================================================================
-  // Header, Tabs & Pack Selection
+  // Header, No-Spoiler Progressive Counters & Pack Selection
   // ==========================================================================
 
   _switchTab(tab) {
@@ -579,6 +708,7 @@ export class GachaStage {
 
     if (this.activeTab === 'codex') {
       this._clearSpotlight();
+      this._stopRafLoop();
       this.el.stage.style.display = 'none';
       this.el.bottomBar.style.display = 'none';
       this.el.codexView.classList.add('is-active');
@@ -593,12 +723,12 @@ export class GachaStage {
     }
   }
 
-  _syncTopbar() {
+  _syncTopbar(override = null) {
     const s = this.engine.state;
     const g = s.gacha || {};
-    const pitySR = g.pitySR || 0;
-    const pitySSR = g.pitySSR || 0;
-    const codexCount = Object.keys(g.codex || {}).length;
+    const pitySR = override ? override.pitySR : (g.pitySR || 0);
+    const pitySSR = override ? override.pitySSR : (g.pitySSR || 0);
+    const codexCount = override ? override.codexCount : Object.keys(g.codex || {}).length;
 
     this.el.goldVal.textContent = Math.floor(s.gold).toLocaleString();
     this.el.tabCodexCnt.textContent = `${codexCount}/${WORKERS.length}`;
@@ -647,9 +777,8 @@ export class GachaStage {
     const pw = this.el.packWrapper;
     pw.classList.remove('is-tearing', 'is-dragging', 'is-snapback');
     pw.style.setProperty('--tear', '0');
-    pw.style.setProperty('--rx', '0deg');
-    pw.style.setProperty('--ry', '0deg');
-    this.el.packTearPct.textContent = '0%';
+    this.el.packBody.style.transform = '';
+    this.el.packTearPct.textContent = '';
     this.el.packHint.classList.remove('is-faded');
 
     this.el.packFoil.src = getPackArtFallback(this.atlas, pack.id);
@@ -664,6 +793,7 @@ export class GachaStage {
 
   _showPackArenaState() {
     this._clearSpotlight();
+    this._stopRafLoop();
     this.el.packArena.classList.remove('is-hidden');
     this.el.revealArena.classList.remove('is-active');
     this.el.packTray.classList.remove('is-hidden');
@@ -675,7 +805,7 @@ export class GachaStage {
   }
 
   // ==========================================================================
-  // Foil Tear-Off Burst & Physical Multi-Card Staged Reveal
+  // Foil Tear-Off Burst & No-Spoiler Physical Multi-Card Staged Reveal
   // ==========================================================================
 
   _commitTearPack() {
@@ -686,11 +816,19 @@ export class GachaStage {
       this.callbacks.onToast?.(`金币不足！拆开「${pack.name}」需要 ${pack.cost}G`, 'warn');
       this.el.packWrapper.classList.add('is-snapback');
       this.el.packWrapper.style.setProperty('--tear', '0');
-      this.el.packTearPct.textContent = '0%';
+      this.el.packTearPct.textContent = '';
       this.el.packHint.classList.remove('is-faded');
       this.el.godRays.classList.remove('is-active');
       return;
     }
+
+    // Snapshot pre-pull counters so multi-pack cards NEVER spoil unrevealed cards in topbar!
+    const gBefore = this.engine.state.gacha || {};
+    const preSnapshot = {
+      codexCount: Object.keys(gBefore.codex || {}).length,
+      pitySR: gBefore.pitySR || 0,
+      pitySSR: gBefore.pitySSR || 0,
+    };
 
     if (this.sound) this.sound._suppressRarityUntil = performance.now() + 140;
     const res = this.engine.openPack(pack.id);
@@ -716,6 +854,7 @@ export class GachaStage {
     }
     const bestRarity = RARITY_ORDER[bestRank] || 'N';
 
+    this._stopRafLoop();
     this._session = {
       packId: pack.id,
       results,
@@ -724,9 +863,12 @@ export class GachaStage {
       newCount,
       starUpCount,
       legacyCount,
+      progCodex: preSnapshot.codexCount,
+      progPitySR: preSnapshot.pitySR,
+      progPitySSR: preSnapshot.pitySSR,
+      revealedUpTo: -1,
     };
 
-    // Hide pack tray cleanly during dramatic tear
     this.el.packTray.classList.add('is-hidden');
     this.el.packCtaRow.style.display = 'none';
     this.el.packHint.classList.add('is-faded');
@@ -734,24 +876,59 @@ export class GachaStage {
     this.el.packTearPct.textContent = '100%';
     this.el.packWrapper.classList.add('is-tearing');
 
-    // Foil rip audio + golden burst FX!
+    // Keep pre-pull codex/pity visible during tear (gold updates immediately)
+    this._syncTopbar({
+      codexCount: preSnapshot.codexCount,
+      pitySR: preSnapshot.pitySR,
+      pitySSR: preSnapshot.pitySSR,
+    });
+
     this.sound?.play('packRip');
     this._fireBurstFx(bestRarity, true);
-    this._syncTopbar();
     this.callbacks.onStateSync?.();
 
-    // After 230ms tear burst, reveal physical stack + first card!
     this._setTimer(() => {
       if (!this._session) return;
       this.el.packArena.classList.add('is-hidden');
       this.el.revealArena.classList.add('is-active');
       this._showRevealCard(0);
-    }, 230);
+    }, 220);
+  }
+
+  _advanceNoSpoilerCountersUpTo(targetIndex) {
+    const sess = this._session;
+    if (!sess) return;
+    while (sess.revealedUpTo < targetIndex && sess.revealedUpTo + 1 < sess.results.length) {
+      sess.revealedUpTo += 1;
+      const item = sess.results[sess.revealedUpTo];
+      if (item.isNew) sess.progCodex += 1;
+      const rIdx = RARITY_ORDER.indexOf(item.rarity);
+      if (rIdx >= RARITY_ORDER.indexOf('SSR')) {
+        sess.progPitySR = 0;
+        sess.progPitySSR = 0;
+      } else if (rIdx >= RARITY_ORDER.indexOf('SR')) {
+        sess.progPitySR = 0;
+        sess.progPitySSR = Math.min(GACHA_PITY.SSR_THRESHOLD, sess.progPitySSR + 1);
+      } else {
+        sess.progPitySR = Math.min(GACHA_PITY.SR_THRESHOLD, sess.progPitySR + 1);
+        sess.progPitySSR = Math.min(GACHA_PITY.SSR_THRESHOLD, sess.progPitySSR + 1);
+      }
+    }
+    if (sess.revealedUpTo >= sess.results.length - 1) {
+      this._syncTopbar(); // Final card reached: sync exact authoritative engine state
+    } else {
+      this._syncTopbar({
+        codexCount: sess.progCodex,
+        pitySR: sess.progPitySR,
+        pitySSR: sess.progPitySSR,
+      });
+    }
   }
 
   _showRevealCard(index) {
     const sess = this._session;
     if (!sess || index >= sess.results.length) return;
+    this._stopRafLoop();
     sess.index = index;
     sess.busy = true;
 
@@ -759,14 +936,12 @@ export class GachaStage {
     const total = sess.results.length;
     const rarity = item.rarity || 'N';
 
-    // Update top counter & dots
     this.el.counterPill.style.display = total > 1 ? 'inline-flex' : 'none';
     this.el.counterText.textContent = `${index + 1} / ${total}`;
     this.el.dots.innerHTML = sess.results
       .map((_, i) => `<span class="gs-dot ${i < index ? 'done' : i === index ? 'current' : ''}"></span>`)
       .join('');
 
-    // Update physical remaining card stack (#cardStack)
     const remaining = Math.min(4, total - index - 1);
     const backUrl = getCardBackUrl(this.atlas);
     let stackHtml = '';
@@ -775,11 +950,9 @@ export class GachaStage {
     }
     this.el.cardStack.innerHTML = stackHtml;
 
-    // Hide bottom CTA until anticipation beat lands
     this.el.revealActions.classList.add('is-active');
     this.el.revealActions.classList.remove('is-visible');
 
-    // Build tactile collector card (radar initially collapsed for dramatic morph!)
     const cardEl = this._buildCollectorCardElement(item, { collapseRadar: true, revealStamps: false });
     const wrap = this.el.cardFlipWrap;
     wrap.className = 'gs-card-flip-wrap is-entering';
@@ -788,19 +961,20 @@ export class GachaStage {
 
     this.sound?.play('cardSlide');
 
-    // Step 1 (30ms): Card shoots onto stage face-down
+    // Step 1 (30ms): Card glides onto stage face-down
     this._setTimer(() => {
       if (!this._session || this._session.index !== index) return;
       wrap.classList.remove('is-entering');
       wrap.classList.add('is-back');
     }, 30);
 
-    // Step 2 (160ms): Dramatic 3D Y-flip + Rarity Spotlight & Particles!
+    // Step 2 (155ms): Smooth 3D Y-flip + Rarity Spotlight + Progressive Topbar update!
     this._setTimer(() => {
       if (!this._session || this._session.index !== index) return;
       wrap.classList.remove('is-back');
       wrap.classList.add('is-revealed');
 
+      this._advanceNoSpoilerCountersUpTo(index);
       this._applySpotlight(rarity);
       this.sound?.play('cardFlip');
       this.sound?.play('rarity', { rarity });
@@ -813,9 +987,9 @@ export class GachaStage {
         void this.el.stage.offsetWidth;
         this.el.stage.classList.add('is-shaking');
       }
-    }, 160);
+    }, 155);
 
-    // Step 3 (470ms anticipation beat): 5-axis SVG Radar blooms + Star-Up/New Stamp bounces + CTA fades in!
+    // Step 3 (440ms anticipation beat): 5-axis SVG Radar blooms + Wax Stamp bounces + CTA fades in!
     this._setTimer(() => {
       if (!this._session || this._session.index !== index) return;
       const poly = cardEl.querySelector('.gc-radar-poly');
@@ -836,7 +1010,7 @@ export class GachaStage {
       this._updateRevealButtons();
       this.el.revealActions.classList.add('is-visible');
       sess.busy = false;
-    }, 470);
+    }, 440);
   }
 
   _updateRevealButtons() {
@@ -866,13 +1040,13 @@ export class GachaStage {
     const nextIdx = sess.index + 1;
     if (nextIdx < sess.results.length) {
       sess.busy = true;
+      this._stopRafLoop();
       this.el.cardFlipWrap.classList.add('is-exiting');
       this._setTimer(() => {
         if (!this._session) return;
         this._showRevealCard(nextIdx);
-      }, 210);
+      }, 200);
     } else {
-      // Zero-friction continuous loop: rip next pack immediately on the altar!
       const pack = PACK_MAP[sess.packId] || PACKS[0];
       if (this.engine.state.gold < pack.cost) {
         this.sound?.play('error');
@@ -881,6 +1055,7 @@ export class GachaStage {
       }
       this._launchSessionRewardPills(sess);
       this._clearTimers();
+      this._stopRafLoop();
       this._session = null;
       this._clearSpotlight();
       this.el.revealArena.classList.remove('is-active');
@@ -899,6 +1074,7 @@ export class GachaStage {
   _returnToAltar(withFlyingPills = true) {
     const prevSess = this._session;
     this._clearTimers();
+    this._stopRafLoop();
     this._session = null;
     this._showPackArenaState();
     if (withFlyingPills && prevSess) {
@@ -938,33 +1114,30 @@ export class GachaStage {
     this.el.godRays.style.setProperty('--rarity-glow', palette.glow);
     this.el.godRays.classList.add('is-active', 'is-burst');
 
-    // Restart shockwave ring
     this.el.shockwave.style.setProperty('--rarity-color', palette.color);
     this.el.shockwave.style.setProperty('--rarity-glow', palette.glow);
     this.el.shockwave.classList.remove('is-active');
     void this.el.shockwave.offsetWidth;
     this.el.shockwave.classList.add('is-active');
 
-    // Spawn 4-point star particles (+ confetti for UR!)
-    const starCount = rarity === 'UR' ? 28 : rarity === 'SSR' ? 22 : rarity === 'SR' ? 16 : isPackTear ? 14 : 8;
-    const confettiCount = rarity === 'UR' ? 18 : rarity === 'SSR' ? 8 : 0;
+    // Lean particle count for buttery 60 FPS on every device
+    const starCount = rarity === 'UR' ? 20 : rarity === 'SSR' ? 16 : rarity === 'SR' ? 12 : isPackTear ? 10 : 6;
+    const confettiCount = rarity === 'UR' ? 14 : rarity === 'SSR' ? 6 : 0;
     const frag = document.createDocumentFragment();
 
     for (let i = 0; i < starCount; i++) {
       const p = document.createElement('i');
       p.className = 'gs-star-particle';
       const angle = (Math.PI * 2 * i) / starCount + (Math.random() - 0.5) * 0.35;
-      const radius = 95 + Math.random() * (rarity === 'UR' ? 210 : 145);
-      const tx = Math.cos(angle) * radius;
-      const ty = Math.sin(angle) * radius;
-      const sz = 9 + Math.random() * (rarity === 'UR' ? 14 : 9);
+      const radius = 92 + Math.random() * (rarity === 'UR' ? 190 : 135);
+      const sz = 9 + Math.random() * (rarity === 'UR' ? 12 : 8);
       const col = palette.particles[i % palette.particles.length];
-      p.style.setProperty('--tx', `${tx.toFixed(0)}px`);
-      p.style.setProperty('--ty', `${ty.toFixed(0)}px`);
-      p.style.setProperty('--rot', `${Math.round((Math.random() - 0.5) * 360)}deg`);
+      p.style.setProperty('--tx', `${(Math.cos(angle) * radius).toFixed(0)}px`);
+      p.style.setProperty('--ty', `${(Math.sin(angle) * radius).toFixed(0)}px`);
+      p.style.setProperty('--rot', `${Math.round((Math.random() - 0.5) * 320)}deg`);
       p.style.setProperty('--sz', `${sz.toFixed(0)}px`);
       p.style.setProperty('--col', col);
-      p.style.setProperty('--dur', `${(0.62 + Math.random() * 0.42).toFixed(2)}s`);
+      p.style.setProperty('--dur', `${(0.58 + Math.random() * 0.36).toFixed(2)}s`);
       frag.appendChild(p);
     }
 
@@ -972,12 +1145,12 @@ export class GachaStage {
       const c = document.createElement('i');
       c.className = 'gs-confetti-particle';
       const angle = -Math.PI * 0.85 + Math.random() * Math.PI * 0.7;
-      const radius = 120 + Math.random() * 200;
+      const radius = 115 + Math.random() * 185;
       c.style.setProperty('--tx', `${(Math.cos(angle) * radius).toFixed(0)}px`);
       c.style.setProperty('--ty', `${(Math.sin(angle) * radius).toFixed(0)}px`);
-      c.style.setProperty('--rot', `${Math.round((Math.random() - 0.5) * 540)}deg`);
+      c.style.setProperty('--rot', `${Math.round((Math.random() - 0.5) * 480)}deg`);
       c.style.setProperty('--col', palette.particles[i % palette.particles.length]);
-      c.style.setProperty('--dur', `${(0.85 + Math.random() * 0.45).toFixed(2)}s`);
+      c.style.setProperty('--dur', `${(0.78 + Math.random() * 0.4).toFixed(2)}s`);
       frag.appendChild(c);
     }
 
@@ -1023,12 +1196,12 @@ export class GachaStage {
           }
           node.remove();
         }, 880);
-      }, idx * 110);
+      }, idx * 100);
     });
   }
 
   // ==========================================================================
-  // Museum-Grade Tactile Linen Collector Card Builder (Reveal + 3D Inspector)
+  // Museum-Grade Editorial Tactile Collector Card Builder (Reveal + Inspector)
   // ==========================================================================
 
   _buildCollectorCardElement(cardData, opts = {}) {
@@ -1052,22 +1225,22 @@ export class GachaStage {
       ? this.engine.isFavoriteWorker(workerId)
       : false;
 
-    const sceneUrl = renderWorkerCardScene(this.atlas, def, 260, 132);
+    const sceneUrl = renderWorkerCardScene(this.atlas, def, 284, 148);
     const portraitUrl = getPortraitUrl(this.atlas, workerId);
     const backUrl = getCardBackUrl(this.atlas);
 
-    // Stars HTML (highlight newly earned star on star-up!)
+    // High-contrast gleaming gold stars vs hollow stars
     let starsHtml = '';
     for (let i = 1; i <= 5; i++) {
       if (i <= stars) {
         const isFreshStar = cardData.isStarUp && i === stars;
-        starsHtml += `<span class="${isFreshStar ? 'star-new' : ''}">★</span>`;
+        starsHtml += `<span class="star-filled ${isFreshStar ? 'star-new' : ''}">★</span>`;
       } else {
-        starsHtml += `<span class="star-empty">★</span>`;
+        starsHtml += `<span class="star-empty">☆</span>`;
       }
     }
 
-    // Badge HTML (NEW / STAR-UP)
+    // Sleek top-right wax-seal ribbon (NEVER covers pixel sprite!)
     let stampHtml = '';
     const hiddenStyle = opts.revealStamps === false ? 'style="visibility:hidden"' : '';
     if (cardData.isNew) {
@@ -1080,17 +1253,9 @@ export class GachaStage {
       ? `<div class="gc-dup-note">🌟 满星传承：+${cardData.legacyGain || 1} 传承点 · +${cardData.refundGold || 0}G</div>`
       : '';
 
-    // 5-Axis SVG Radar Chart
+    // Centered, larger 5-Axis SVG Radar Chart (stat values + UR/SSR/SR badges right on vertices!)
     const radarSvgHtml = this._buildRadarSvg(def, rankInfo, !!opts.collapseRadar);
 
-    // Mini clickable stat chips
-    const miniStatsHtml = STAT_META.map((sm) => {
-      const val = def.stats[sm.key] || 0;
-      const standout = val >= 85;
-      return `<button type="button" class="gc-mini-stat-btn ${standout ? 'is-standout' : ''}" data-gc-stat="${sm.key}">${sm.short} ${val}</button>`;
-    }).join('');
-
-    // Dispatch button state
     const isDispatched = ownedWorker && ownedWorker.station && ownedWorker.station !== 'idle';
     const currentStation = isDispatched ? WORK_STATIONS[ownedWorker.station] : null;
     const dispatchLabel = !ownedWorker
@@ -1104,7 +1269,6 @@ export class GachaStage {
     card.innerHTML = `
       <i class="gc-edge" style="--z:-1px"></i>
       <i class="gc-edge" style="--z:-2px"></i>
-      <i class="gc-edge" style="--z:-3px"></i>
 
       <div class="gc-card-face gc-card-back">
         <img src="${backUrl}" alt="名士卡背" draggable="false" />
@@ -1144,20 +1308,18 @@ export class GachaStage {
 
         <div class="gc-quote">「${esc(def.quips[0] || '')}」</div>
 
-        <div class="gc-body-split">
+        <div class="gc-radar-section">
           <div class="gc-radar-wrap">${radarSvgHtml}</div>
-          <div class="gc-trait-panel">
-            <button type="button" class="gc-trait-chip" data-gc-trait="1">
-              <div class="gc-trait-name">
-                <span>✦ ${esc(def.trait.name)}</span>
-                <span style="font-size:9px;opacity:0.75">详情▸</span>
-              </div>
-              <div class="gc-trait-desc">${esc(def.trait.desc)}</div>
-            </button>
-            <div class="gc-mini-stats">${miniStatsHtml}</div>
-            ${dupNoteHtml}
-          </div>
         </div>
+
+        <button type="button" class="gc-trait-chip" data-gc-trait="1">
+          <div class="gc-trait-name">
+            <span>✦ ${esc(def.trait.name)}</span>
+            <span style="font-size:9.5px;opacity:0.72;font-weight:700">详情▸</span>
+          </div>
+          <div class="gc-trait-desc">${esc(def.trait.desc)}</div>
+        </button>
+        ${dupNoteHtml}
 
         <div class="gc-footer">
           <button type="button" class="gc-dispatch-btn ${isDispatched ? 'is-dispatched' : ''}" data-gc-dispatch="${esc(workerId)}" ${ownedWorker ? '' : 'disabled'}>
@@ -1175,27 +1337,16 @@ export class GachaStage {
       </div>
     `;
 
-    // Bind 3D mouse tilt + holographic glare
-    card.addEventListener('pointermove', (e) => {
-      const rect = card.getBoundingClientRect();
-      const nx = (e.clientX - rect.left) / Math.max(1, rect.width);
-      const ny = (e.clientY - rect.top) / Math.max(1, rect.height);
-      const rx = (0.5 - ny) * 16;
-      const ry = (nx - 0.5) * 18;
-      card.style.setProperty('--rx', `${rx.toFixed(1)}deg`);
-      card.style.setProperty('--ry', `${ry.toFixed(1)}deg`);
-      card.style.setProperty('--mx', `${(nx * 100).toFixed(1)}%`);
-      card.style.setProperty('--my', `${(ny * 100).toFixed(1)}%`);
+    // Bind silky 60 FPS rAF GPU tilt + sheen
+    const glareEl = card.querySelector('.gc-holo-glare');
+    this._bindGpuTilt(card, card, glareEl, {
+      maxRx: 9,
+      maxRy: 11,
+      glareMax: rarity === 'UR' ? '0.78' : rarity === 'SSR' ? '0.68' : '0.52',
+      glareRest: rarity === 'UR' ? '0.35' : '0.18',
     });
 
-    card.addEventListener('pointerleave', () => {
-      card.style.setProperty('--rx', '0deg');
-      card.style.setProperty('--ry', '0deg');
-      card.style.setProperty('--mx', '50%');
-      card.style.setProperty('--my', '35%');
-    });
-
-    // Bind Favorite Heart Toggle
+    // Favorite Heart Toggle
     const favBtn = card.querySelector('[data-gc-fav]');
     favBtn?.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -1208,7 +1359,7 @@ export class GachaStage {
       }
     });
 
-    // Bind Frosted Popover (Stats & Trait)
+    // Crisp Parchment Stat / Trait Detail Popover (zero blur!)
     const popover = card.querySelector('[data-gc-popover]');
     const popTitle = card.querySelector('[data-pop-title]');
     const popBody = card.querySelector('[data-pop-body]');
@@ -1254,7 +1405,7 @@ export class GachaStage {
       );
     });
 
-    // Bind Quick Dispatch Button
+    // Quick Dispatch
     const dispatchBtn = card.querySelector('[data-gc-dispatch]');
     dispatchBtn?.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -1277,9 +1428,10 @@ export class GachaStage {
   }
 
   _buildRadarSvg(def, rankInfo, collapsed = false) {
-    const cx = 64;
-    const cy = 60;
-    const maxR = 38;
+    // Larger, centered editorial 5-axis radar with inline numeric values + UR/SSR/SR badges on vertices!
+    const cx = 124;
+    const cy = 66;
+    const maxR = 40;
     const axes = STAT_META;
     const n = axes.length;
 
@@ -1306,21 +1458,37 @@ export class GachaStage {
 
     const dotsHtml = valCoords.map(([x, y], i) => {
       const key = axes[i].key;
-      return `<circle class="gc-radar-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" data-gc-stat="${key}" />`;
+      return `<circle class="gc-radar-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" data-gc-stat="${key}" />`;
     }).join('');
 
+    // Vertex label placement tuned cleanly around pentagon so nothing ever clips or overlaps
+    const labelOffsets = [
+      { dx: 0,   dy: -10, anchor: 'middle' }, // top (frm)
+      { dx: 12,  dy: 2,   anchor: 'start'  }, // top-right (crf)
+      { dx: 10,  dy: 10,  anchor: 'start'  }, // bottom-right (fsh)
+      { dx: -10, dy: 10,  anchor: 'end'    }, // bottom-left (biz)
+      { dx: -12, dy: 2,   anchor: 'end'    }, // top-left (lck)
+    ];
+
     const labelsHtml = axes.map((m, i) => {
-      const [lx, ly] = pt(i, maxR + 14);
+      const [vx, vy] = pt(i, maxR);
+      const off = labelOffsets[i];
+      const lx = vx + off.dx;
+      const ly = vy + off.dy;
       const val = def.stats[m.key] || 0;
       const badge = rankInfo?.stats?.[m.key]?.tierBadge || (val >= 95 ? 'UR' : val >= 85 ? 'SSR' : null);
       const badgeSpan = badge
-        ? `<tspan class="gc-stat-tag ${badge.toLowerCase()}" dx="2">${badge}</tspan>`
+        ? `<tspan class="gc-stat-tag ${badge.toLowerCase()}" dx="3">${badge}</tspan>`
         : '';
-      return `<text class="gc-radar-label" x="${lx.toFixed(1)}" y="${(ly + 3).toFixed(1)}" text-anchor="middle" data-gc-stat="${m.key}">${m.short}${badgeSpan}</text>`;
+      return `
+        <text class="gc-radar-label" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${off.anchor}" data-gc-stat="${m.key}">
+          ${m.short}<tspan class="gc-radar-val" dx="3">${val}</tspan>${badgeSpan}
+        </text>
+      `;
     }).join('');
 
     return `
-      <svg class="gc-radar-svg" viewBox="0 0 128 120" aria-label="五维能力雷达图">
+      <svg class="gc-radar-svg" viewBox="0 0 248 134" aria-label="五维能力雷达图">
         ${ringPolys}
         ${axisLines}
         <polygon class="gc-radar-poly ${collapsed ? 'is-collapsed' : ''}" points="${polyPts}" />
@@ -1408,6 +1576,7 @@ export class GachaStage {
   inspectWorker(workerId) {
     const def = WORKER_MAP[workerId];
     if (!def) return;
+    this._stopRafLoop();
     this._inspectedWorkerId = workerId;
     this.inspectorOpen = true;
 
@@ -1425,6 +1594,7 @@ export class GachaStage {
   }
 
   closeInspector() {
+    this._stopRafLoop();
     this.inspectorOpen = false;
     this._inspectedWorkerId = null;
     this.el.inspector.classList.remove('open');

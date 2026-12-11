@@ -1,27 +1,28 @@
 /* ============================================================================
- * 星谷庄园物语 — Tactile 100bcards-Grade Gacha Altar & Collector Card Styles
- * Warm cream linen-grid studio, 3D foil booster pack w/ drag-to-tear crimp,
- * rarity spotlight theater, physical card stack, 3-layer linen collector card,
- * holographic glare, 5-axis SVG radar morph, frosted popover & 3D inspector.
+ * 星谷庄园物语 — 60 FPS GPU-Accelerated Tactile Gacha Altar & TCG Collector Cards
+ * Pure GPU transform/opacity compositing, zero blur/filter repaints!
+ * Museum-grade TCG Illustration-Rare double-bevel frames, seamless full-bleed
+ * 3D foil booster pack, editorial SVG radar card layout & smooth rAF 3D tilt.
  * ============================================================================ */
 
 :root {
-  --gs-cream: #f6efe0;
-  --gs-linen: #fbf5e8;
-  --gs-linen-dark: #ede1c9;
-  --gs-sepia: #3b2116;
-  --gs-sepia-mid: #6b432c;
-  --gs-sepia-soft: #967358;
+  --gs-cream: #f5eedd;
+  --gs-linen: #fbf6ea;
+  --gs-linen-dark: #ebe0c8;
+  --gs-sepia: #381f14;
+  --gs-sepia-mid: #66402a;
+  --gs-sepia-soft: #927157;
   --gs-oak: #8c5228;
-  --gs-oak-dark: #572e13;
-  --gs-gold: #e6a825;
-  --gs-gold-bright: #ffe169;
+  --gs-oak-dark: #542c12;
+  --gs-gold: #e5a320;
+  --gs-gold-bright: #ffe26a;
   --gs-crimson: #d93f56;
   --gs-emerald: #449654;
 }
 
 /* ==========================================================================
  * 1. Fullscreen Cozy Linen-Grid Gacha Altar Overlay + Rarity Spotlight
+ *    Pure opaque/translucent fills for locked 60 FPS compositor performance!
  * ========================================================================== */
 
 .gs-overlay {
@@ -32,59 +33,59 @@
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
+  contain: layout style;
   user-select: none;
   -webkit-user-select: none;
   color: var(--gs-sepia);
   font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif;
   background-color: var(--gs-cream);
   background-image:
-    radial-gradient(circle at 50% 42%, rgba(255, 250, 236, 0.92) 0%, rgba(242, 231, 208, 0.72) 55%, rgba(218, 198, 165, 0.62) 100%),
-    linear-gradient(rgba(128, 86, 50, 0.065) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(128, 86, 50, 0.065) 1px, transparent 1px);
+    radial-gradient(circle at 50% 42%, rgba(255, 252, 240, 0.90) 0%, rgba(242, 232, 209, 0.72) 56%, rgba(217, 198, 165, 0.65) 100%),
+    linear-gradient(rgba(128, 86, 50, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(128, 86, 50, 0.055) 1px, transparent 1px);
   background-size: 100% 100%, 24px 24px, 24px 24px;
-  transition: background-color 0.45s ease;
 }
 
 .gs-overlay.open {
   display: flex;
-  animation: gs-overlay-in 0.24s ease-out;
+  animation: gs-overlay-in 0.2s ease-out;
 }
 
 @keyframes gs-overlay-in {
-  from { opacity: 0; transform: scale(0.985); }
-  to   { opacity: 1; transform: scale(1); }
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
 
-/* Dramatic Rarity Spotlight Backdrop Veil */
+/* Pure opacity-composited Rarity Spotlight Veil */
 .gs-spotlight-veil {
   position: absolute;
   inset: 0;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.4s ease, background 0.4s ease;
+  will-change: opacity;
+  transition: opacity 0.36s ease;
   z-index: 1;
 }
 
 .gs-overlay.spotlight-SR .gs-spotlight-veil {
   opacity: 1;
-  background: radial-gradient(circle at 50% 46%, rgba(128, 88, 224, 0.14) 0%, rgba(44, 30, 82, 0.56) 56%, rgba(22, 14, 46, 0.80) 100%);
+  background: radial-gradient(circle at 50% 46%, rgba(122, 86, 218, 0.14) 0%, rgba(42, 28, 80, 0.62) 56%, rgba(20, 13, 44, 0.86) 100%);
 }
 
 .gs-overlay.spotlight-SSR .gs-spotlight-veil {
   opacity: 1;
-  background: radial-gradient(circle at 50% 46%, rgba(255, 210, 74, 0.24) 0%, rgba(88, 46, 14, 0.62) 52%, rgba(34, 18, 6, 0.86) 100%);
+  background: radial-gradient(circle at 50% 46%, rgba(255, 208, 72, 0.22) 0%, rgba(84, 44, 14, 0.66) 52%, rgba(30, 16, 6, 0.88) 100%);
 }
 
 .gs-overlay.spotlight-UR .gs-spotlight-veil {
   opacity: 1;
-  background:
-    radial-gradient(circle at 50% 46%, rgba(255, 226, 120, 0.30) 0%, rgba(84, 34, 118, 0.64) 44%, rgba(16, 12, 38, 0.92) 86%);
+  background: radial-gradient(circle at 50% 46%, rgba(255, 224, 118, 0.28) 0%, rgba(68, 30, 108, 0.72) 44%, rgba(14, 10, 34, 0.94) 86%);
 }
 
 .gs-overlay.spotlight-SR .gs-topbar,
 .gs-overlay.spotlight-SSR .gs-topbar,
 .gs-overlay.spotlight-UR .gs-topbar {
-  background: rgba(34, 22, 16, 0.68);
+  background: rgba(32, 20, 14, 0.92);
   border-bottom-color: rgba(255, 216, 115, 0.28);
   color: #fff5de;
 }
@@ -93,8 +94,8 @@
 .gs-overlay.spotlight-SSR .gs-tab,
 .gs-overlay.spotlight-UR .gs-tab {
   color: #e8d8b8;
-  background: rgba(255, 248, 232, 0.10);
-  border-color: rgba(255, 224, 150, 0.22);
+  background: rgba(255, 248, 232, 0.12);
+  border-color: rgba(255, 224, 150, 0.26);
 }
 
 .gs-overlay.spotlight-SR .gs-tab.active,
@@ -106,7 +107,7 @@
 }
 
 /* ==========================================================================
- * 2. Top Altar Header Bar (Tabs, Dual Pity Chips, Codex Pill, Gold & Close)
+ * 2. Top Altar Header Bar (Warm Opaque Parchment — ZERO blur!)
  * ========================================================================== */
 
 .gs-topbar {
@@ -117,11 +118,10 @@
   justify-content: space-between;
   gap: 12px;
   padding: 10px 18px;
-  background: rgba(251, 245, 232, 0.90);
-  backdrop-filter: blur(8px);
+  background: rgba(251, 245, 232, 0.97);
   border-bottom: 2px solid rgba(140, 82, 40, 0.24);
-  box-shadow: 0 3px 12px rgba(59, 33, 22, 0.08);
-  transition: background 0.35s ease, color 0.35s ease;
+  box-shadow: 0 2px 8px rgba(59, 33, 22, 0.08);
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
 .gs-tabs {
@@ -137,24 +137,24 @@
   padding: 6px 13px;
   border-radius: 999px;
   border: 2px solid rgba(140, 82, 40, 0.28);
-  background: rgba(255, 250, 238, 0.85);
+  background: #fffaf0;
   color: var(--gs-sepia-mid);
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  transition: transform 0.15s ease, background 0.18s ease, box-shadow 0.18s ease;
+  transition: transform 0.14s ease, background-color 0.16s ease;
 }
 
 .gs-tab:hover {
   transform: translateY(-1px);
-  background: #fff9ec;
+  background: #fff5e0;
 }
 
 .gs-tab.active {
   background: linear-gradient(180deg, #ffd966 0%, #e09c24 100%);
   border-color: #7c471b;
   color: #361c0f;
-  box-shadow: 0 2px 0 #7c471b, inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  box-shadow: 0 2px 0 #7c471b;
 }
 
 .gs-pity-strip {
@@ -171,8 +171,8 @@
   gap: 6px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(246, 235, 212, 0.92);
-  border: 1.5px solid rgba(124, 71, 27, 0.34);
+  background: #f6ebd4;
+  border: 1.5px solid rgba(124, 71, 27, 0.36);
   color: var(--gs-sepia);
   font-size: 11.5px;
   font-weight: 700;
@@ -185,13 +185,12 @@
   background: #dfd0b4;
   border: 1px solid #8a572c;
   overflow: hidden;
-  box-shadow: inset 0 1px 2px rgba(59, 33, 22, 0.28);
 }
 
 .gs-pity-fill {
   height: 100%;
   border-radius: 999px;
-  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: width 0.3s ease-out;
 }
 
 .gs-pity-fill.sr {
@@ -208,17 +207,16 @@
   gap: 5px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(255, 250, 238, 0.92);
-  border: 1.5px solid rgba(124, 71, 27, 0.34);
+  background: #fffaee;
+  border: 1.5px solid rgba(124, 71, 27, 0.36);
   color: var(--gs-sepia);
   font-size: 12px;
   font-weight: 700;
-  transition: transform 0.22s ease, box-shadow 0.22s ease;
+  transition: transform 0.2s ease;
 }
 
 .gs-stat-pill.is-pulsing {
   transform: scale(1.12);
-  box-shadow: 0 0 0 3px rgba(245, 196, 66, 0.55);
 }
 
 .gs-topbar-right {
@@ -238,7 +236,6 @@
   color: #4a240e;
   font-size: 13px;
   font-weight: 800;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
 .gs-gold-pill img {
@@ -259,7 +256,7 @@
   font-size: 12.5px;
   font-weight: 800;
   cursor: pointer;
-  transition: transform 0.14s ease, background 0.15s ease;
+  transition: transform 0.12s ease, background-color 0.14s ease;
 }
 
 .gs-close-btn:hover {
@@ -268,7 +265,7 @@
 }
 
 /* ==========================================================================
- * 3. Center Altar Stage & Dramatic FX Layer (God Rays, Shockwave, Particles)
+ * 3. Center Altar Stage & Pure GPU FX Layer (God Rays, Shockwave, Particles)
  * ========================================================================== */
 
 .gs-stage {
@@ -280,20 +277,20 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 12px 16px;
-  perspective: 1250px;
+  padding: 10px 16px;
+  perspective: 1150px;
 }
 
 .gs-stage.is-shaking {
-  animation: gs-micro-shake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+  animation: gs-micro-shake 0.34s cubic-bezier(0.36, 0.07, 0.19, 0.97);
 }
 
 @keyframes gs-micro-shake {
   0%, 100% { transform: translate3d(0, 0, 0); }
-  18% { transform: translate3d(-5px, 3px, 0); }
-  36% { transform: translate3d(5px, -3px, 0); }
-  54% { transform: translate3d(-4px, -2px, 0); }
-  72% { transform: translate3d(3px, 2px, 0); }
+  20% { transform: translate3d(-4px, 2px, 0); }
+  40% { transform: translate3d(4px, -2px, 0); }
+  60% { transform: translate3d(-3px, -1px, 0); }
+  80% { transform: translate3d(2px, 1px, 0); }
 }
 
 .gs-fx-layer {
@@ -304,41 +301,42 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  contain: strict;
   z-index: 2;
 }
 
+/* GPU-promoted rotating sunlit radial halo (no mask-image repaint overhead!) */
 .gs-god-rays {
   position: absolute;
-  width: 680px;
-  height: 680px;
+  width: 560px;
+  height: 560px;
   border-radius: 50%;
   opacity: 0;
-  transform: scale(0.45) rotate(0deg);
-  background: repeating-conic-gradient(
-    from 0deg,
-    var(--rarity-glow, rgba(255, 214, 92, 0.42)) 0deg 10deg,
-    transparent 10deg 22deg
-  );
-  -webkit-mask-image: radial-gradient(circle, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 45%, transparent 72%);
-  mask-image: radial-gradient(circle, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 45%, transparent 72%);
-  transition: opacity 0.35s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+  transform: scale3d(0.5, 0.5, 1) rotate(0deg);
+  background:
+    radial-gradient(circle, var(--rarity-glow, rgba(255, 214, 92, 0.45)) 0%, rgba(255, 214, 92, 0.14) 36%, transparent 68%),
+    repeating-conic-gradient(
+      from 0deg,
+      rgba(255, 232, 148, 0.22) 0deg 12deg,
+      transparent 12deg 24deg
+    );
+  transition: opacity 0.32s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .gs-god-rays.is-active {
-  opacity: 0.72;
-  transform: scale(1) rotate(0deg);
-  animation: gs-rays-spin 18s linear infinite;
+  opacity: 0.65;
+  animation: gs-rays-spin 22s linear infinite;
 }
 
 .gs-god-rays.is-burst {
-  opacity: 1;
-  transform: scale(1.22);
-  animation: gs-rays-spin 12s linear infinite;
+  opacity: 0.95;
+  animation: gs-rays-spin 14s linear infinite;
 }
 
 @keyframes gs-rays-spin {
-  from { transform: scale(1.04) rotate(0deg); }
-  to   { transform: scale(1.04) rotate(360deg); }
+  from { transform: scale3d(1, 1, 1) rotate(0deg); }
+  to   { transform: scale3d(1, 1, 1) rotate(360deg); }
 }
 
 .gs-shockwave {
@@ -347,18 +345,18 @@
   height: 140px;
   border-radius: 50%;
   border: 4px solid var(--rarity-color, #ffd54a);
-  box-shadow: 0 0 28px var(--rarity-glow, rgba(255, 214, 92, 0.65));
   opacity: 0;
+  will-change: transform, opacity;
   pointer-events: none;
 }
 
 .gs-shockwave.is-active {
-  animation: gs-shockwave-expand 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: gs-shockwave-expand 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes gs-shockwave-expand {
-  0%   { opacity: 0.95; transform: scale(0.45); border-width: 6px; }
-  100% { opacity: 0;    transform: scale(3.6);  border-width: 1px; }
+  0%   { opacity: 0.92; transform: scale3d(0.45, 0.45, 1); }
+  100% { opacity: 0;    transform: scale3d(3.4, 3.4, 1); }
 }
 
 .gs-particles {
@@ -372,41 +370,43 @@
   position: absolute;
   left: 50%;
   top: 48%;
-  width: var(--sz, 14px);
-  height: var(--sz, 14px);
+  width: var(--sz, 13px);
+  height: var(--sz, 13px);
   background: var(--col, #ffe169);
   clip-path: polygon(50% 0%, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0% 50%, 37% 37%);
-  filter: drop-shadow(0 0 6px var(--col, #ffe169));
-  animation: gs-particle-burst var(--dur, 0.85s) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+  animation: gs-particle-burst var(--dur, 0.8s) cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .gs-confetti-particle {
   position: absolute;
   left: 50%;
   top: 46%;
-  width: 9px;
-  height: 14px;
+  width: 8px;
+  height: 13px;
   border-radius: 2px;
   background: var(--col, #ff7aa2);
-  animation: gs-particle-burst var(--dur, 1.15s) cubic-bezier(0.12, 0.92, 0.28, 1) forwards;
+  will-change: transform, opacity;
+  animation: gs-particle-burst var(--dur, 1.05s) cubic-bezier(0.12, 0.92, 0.28, 1) forwards;
 }
 
 @keyframes gs-particle-burst {
   0% {
     opacity: 1;
-    transform: translate(-50%, -50%) translate3d(0, 0, 0) scale(0.4) rotate(0deg);
+    transform: translate3d(-50%, -50%, 0) scale(0.4) rotate(0deg);
   }
   20% {
     opacity: 1;
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -50%) translate3d(var(--tx, 120px), var(--ty, -120px), 0) scale(1.05) rotate(var(--rot, 240deg));
+    transform: translate3d(calc(-50% + var(--tx, 120px)), calc(-50% + var(--ty, -120px)), 0) scale(1) rotate(var(--rot, 240deg));
   }
 }
 
 /* ==========================================================================
- * 4. Hero 3D Foil Booster Pack + Physical Drag-to-Tear Top Crimp Strip
+ * 4. Seamless Full-Bleed 3D Foil Booster Pack + Drag-to-Tear Crimp Strip
+ *    No clunky brown outer box! Hides 0% tear readout until dragging!
  * ========================================================================== */
 
 .gs-pack-arena {
@@ -416,7 +416,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 12px;
 }
 
 .gs-pack-arena.is-hidden {
@@ -429,13 +429,12 @@
   gap: 6px;
   padding: 5px 14px;
   border-radius: 999px;
-  background: rgba(255, 250, 238, 0.92);
-  border: 1.5px solid rgba(140, 82, 40, 0.35);
+  background: #fffaee;
+  border: 1.5px solid rgba(140, 82, 40, 0.34);
   color: var(--gs-sepia-mid);
   font-size: 12.5px;
   font-weight: 700;
-  box-shadow: 0 3px 10px rgba(59, 33, 22, 0.08);
-  animation: gs-hint-bob 2.4s ease-in-out infinite;
+  box-shadow: 0 2px 8px rgba(59, 33, 22, 0.08);
   transition: opacity 0.2s ease;
 }
 
@@ -443,104 +442,107 @@
   opacity: 0;
 }
 
-@keyframes gs-hint-bob {
-  0%, 100% { transform: translateY(0); }
-  50%      { transform: translateY(-3px); }
-}
-
 .gs-pack-wrapper {
   position: relative;
-  width: 224px;
-  height: 312px;
+  width: 218px;
+  height: 306px;
   cursor: grab;
   touch-action: none;
   transform-style: preserve-3d;
-  animation: gs-pack-float 3.4s ease-in-out infinite;
-  transition: transform 0.16s ease-out;
+  will-change: transform;
+  animation: gs-pack-float 3.6s ease-in-out infinite;
+}
+
+.gs-pack-wrapper:active,
+.gs-pack-wrapper.is-dragging,
+.gs-pack-wrapper.is-tilting {
+  animation: none;
 }
 
 .gs-pack-wrapper:active,
 .gs-pack-wrapper.is-dragging {
   cursor: grabbing;
-  animation: none;
 }
 
 @keyframes gs-pack-float {
-  0%, 100% { transform: rotate(-2.5deg) translateY(0px); }
-  50%      { transform: rotate(-1.5deg) translateY(-8px); }
+  0%, 100% { transform: translate3d(0, 0px, 0) rotate(-2.5deg); }
+  50%      { transform: translate3d(0, -7px, 0) rotate(-1.5deg); }
 }
 
 .gs-pack-body {
   position: relative;
   width: 100%;
   height: 100%;
+  border-radius: 12px;
   transform-style: preserve-3d;
+  will-change: transform;
   transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  transition: transform 0.12s ease-out;
-  filter: drop-shadow(0 18px 22px rgba(59, 33, 22, 0.26));
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gs-pack-wrapper.is-tilting .gs-pack-body,
+.gs-pack-wrapper.is-dragging .gs-pack-body {
+  transition: none;
 }
 
 .gs-pack-wrapper.is-tearing .gs-pack-body {
-  animation: gs-pack-open-pop 0.26s cubic-bezier(0.22, 1.3, 0.36, 1) forwards;
+  animation: gs-pack-open-pop 0.24s cubic-bezier(0.22, 1.3, 0.36, 1) forwards;
 }
 
 @keyframes gs-pack-open-pop {
-  0%   { transform: scale(1) rotate(0deg); }
-  45%  { transform: scale(1.07, 0.94) rotate(-2deg); }
-  100% { transform: scale(0.92) translateY(20px); opacity: 0; }
+  0%   { transform: scale3d(1, 1, 1); opacity: 1; }
+  45%  { transform: scale3d(1.06, 0.95, 1) rotate(-2deg); opacity: 1; }
+  100% { transform: translate3d(0, 18px, 0) scale3d(0.92, 0.92, 1); opacity: 0; }
 }
 
-/* Top Serrated Foil Crimp Strip — Physically Curls Up as --tear goes 0 -> 1! */
+/* Seamless Metallic Foil Top Crimp Strip (blends tightly into pack art!) */
 .gs-pack-top-strip {
   position: relative;
   z-index: 8;
-  height: 44px;
+  height: 38px;
   width: 100%;
   border-radius: 8px 8px 0 0;
   background:
-    repeating-linear-gradient(90deg, rgba(255,255,255,0.28) 0 4px, rgba(60,30,10,0.16) 4px 8px),
-    linear-gradient(180deg, #ffe89a 0%, #e0a63a 65%, #b87c24 100%);
-  border: 2.5px solid #4a2614;
-  border-bottom: 2px dashed rgba(74, 38, 20, 0.65);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.65);
+    repeating-linear-gradient(90deg, rgba(255, 252, 230, 0.28) 0 4px, rgba(96, 52, 16, 0.14) 4px 8px),
+    linear-gradient(180deg, #fae08c 0%, #d89b2d 70%, #b3761b 100%);
+  border: 2px solid #5c3114;
+  border-bottom: 2px dashed rgba(92, 49, 20, 0.55);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 240, 0.72);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 10px;
+  padding: 0 9px;
   transform-origin: right bottom;
+  will-change: transform;
   transform:
-    translateX(calc(var(--tear, 0) * 32px))
-    translateY(calc(var(--tear, 0) * -22px))
-    rotate(calc(var(--tear, 0) * -15deg))
-    skewX(calc(var(--tear, 0) * -8deg));
-  transition: transform 0.08s linear;
+    translate3d(calc(var(--tear, 0) * 32px), calc(var(--tear, 0) * -22px), 0)
+    rotate(calc(var(--tear, 0) * -14deg));
 }
 
 .gs-pack-wrapper.is-snapback .gs-pack-top-strip {
-  transition: transform 0.34s cubic-bezier(0.22, 1.35, 0.36, 1);
+  transition: transform 0.32s cubic-bezier(0.22, 1.35, 0.36, 1);
 }
 
 .gs-pack-wrapper.is-tearing .gs-pack-top-strip {
-  animation: gs-strip-flyoff 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: gs-strip-flyoff 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes gs-strip-flyoff {
-  0%   { opacity: 1; transform: translateX(30px) translateY(-20px) rotate(-14deg); }
-  100% { opacity: 0; transform: translateX(185px) translateY(-110px) rotate(-36deg) scale(0.92); }
+  0%   { opacity: 1; transform: translate3d(30px, -20px, 0) rotate(-14deg); }
+  100% { opacity: 0; transform: translate3d(180px, -105px, 0) rotate(-35deg) scale(0.92); }
 }
 
 .gs-pack-handle {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 9px;
+  padding: 2px 9px;
   border-radius: 999px;
-  background: rgba(59, 33, 22, 0.82);
+  background: rgba(56, 31, 20, 0.88);
   color: #ffe996;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.4px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.24);
 }
 
 .gs-pack-handle-arrow {
@@ -549,47 +551,51 @@
 }
 
 @keyframes gs-arrow-nudge {
-  0%, 100% { transform: translateX(0); }
-  50%      { transform: translateX(4px); }
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50%      { transform: translate3d(4px, 0, 0); }
 }
 
+/* Hidden cleanly at rest — ONLY appears while actively dragging! */
 .gs-pack-tear-pct {
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 900;
   color: #4a240e;
-  opacity: calc(0.35 + var(--tear, 0) * 0.65);
+  opacity: 0;
+  transition: opacity 0.14s ease;
 }
 
-/* Golden Light Seam Leaking From Under Top Foil Strip! */
+.gs-pack-wrapper.is-dragging .gs-pack-tear-pct {
+  opacity: 1;
+}
+
+/* Golden Seam Glow Revealed During Drag */
 .gs-pack-tear-seam {
   position: absolute;
-  left: 4px;
-  right: 4px;
-  top: 41px;
-  height: 7px;
+  left: 6px;
+  right: 6px;
+  top: 35px;
+  height: 6px;
   z-index: 7;
   border-radius: 999px;
   background: linear-gradient(90deg, #fffbe0, #ffd84a, #fffbe0);
-  box-shadow: 0 0 calc(8px + var(--tear, 0) * 28px) rgba(255, 222, 95, 0.95);
   opacity: calc(var(--tear, 0) * 1.15);
-  transform: scaleX(calc(0.2 + var(--tear, 0) * 0.85));
+  transform: scaleX(calc(0.18 + var(--tear, 0) * 0.84));
   transform-origin: left center;
+  will-change: transform, opacity;
   pointer-events: none;
 }
 
-/* Main Foil Pack Pouch */
+/* Sleek Full-Bleed Foil Pouch (NO ugly brown outer box!) */
 .gs-pack-pouch {
   position: relative;
-  height: calc(100% - 44px);
+  height: calc(100% - 38px);
   width: 100%;
-  border-radius: 0 0 10px 10px;
-  border: 2.5px solid #4a2614;
+  border-radius: 0 0 11px 11px;
+  border: 2px solid #5c3114;
   border-top: none;
   overflow: hidden;
-  background: #4e2b16;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  background: linear-gradient(180deg, #2d3d28 0%, #1d281a 100%);
+  box-shadow: 0 14px 20px rgba(48, 26, 12, 0.28);
 }
 
 .gs-pack-foil {
@@ -601,52 +607,54 @@
   pointer-events: none;
 }
 
-/* Mouse-Driven Holographic Specular Glare Sweep on Pack */
+/* Pure GPU-translated Specular Sheen Plane (ZERO gradient repaint!) */
 .gs-pack-glare {
   position: absolute;
-  inset: 0;
+  inset: -45%;
   pointer-events: none;
-  background: radial-gradient(
-    circle at var(--mx, 35%) var(--my, 30%),
-    rgba(255, 252, 225, 0.50) 0%,
-    rgba(255, 218, 120, 0.16) 28%,
-    transparent 62%
+  will-change: transform, opacity;
+  background: linear-gradient(
+    120deg,
+    transparent 32%,
+    rgba(255, 250, 224, 0.34) 48%,
+    rgba(255, 255, 255, 0.56) 51%,
+    rgba(255, 232, 165, 0.22) 56%,
+    transparent 68%
   );
-  mix-blend-mode: screen;
-  opacity: var(--shine, 0.72);
-  transition: opacity 0.2s ease;
+  transform: translate3d(calc(var(--mx, 50%) - 50%), calc(var(--my, 50%) - 50%), 0);
+  opacity: var(--shine, 0.52);
 }
 
+/* Nested neatly on the outer top-right corner — never overlaps foil crest! */
 .gs-pack-count-badge {
   position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 4;
-  padding: 3px 9px;
+  top: -10px;
+  right: -10px;
+  z-index: 10;
+  padding: 3px 10px;
   border-radius: 999px;
-  background: rgba(48, 24, 12, 0.86);
-  border: 1.5px solid #ffd966;
-  color: #fff2b2;
+  background: linear-gradient(180deg, #592e14, #381c0b);
+  border: 2px solid #ffd966;
+  color: #fff4b8;
   font-size: 11.5px;
-  font-weight: 800;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  font-weight: 900;
+  box-shadow: 0 3px 8px rgba(34, 18, 8, 0.34);
 }
 
 .gs-pack-name-ribbon {
   position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 30px;
+  left: 8px;
+  right: 8px;
+  bottom: 26px;
   z-index: 4;
   text-align: center;
   padding: 4px 8px;
-  border-radius: 8px;
-  background: rgba(44, 22, 10, 0.82);
-  border: 1.5px solid rgba(255, 216, 110, 0.65);
+  border-radius: 7px;
+  background: rgba(36, 19, 10, 0.86);
+  border: 1.5px solid rgba(255, 218, 112, 0.72);
   color: #fff6dc;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 800;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 
 .gs-pack-rarity-bar {
@@ -655,9 +663,9 @@
   right: 0;
   bottom: 0;
   z-index: 4;
-  height: 22px;
-  background: rgba(38, 20, 10, 0.90);
-  border-top: 1.5px solid rgba(255, 216, 110, 0.45);
+  height: 21px;
+  background: rgba(32, 16, 8, 0.92);
+  border-top: 1px solid rgba(255, 216, 110, 0.42);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -675,30 +683,30 @@
 
 .gs-pack-sparkle {
   position: absolute;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   pointer-events: none;
   z-index: 9;
   background: #fff4b2;
   clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
-  filter: drop-shadow(0 0 6px #ffcf40);
+  will-change: transform, opacity;
   animation: gs-sparkle-twinkle 2.2s ease-in-out infinite;
 }
 
-.gs-pack-sparkle.s1 { top: -8px; right: -8px; animation-delay: 0s; }
-.gs-pack-sparkle.s2 { bottom: 26px; left: -10px; width: 13px; height: 13px; animation-delay: 0.7s; }
-.gs-pack-sparkle.s3 { top: 58px; right: -12px; width: 11px; height: 11px; animation-delay: 1.3s; }
+.gs-pack-sparkle.s1 { top: -8px; left: -8px; animation-delay: 0s; }
+.gs-pack-sparkle.s2 { bottom: 26px; left: -10px; width: 12px; height: 12px; animation-delay: 0.7s; }
+.gs-pack-sparkle.s3 { top: 56px; right: -11px; width: 10px; height: 10px; animation-delay: 1.3s; }
 
 @keyframes gs-sparkle-twinkle {
-  0%, 100% { transform: scale(0.55) rotate(0deg); opacity: 0.35; }
-  50%      { transform: scale(1.15) rotate(45deg); opacity: 1; }
+  0%, 100% { transform: scale3d(0.55, 0.55, 1) rotate(0deg); opacity: 0.35; }
+  50%      { transform: scale3d(1.12, 1.12, 1) rotate(45deg); opacity: 1; }
 }
 
 .gs-pack-shadow {
-  width: 170px;
-  height: 22px;
+  width: 168px;
+  height: 20px;
   border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(59, 33, 22, 0.28) 0%, transparent 72%);
+  background: radial-gradient(ellipse, rgba(59, 33, 22, 0.24) 0%, transparent 72%);
   margin-top: -6px;
   pointer-events: none;
 }
@@ -714,7 +722,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   max-width: 520px;
 }
@@ -729,12 +737,12 @@
   gap: 10px;
   padding: 5px 14px;
   border-radius: 999px;
-  background: rgba(255, 250, 238, 0.92);
-  border: 2px solid rgba(124, 71, 27, 0.38);
+  background: #fffaee;
+  border: 2px solid rgba(124, 71, 27, 0.42);
   color: var(--gs-sepia);
   font-size: 12.5px;
   font-weight: 800;
-  box-shadow: 0 3px 10px rgba(59, 33, 22, 0.12);
+  box-shadow: 0 2px 8px rgba(59, 33, 22, 0.14);
 }
 
 .gs-dots {
@@ -749,7 +757,7 @@
   border-radius: 50%;
   background: #d8c6a6;
   border: 1px solid #967358;
-  transition: transform 0.22s ease, background 0.22s ease;
+  transition: transform 0.2s ease, background-color 0.2s ease;
 }
 
 .gs-dot.done {
@@ -760,17 +768,17 @@
 .gs-dot.current {
   background: #f5b82e;
   border-color: #7c471b;
-  transform: scale(1.3);
+  transform: scale(1.28);
 }
 
 .gs-card-viewport {
   position: relative;
-  width: 320px;
-  height: 452px;
+  width: 332px;
+  height: 468px;
   display: flex;
   align-items: center;
   justify-content: center;
-  perspective: 1400px;
+  perspective: 1200px;
 }
 
 /* Physical Remaining Card Stack Behind Active Card */
@@ -785,17 +793,18 @@
 
 .gs-stack-card {
   position: absolute;
-  width: 288px;
-  height: 424px;
-  border-radius: 14px;
+  width: 300px;
+  height: 444px;
+  border-radius: 15px;
   border: 2.5px solid #4a2614;
   background: #3d2214;
   overflow: hidden;
-  box-shadow: 0 6px 14px rgba(34, 18, 8, 0.24);
+  will-change: transform, opacity;
+  box-shadow: 0 6px 12px rgba(34, 18, 8, 0.22);
   transform:
-    translate3d(calc(var(--stack-i, 1) * 7px), calc(var(--stack-i, 1) * 5px), calc(var(--stack-i, 1) * -18px))
-    rotate(calc(var(--stack-i, 1) * 2.1deg));
-  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+    translate3d(calc(var(--stack-i, 1) * 7px), calc(var(--stack-i, 1) * 5px), calc(var(--stack-i, 1) * -16px))
+    rotate(calc(var(--stack-i, 1) * 2deg));
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
 }
 
 .gs-stack-card img {
@@ -809,73 +818,80 @@
 .gs-card-flip-wrap {
   position: relative;
   z-index: 5;
-  width: 300px;
-  height: 440px;
+  width: 312px;
+  height: 458px;
   transform-style: preserve-3d;
-  transition: transform 0.56s cubic-bezier(0.22, 1.15, 0.36, 1), opacity 0.25s ease;
+  will-change: transform, opacity;
+  transition: transform 0.52s cubic-bezier(0.22, 1.12, 0.36, 1), opacity 0.22s ease;
 }
 
 .gs-card-flip-wrap.is-entering {
-  transform: translateY(36px) scale(0.84) rotateY(180deg);
+  transform: translate3d(0, 34px, 0) scale3d(0.85, 0.85, 1) rotateY(180deg);
   opacity: 0;
 }
 
 .gs-card-flip-wrap.is-back {
-  transform: translateY(0) scale(0.96) rotateY(180deg);
+  transform: translate3d(0, 0, 0) scale3d(0.96, 0.96, 1) rotateY(180deg);
   opacity: 1;
 }
 
 .gs-card-flip-wrap.is-revealed {
-  transform: translateY(0) scale(1) rotateY(0deg);
+  transform: translate3d(0, 0, 0) scale3d(1, 1, 1) rotateY(0deg);
   opacity: 1;
 }
 
 .gs-card-flip-wrap.is-exiting {
-  transform: translateX(-240px) translateY(-18px) rotate(-12deg) scale(0.86);
+  transform: translate3d(-230px, -16px, 0) rotate(-11deg) scale3d(0.88, 0.88, 1);
   opacity: 0;
-  transition: transform 0.24s ease-in, opacity 0.22s ease-in;
+  transition: transform 0.22s ease-in, opacity 0.2s ease-in;
 }
 
 /* ==========================================================================
- * 6. Museum-Grade Tactile Linen Collector Card (.gc-card)
- *    3-layer cardstock edge thickness + woven linen + 3D tilt + holo glare
+ * 6. Museum-Grade TCG Illustration-Rare Collector Card (.gc-card)
+ *    Double-bevel metallic filigree frame, corner diamonds, tall 148px biome
+ *    postcard, centered editorial SVG radar (NO yellow button soup!), 60 FPS GPU!
  * ========================================================================== */
 
 .gc-card {
   position: relative;
-  width: 300px;
-  height: 440px;
-  border-radius: 14px;
+  width: 312px;
+  height: 458px;
+  border-radius: 15px;
   transform-style: preserve-3d;
+  will-change: transform;
   transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  transition: transform 0.14s ease-out;
-  box-shadow: 0 18px 36px rgba(42, 22, 10, 0.30);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* 3-Layer Physical Cardstock Thickness Edges */
+.gc-card.is-tilting {
+  transition: none;
+}
+
+/* Clean GPU-composited physical cardstock thickness layers */
 .gc-edge {
   position: absolute;
   inset: 0;
-  border-radius: 14px;
-  background: #c9b594;
-  border: 1.5px solid #7d5b3b;
+  border-radius: 15px;
+  background: #c8b28e;
+  border: 1px solid #7d5b3b;
   transform: translateZ(var(--z, -1px));
   pointer-events: none;
 }
 
+.gc-card.rarity-R   .gc-edge { background: #8cb2c4; border-color: #3d6d82; }
+.gc-card.rarity-SR  .gc-edge { background: #9c82c9; border-color: #553b82; }
 .gc-card.rarity-SSR .gc-edge { background: #d6a43e; border-color: #8c5c12; }
-.gc-card.rarity-UR  .gc-edge { background: #e8b83c; border-color: #964e0e; }
+.gc-card.rarity-UR  .gc-edge { background: #e8b83c; border-color: #6b3b0a; }
 
 .gc-card-face {
   position: absolute;
   inset: 0;
-  border-radius: 14px;
+  border-radius: 15px;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   overflow: hidden;
 }
 
-/* Back Face */
 .gc-card-back {
   transform: rotateY(180deg);
   border: 3px solid #4a2614;
@@ -890,106 +906,183 @@
   display: block;
 }
 
-/* Front Face: Woven Linen Cardstock Paper */
+/* Front Face: Double-Bevel Editorial Collector Cardstock */
 .gc-card-front {
   display: flex;
   flex-direction: column;
-  padding: 10px 11px 9px;
+  padding: 10px 12px 9px;
   background-color: var(--gs-linen);
-  background-image:
-    repeating-linear-gradient(0deg, rgba(120, 84, 48, 0.03) 0 1px, transparent 1px 4px),
-    repeating-linear-gradient(90deg, rgba(120, 84, 48, 0.03) 0 1px, transparent 1px 4px),
-    linear-gradient(180deg, #fffbf2 0%, #f7eedc 100%);
-  border: 3px solid var(--card-border, #9e8d74);
+  background-image: linear-gradient(180deg, #fffdf6 0%, #f5ebd7 100%);
+  border: 3.5px solid var(--card-border, #9a856b);
   box-shadow:
-    inset 0 0 0 2px rgba(255, 252, 240, 0.85),
-    inset 0 0 18px rgba(140, 96, 52, 0.12);
+    0 12px 22px rgba(42, 22, 10, 0.28),
+    inset 0 0 0 2px var(--card-inner-rim, rgba(255, 250, 236, 0.92)),
+    inset 0 0 0 4px var(--card-filigree, rgba(164, 126, 82, 0.28));
 }
 
-/* Rarity Frame Personalities */
-.gc-card.rarity-N   { --card-border: #9a8f7e; --rarity-color: #7c858e; --rarity-glow: rgba(140, 148, 158, 0.32); }
-.gc-card.rarity-R   { --card-border: #4ea867; --rarity-color: #388e52; --rarity-glow: rgba(78, 168, 103, 0.42); }
-.gc-card.rarity-SR  { --card-border: #4c86e8; --rarity-color: #356ec9; --rarity-glow: rgba(76, 134, 232, 0.52); }
-.gc-card.rarity-SSR { --card-border: #b366e8; --rarity-color: #8e3ec9; --rarity-glow: rgba(178, 102, 232, 0.62); }
-.gc-card.rarity-UR  { --card-border: #f0b224; --rarity-color: #c97b0c; --rarity-glow: rgba(245, 184, 46, 0.78); }
+/* Refined Corner Filigree Diamond Ornaments */
+.gc-card-front::before,
+.gc-card-front::after {
+  content: '◆';
+  position: absolute;
+  top: 2px;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--card-border, #9a856b);
+  pointer-events: none;
+  z-index: 10;
+  opacity: 0.78;
+}
+
+.gc-card-front::before { left: 5px; }
+.gc-card-front::after  { right: 5px; }
+
+/* Rarity Frame Personalities (N Oak / R Silver-Azure / SR Amethyst-Gold / SSR Imperial Gold / UR Starlight Obsidian-Gold) */
+.gc-card.rarity-N {
+  --card-border: #9c866a;
+  --card-inner-rim: #fffaf0;
+  --card-filigree: rgba(156, 134, 106, 0.30);
+  --rarity-color: #7c756b;
+  --rarity-glow: rgba(156, 134, 106, 0.30);
+}
+
+.gc-card.rarity-R {
+  --card-border: #4d8fb0;
+  --card-inner-rim: #eef8fc;
+  --card-filigree: rgba(77, 143, 176, 0.36);
+  --rarity-color: #2f7a9e;
+  --rarity-glow: rgba(77, 143, 176, 0.36);
+}
+
+.gc-card.rarity-SR {
+  --card-border: #7a52c7;
+  --card-inner-rim: #f7f0ff;
+  --card-filigree: rgba(212, 166, 72, 0.45);
+  --rarity-color: #6b3eb8;
+  --rarity-glow: rgba(122, 82, 199, 0.42);
+}
+
+.gc-card.rarity-SSR {
+  --card-border: #d4921c;
+  --card-inner-rim: #fff8d6;
+  --card-filigree: rgba(212, 146, 28, 0.55);
+  --rarity-color: #b56f08;
+  --rarity-glow: rgba(235, 176, 46, 0.46);
+}
 
 .gc-card.rarity-SSR .gc-card-front {
+  background-image: linear-gradient(175deg, #fffdf2 0%, #faebc6 100%);
   box-shadow:
-    inset 0 0 0 2px #f6e1ff,
-    0 0 26px rgba(168, 92, 224, 0.48);
+    0 12px 24px rgba(140, 84, 10, 0.36),
+    inset 0 0 0 2px #fff8d4,
+    inset 0 0 0 4px rgba(212, 146, 28, 0.52);
+}
+
+.gc-card.rarity-UR {
+  --card-border: #f2bd35;
+  --card-inner-rim: #ffe89e;
+  --card-filigree: rgba(242, 189, 53, 0.58);
+  --rarity-color: #f5c342;
+  --rarity-glow: rgba(245, 195, 66, 0.50);
 }
 
 .gc-card.rarity-UR .gc-card-front {
-  background-image:
-    repeating-linear-gradient(0deg, rgba(190, 135, 35, 0.04) 0 1px, transparent 1px 4px),
-    repeating-linear-gradient(90deg, rgba(190, 135, 35, 0.04) 0 1px, transparent 1px 4px),
-    linear-gradient(160deg, #fffdf0 0%, #fff0c4 52%, #fbe4b2 100%);
+  background-color: #1f1833;
+  background-image: linear-gradient(168deg, #271e40 0%, #1c152e 55%, #2a1d3d 100%);
+  color: #fff6e0;
   box-shadow:
-    inset 0 0 0 2px #fff7b8,
-    0 0 34px rgba(245, 184, 46, 0.72);
+    0 14px 26px rgba(242, 189, 53, 0.34),
+    inset 0 0 0 2px #ffe48a,
+    inset 0 0 0 4px rgba(242, 189, 53, 0.44);
 }
 
-/* Mouse-Driven Holographic Glare Overlay */
+.gc-card.rarity-UR .gc-name         { color: #fff8e2; }
+.gc-card.rarity-UR .gc-subtitle     { color: #d9c8f0; }
+.gc-card.rarity-UR .gc-station-tag  { background: rgba(255, 224, 130, 0.16); color: #ffe48a; }
+.gc-card.rarity-UR .gc-score-box    { background: rgba(255, 224, 130, 0.14); border-color: rgba(242, 189, 53, 0.45); }
+.gc-card.rarity-UR .gc-score-label  { color: #d2c1e6; }
+.gc-card.rarity-UR .gc-quote        { background: rgba(255, 244, 212, 0.08); color: #f2e4c9; border-left-color: #f2bd35; }
+.gc-card.rarity-UR .gc-radar-grid,
+.gc-card.rarity-UR .gc-radar-axis   { stroke: rgba(255, 224, 148, 0.25); }
+.gc-card.rarity-UR .gc-radar-label  { fill: #f5e6c8; }
+.gc-card.rarity-UR .gc-trait-chip   { background: rgba(255, 248, 224, 0.10); border-color: rgba(242, 189, 53, 0.44); }
+.gc-card.rarity-UR .gc-trait-desc   { color: #e6d7b8; }
+.gc-card.rarity-UR .gc-footer       { border-top-color: rgba(242, 189, 53, 0.30); }
+.gc-card.rarity-UR .gc-stars .star-empty { color: #5c4e75; }
+
+/* Pure GPU-Translated Holographic Sheen Layer (ZERO per-frame gradient repaint!) */
 .gc-holo-glare {
   position: absolute;
-  inset: 0;
-  border-radius: 11px;
+  inset: -45%;
   pointer-events: none;
   z-index: 12;
-  opacity: 0.48;
-  mix-blend-mode: soft-light;
-  background: radial-gradient(
-    circle at var(--mx, 50%) var(--my, 35%),
-    rgba(255, 255, 255, 0.78) 0%,
-    rgba(255, 240, 190, 0.25) 32%,
-    transparent 64%
+  will-change: transform, opacity;
+  opacity: 0.34;
+  background: linear-gradient(
+    122deg,
+    transparent 34%,
+    rgba(255, 252, 234, 0.42) 48%,
+    rgba(255, 255, 255, 0.65) 51%,
+    rgba(255, 238, 178, 0.28) 56%,
+    transparent 68%
   );
+  transform: translate3d(calc(var(--mx, 50%) - 50%), calc(var(--my, 50%) - 50%), 0);
 }
 
 .gc-card.rarity-SR .gc-holo-glare {
-  opacity: 0.62;
-  background:
-    radial-gradient(circle at var(--mx, 50%) var(--my, 35%), rgba(220, 238, 255, 0.85) 0%, rgba(120, 175, 255, 0.28) 34%, transparent 65%);
+  opacity: 0.44;
+  background: linear-gradient(
+    122deg,
+    transparent 32%,
+    rgba(196, 172, 255, 0.35) 46%,
+    rgba(255, 255, 255, 0.62) 51%,
+    rgba(160, 206, 255, 0.32) 56%,
+    transparent 68%
+  );
 }
 
 .gc-card.rarity-SSR .gc-holo-glare {
-  opacity: 0.72;
-  mix-blend-mode: color-dodge;
-  background:
-    radial-gradient(circle at var(--mx, 50%) var(--my, 35%), rgba(255, 240, 180, 0.75) 0%, rgba(188, 118, 255, 0.34) 35%, transparent 68%);
+  opacity: 0.50;
+  background: linear-gradient(
+    122deg,
+    transparent 30%,
+    rgba(255, 214, 96, 0.38) 46%,
+    rgba(255, 252, 224, 0.68) 51%,
+    rgba(255, 186, 66, 0.32) 57%,
+    transparent 70%
+  );
 }
 
 .gc-card.rarity-UR .gc-holo-glare {
-  opacity: 0.82;
-  mix-blend-mode: color-dodge;
-  background:
-    radial-gradient(circle at var(--mx, 50%) var(--my, 35%), rgba(255, 255, 230, 0.82) 0%, transparent 48%),
-    linear-gradient(
-      calc(115deg + var(--ry, 0deg) * 3),
-      rgba(255, 110, 155, 0.22),
-      rgba(255, 224, 96, 0.30),
-      rgba(102, 232, 188, 0.24),
-      rgba(125, 175, 255, 0.26),
-      rgba(210, 125, 255, 0.24)
-    );
+  opacity: 0.46;
+  background: linear-gradient(
+    122deg,
+    transparent 26%,
+    rgba(255, 130, 176, 0.30) 40%,
+    rgba(255, 232, 112, 0.48) 48%,
+    rgba(128, 240, 212, 0.36) 54%,
+    rgba(176, 148, 255, 0.32) 61%,
+    transparent 74%
+  );
 }
 
-/* --- Top Miniature Stardew Biome Postcard --- */
+/* --- Hero Full-Bleed Painterly Biome Postcard (146px height!) --- */
 .gc-scene-box {
   position: relative;
   width: 100%;
-  height: 130px;
-  border-radius: 9px;
-  overflow: hidden;
-  border: 2px solid #6b432c;
-  background: #9ecce0;
+  height: 146px;
+  border-radius: 10px;
+  overflow: visible;
+  border: 2px solid #5c3318;
+  background: #87b57e;
   flex-shrink: 0;
-  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.18);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.16);
 }
 
 .gc-scene-img {
   width: 100%;
   height: 100%;
+  border-radius: 8px;
   object-fit: cover;
   image-rendering: pixelated;
   display: block;
@@ -999,63 +1092,66 @@
   position: absolute;
   top: 6px;
   left: 6px;
-  z-index: 3;
+  z-index: 4;
   padding: 2px 7px;
   border-radius: 5px;
-  background: rgba(44, 24, 14, 0.78);
-  color: #f7e6c4;
-  font-size: 10px;
+  background: rgba(38, 21, 12, 0.84);
+  border: 1px solid rgba(255, 230, 172, 0.45);
+  color: #f9ecd0;
+  font-size: 9.5px;
   font-weight: 800;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.7px;
   font-variant-numeric: tabular-nums;
 }
 
+/* Sleek Tilted Wax-Seal Ribbon at TOP-RIGHT (never obscures character sprite!) */
 .gc-badge-new,
 .gc-badge-starup {
   position: absolute;
-  bottom: 6px;
-  left: 6px;
-  z-index: 4;
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-size: 10.5px;
+  top: 7px;
+  right: 7px;
+  z-index: 5;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 10px;
   font-weight: 900;
   letter-spacing: 0.4px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.34);
+  box-shadow: 0 2px 6px rgba(34, 16, 6, 0.34);
+  transform: rotate(-3deg);
 }
 
 .gc-badge-new {
-  background: linear-gradient(180deg, #ff7a59, #d93f32);
+  background: linear-gradient(180deg, #ff7052, #c93228);
   color: #fff8ea;
-  border: 1.5px solid #ffe08a;
+  border: 1.5px solid #ffe49c;
 }
 
 .gc-badge-starup {
-  background: linear-gradient(180deg, #ffe26a, #e09518);
-  color: #3b1c0a;
-  border: 1.5px solid #fff8cc;
+  background: linear-gradient(180deg, #ffe56e, #d98d12);
+  color: #381908;
+  border: 1.5px solid #fffbe0;
 }
 
 .gc-stamp-bounce {
-  animation: gs-stamp-in 0.42s cubic-bezier(0.22, 1.45, 0.36, 1) forwards;
+  animation: gs-stamp-in 0.38s cubic-bezier(0.22, 1.4, 0.36, 1) forwards;
 }
 
 @keyframes gs-stamp-in {
-  0%   { opacity: 0; transform: scale(2.2) rotate(-14deg); }
-  70%  { opacity: 1; transform: scale(0.92) rotate(3deg); }
-  100% { opacity: 1; transform: scale(1) rotate(-2deg); }
+  0%   { opacity: 0; transform: scale3d(2, 2, 1) rotate(-14deg); }
+  70%  { opacity: 1; transform: scale3d(0.94, 0.94, 1) rotate(2deg); }
+  100% { opacity: 1; transform: scale3d(1, 1, 1) rotate(-3deg); }
 }
 
 .gc-fav-btn {
   position: absolute;
-  top: 5px;
-  right: 6px;
-  z-index: 5;
+  bottom: 6px;
+  left: 6px;
+  z-index: 6;
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  border: 1.5px solid rgba(255, 248, 232, 0.75);
-  background: rgba(44, 24, 14, 0.62);
+  border: 1.5px solid rgba(255, 248, 232, 0.85);
+  background: rgba(38, 21, 12, 0.78);
   color: #fff3dc;
   font-size: 14px;
   line-height: 1;
@@ -1063,39 +1159,39 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: transform 0.16s ease, background 0.16s ease, color 0.16s ease;
+  transition: transform 0.14s ease, background-color 0.14s ease;
 }
 
 .gc-fav-btn:hover {
   transform: scale(1.12);
-  background: rgba(44, 24, 14, 0.85);
 }
 
 .gc-fav-btn.is-fav {
-  background: rgba(255, 245, 246, 0.94);
+  background: #fff5f6;
   border-color: #d93f56;
   color: #e03650;
-  animation: gs-heart-pop 0.3s cubic-bezier(0.22, 1.5, 0.36, 1);
+  animation: gs-heart-pop 0.28s cubic-bezier(0.22, 1.45, 0.36, 1);
 }
 
 @keyframes gs-heart-pop {
-  0%   { transform: scale(0.7); }
-  60%  { transform: scale(1.28); }
-  100% { transform: scale(1); }
+  0%   { transform: scale3d(0.7, 0.7, 1); }
+  60%  { transform: scale3d(1.25, 1.25, 1); }
+  100% { transform: scale3d(1, 1, 1); }
 }
 
+/* Gold-Rimmed Circular Painted Portrait Cameo Overlapping Lower-Right Corner */
 .gc-portrait-medallion {
   position: absolute;
-  right: 7px;
-  bottom: 6px;
-  z-index: 4;
-  width: 48px;
-  height: 48px;
+  right: 6px;
+  bottom: -14px;
+  z-index: 6;
+  width: 54px;
+  height: 54px;
   border-radius: 50%;
-  border: 2.5px solid var(--card-border, #c9a66b);
-  background: #f7ebd2;
+  border: 2.5px solid var(--card-border, #c9a058);
+  background: #f9eed8;
   overflow: hidden;
-  box-shadow: 0 3px 8px rgba(34, 18, 8, 0.42);
+  box-shadow: 0 3px 8px rgba(34, 18, 8, 0.38), inset 0 0 0 1.5px rgba(255, 250, 236, 0.85);
 }
 
 .gc-portrait-medallion img {
@@ -1107,13 +1203,14 @@
   display: block;
 }
 
-/* --- Identity Header (Rarity Pill + Name + Stars + Score) --- */
+/* --- Editorial Identity Header (Rarity Pill + Serif Name + Gleaming Stars + Score) --- */
 .gc-header {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 6px;
-  margin-top: 7px;
+  gap: 8px;
+  margin-top: 8px;
+  padding-right: 58px; /* Clean clearance for overlapping portrait cameo */
 }
 
 .gc-header-left {
@@ -1126,22 +1223,28 @@
 .gc-name-row {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 
 .gc-rarity-pill {
-  padding: 1px 6px;
+  padding: 1.5px 6.5px;
   border-radius: 5px;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 900;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.5px;
   color: #ffffff;
   background: var(--rarity-color, #7c858e);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  flex-shrink: 0;
+}
+
+.gc-card.rarity-UR .gc-rarity-pill {
+  background: linear-gradient(180deg, #ffe57a, #d99116);
+  color: #2b1406;
 }
 
 .gc-name {
-  font-size: 16.5px;
+  font-family: 'Songti SC', 'Noto Serif SC', 'STSong', Georgia, serif;
+  font-size: 17.5px;
   font-weight: 900;
   color: var(--gs-sepia);
   line-height: 1.1;
@@ -1150,42 +1253,50 @@
   text-overflow: ellipsis;
 }
 
+/* High-Contrast Gleaming Gold Stars */
 .gc-stars {
   display: inline-flex;
   align-items: center;
-  gap: 1px;
-  font-size: 12px;
-  color: #e6a21e;
+  gap: 2px;
+  font-size: 13px;
+  color: #f5a623;
+  text-shadow:
+    -1px -1px 0 #5c3310,
+     1px -1px 0 #5c3310,
+    -1px  1px 0 #5c3310,
+     1px  1px 0 #5c3310;
   letter-spacing: 1px;
 }
 
 .gc-stars .star-empty {
-  color: #c9ba9e;
+  color: #cbbba0;
+  text-shadow: none;
 }
 
 .gc-stars .star-new {
-  color: #ffcf2e;
-  text-shadow: 0 0 8px rgba(255, 196, 20, 0.85);
-  animation: gs-star-pop 0.5s cubic-bezier(0.22, 1.5, 0.36, 1);
+  color: #ffde4a;
+  animation: gs-star-pop 0.46s cubic-bezier(0.22, 1.45, 0.36, 1);
 }
 
 @keyframes gs-star-pop {
-  0%   { transform: scale(0.2) rotate(-40deg); opacity: 0; }
-  70%  { transform: scale(1.45) rotate(12deg); opacity: 1; }
-  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  0%   { transform: scale3d(0.25, 0.25, 1) rotate(-36deg); opacity: 0; }
+  70%  { transform: scale3d(1.4, 1.4, 1) rotate(10deg); opacity: 1; }
+  100% { transform: scale3d(1, 1, 1) rotate(0deg); opacity: 1; }
 }
 
 .gc-score-box {
-  text-align: right;
-  flex-shrink: 0;
+  position: absolute;
+  right: 12px;
+  top: 174px;
+  text-align: center;
   padding: 2px 7px;
-  border-radius: 8px;
-  background: rgba(140, 82, 40, 0.09);
-  border: 1px solid rgba(140, 82, 40, 0.2);
+  border-radius: 7px;
+  background: rgba(140, 82, 40, 0.08);
+  border: 1px solid rgba(140, 82, 40, 0.22);
 }
 
 .gc-score-num {
-  font-size: 18px;
+  font-size: 15.5px;
   font-weight: 900;
   line-height: 1.05;
   color: var(--rarity-color, #6b432c);
@@ -1193,12 +1304,12 @@
 }
 
 .gc-score-label {
-  font-size: 9px;
+  font-size: 8.5px;
   font-weight: 700;
   color: var(--gs-sepia-soft);
 }
 
-/* --- Subtitle & Left-Bordered Soul Quote --- */
+/* --- Subtitle & Airy Italic Soul Quote --- */
 .gc-subtitle {
   display: flex;
   align-items: center;
@@ -1214,47 +1325,50 @@
   border-radius: 4px;
   background: rgba(140, 82, 40, 0.12);
   color: #5c3318;
-  font-size: 10.5px;
+  font-size: 10px;
 }
 
 .gc-quote {
-  margin: 5px 0 6px;
+  margin: 5px 0 4px;
   padding: 4px 8px;
-  border-left: 3px solid var(--card-border, #b8986a);
-  background: rgba(235, 221, 195, 0.45);
+  border-left: 2.5px solid var(--card-border, #b8986a);
+  background: rgba(232, 218, 192, 0.42);
   border-radius: 0 6px 6px 0;
-  font-size: 11px;
-  line-height: 1.35;
+  font-size: 10.5px;
+  line-height: 1.32;
   color: #5a3822;
   font-style: italic;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* --- Interactive 5-Axis SVG Radar Chart + Trait Panel --- */
-.gc-body-split {
-  display: grid;
-  grid-template-columns: 132px 1fr;
-  gap: 8px;
+/* --- Editorial Centered 5-Axis SVG Radar + Sleek Full-Width Trait Banner --- */
+/* Supports BOTH new .gc-radar-section AND backwards-compatible .gc-body-split! */
+.gc-body-split,
+.gc-radar-section {
+  display: flex;
+  flex-direction: column;
   align-items: center;
+  gap: 4px;
   flex: 1 1 auto;
   min-height: 0;
+  width: 100%;
 }
 
 .gc-radar-wrap {
   position: relative;
-  width: 132px;
-  height: 122px;
+  width: 100%;
+  height: 132px;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .gc-radar-svg {
-  width: 128px;
-  height: 120px;
+  width: 248px;
+  height: 132px;
   overflow: visible;
 }
 
@@ -1270,14 +1384,15 @@
 }
 
 .gc-radar-poly {
-  fill: var(--rarity-glow, rgba(230, 168, 37, 0.35));
+  fill: var(--rarity-glow, rgba(230, 168, 37, 0.34));
   stroke: var(--rarity-color, #c97b0c);
   stroke-width: 2;
   stroke-linejoin: round;
   transform-box: fill-box;
   transform-origin: center center;
+  will-change: transform, opacity;
   transform: scale(1);
-  transition: transform 0.56s cubic-bezier(0.22, 1.28, 0.36, 1), opacity 0.35s ease;
+  transition: transform 0.52s cubic-bezier(0.22, 1.24, 0.36, 1), opacity 0.3s ease;
 }
 
 .gc-radar-poly.is-collapsed {
@@ -1288,16 +1403,22 @@
 .gc-radar-dot {
   fill: var(--rarity-color, #c97b0c);
   stroke: #fffaf0;
-  stroke-width: 1.2;
+  stroke-width: 1.4;
   cursor: pointer;
 }
 
 .gc-radar-label {
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 800;
-  fill: var(--gs-sepia-mid);
+  fill: var(--gs-sepia);
   cursor: pointer;
-  transition: fill 0.14s ease;
+}
+
+.gc-radar-val {
+  font-size: 9.5px;
+  font-weight: 900;
+  fill: var(--rarity-color, #8c5228);
+  font-variant-numeric: tabular-nums;
 }
 
 .gc-radar-label:hover {
@@ -1305,40 +1426,45 @@
 }
 
 .gc-stat-tag {
-  font-size: 7.5px;
+  font-size: 8px;
   font-weight: 900;
 }
 
-.gc-stat-tag.ur  { fill: #c97b0c; }
-.gc-stat-tag.ssr { fill: #8e3ec9; }
+.gc-stat-tag.ur  { fill: #e59c12; }
+.gc-stat-tag.ssr { fill: #9c42db; }
 .gc-stat-tag.sr  { fill: #356ec9; }
 
 .gc-trait-panel {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 3px;
+  width: 100%;
   min-width: 0;
+}
+
+/* Hide redundant yellow mini-stat soup if any legacy markup renders it */
+.gc-mini-stats {
+  display: none;
 }
 
 .gc-trait-chip {
   width: 100%;
   text-align: left;
-  padding: 5px 8px;
+  padding: 5px 9px;
   border-radius: 8px;
   border: 1.5px solid rgba(140, 82, 40, 0.28);
-  background: rgba(255, 251, 242, 0.92);
+  background: rgba(255, 252, 244, 0.94);
   cursor: pointer;
-  transition: transform 0.14s ease, border-color 0.16s ease, background 0.16s ease;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
 .gc-trait-chip:hover {
-  transform: translateY(-1px);
   border-color: var(--rarity-color, #c97b0c);
   background: #fffdf6;
 }
 
 .gc-trait-name {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 900;
   color: var(--rarity-color, #7c471b);
   display: flex;
@@ -1348,51 +1474,23 @@
 }
 
 .gc-trait-desc {
-  margin-top: 2px;
+  margin-top: 1px;
   font-size: 10px;
-  line-height: 1.3;
+  line-height: 1.28;
   color: var(--gs-sepia-mid);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  white-space: nowrap;
   overflow: hidden;
-}
-
-.gc-mini-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-}
-
-.gc-mini-stat-btn {
-  padding: 2px 5px;
-  border-radius: 5px;
-  border: 1px solid rgba(140, 82, 40, 0.24);
-  background: rgba(244, 232, 208, 0.78);
-  color: var(--gs-sepia);
-  font-size: 9.5px;
-  font-weight: 800;
-  cursor: pointer;
-  transition: background 0.14s ease;
-}
-
-.gc-mini-stat-btn:hover {
-  background: #ffe9b3;
-}
-
-.gc-mini-stat-btn.is-standout {
-  background: linear-gradient(180deg, #fff0ba, #f2cc68);
-  border-color: #b87c1e;
-  color: #4a240e;
+  text-overflow: ellipsis;
 }
 
 .gc-dup-note {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 800;
   color: #9c5a12;
-  background: rgba(255, 224, 118, 0.35);
+  background: rgba(255, 224, 118, 0.34);
   border-radius: 5px;
-  padding: 2px 6px;
+  padding: 2px 7px;
+  text-align: center;
 }
 
 /* --- Card Footer Quick Dispatch --- */
@@ -1401,9 +1499,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  margin-top: 5px;
+  margin-top: auto;
   padding-top: 5px;
-  border-top: 1px dashed rgba(140, 82, 40, 0.26);
+  border-top: 1px dashed rgba(140, 82, 40, 0.24);
 }
 
 .gc-dispatch-btn {
@@ -1416,47 +1514,44 @@
   font-size: 11.5px;
   font-weight: 800;
   cursor: pointer;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
   box-shadow: 0 2px 0 #356928;
-  transition: transform 0.12s ease, filter 0.15s ease;
+  transition: transform 0.12s ease;
 }
 
 .gc-dispatch-btn:hover {
-  filter: brightness(1.06);
   transform: translateY(-1px);
 }
 
 .gc-dispatch-btn.is-dispatched {
   background: linear-gradient(180deg, #e8d8ba, #d4be96);
   color: #5c3a20;
-  text-shadow: none;
   box-shadow: none;
   border-color: #9e7d58;
 }
 
-/* --- Frosted-Glass Interactive Stat / Trait Detail Popover --- */
+/* --- Warm Opaque Parchment Detail Popover (ZERO blur!) --- */
 .gc-popover {
   position: absolute;
   left: 12px;
   right: 12px;
-  bottom: 46px;
+  bottom: 44px;
   z-index: 25;
   padding: 10px 12px;
   border-radius: 10px;
-  background: rgba(255, 250, 238, 0.94);
-  backdrop-filter: blur(10px);
+  background: rgba(252, 246, 232, 0.98);
   border: 2px solid #8c5228;
-  box-shadow: 0 10px 26px rgba(42, 22, 10, 0.34);
+  box-shadow: 0 8px 18px rgba(42, 22, 10, 0.32);
   color: var(--gs-sepia);
   opacity: 0;
-  transform: translateY(8px) scale(0.96);
+  transform: translate3d(0, 8px, 0) scale3d(0.96, 0.96, 1);
   pointer-events: none;
-  transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.22, 1.2, 0.36, 1);
+  will-change: transform, opacity;
+  transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.22, 1.2, 0.36, 1);
 }
 
 .gc-popover.is-open {
   opacity: 1;
-  transform: translateY(0) scale(1);
+  transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
   pointer-events: auto;
 }
 
@@ -1492,18 +1587,18 @@
 .gs-bottom-bar {
   position: relative;
   z-index: 20;
-  padding: 10px 16px 14px;
+  padding: 8px 16px 12px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  background: linear-gradient(180deg, rgba(246, 239, 224, 0) 0%, rgba(246, 239, 224, 0.92) 32%);
+  background: linear-gradient(180deg, rgba(245, 238, 221, 0) 0%, rgba(245, 238, 221, 0.94) 32%);
 }
 
 .gs-overlay.spotlight-SR .gs-bottom-bar,
 .gs-overlay.spotlight-SSR .gs-bottom-bar,
 .gs-overlay.spotlight-UR .gs-bottom-bar {
-  background: linear-gradient(180deg, rgba(20, 12, 8, 0) 0%, rgba(20, 12, 8, 0.72) 45%);
+  background: linear-gradient(180deg, rgba(20, 12, 8, 0) 0%, rgba(20, 12, 8, 0.78) 45%);
 }
 
 .gs-pack-tray {
@@ -1526,11 +1621,11 @@
   padding: 6px 11px;
   border-radius: 11px;
   border: 2px solid rgba(140, 82, 40, 0.30);
-  background: rgba(255, 251, 240, 0.92);
+  background: #fffbf2;
   color: var(--gs-sepia);
   cursor: pointer;
   text-align: left;
-  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  transition: transform 0.14s ease, border-color 0.14s ease;
 }
 
 .gs-pack-option:hover {
@@ -1541,7 +1636,7 @@
 .gs-pack-option.active {
   border-color: #c97b0c;
   background: linear-gradient(180deg, #fff8dc, #fae3a2);
-  box-shadow: 0 3px 0 #8c5228, 0 6px 16px rgba(180, 115, 25, 0.24);
+  box-shadow: 0 3px 0 #8c5228;
   transform: translateY(-2px);
 }
 
@@ -1583,8 +1678,9 @@
   justify-content: center;
   gap: 10px;
   opacity: 0;
-  transform: translateY(10px);
-  transition: opacity 0.28s ease, transform 0.3s cubic-bezier(0.22, 1.2, 0.36, 1);
+  transform: translate3d(0, 10px, 0);
+  will-change: transform, opacity;
+  transition: opacity 0.24s ease, transform 0.26s cubic-bezier(0.22, 1.2, 0.36, 1);
 }
 
 .gs-reveal-actions.is-active {
@@ -1593,7 +1689,7 @@
 
 .gs-reveal-actions.is-visible {
   opacity: 1;
-  transform: translateY(0);
+  transform: translate3d(0, 0, 0);
 }
 
 .gs-primary-btn {
@@ -1610,12 +1706,11 @@
   font-size: 14.5px;
   font-weight: 900;
   cursor: pointer;
-  box-shadow: 0 4px 0 #703b14, 0 8px 18px rgba(140, 82, 20, 0.28), inset 0 1.5px 0 rgba(255, 255, 255, 0.72);
-  transition: transform 0.12s ease, filter 0.14s ease;
+  box-shadow: 0 4px 0 #703b14, inset 0 1.5px 0 rgba(255, 255, 255, 0.72);
+  transition: transform 0.12s ease;
 }
 
 .gs-primary-btn:hover:not(:disabled) {
-  filter: brightness(1.05);
   transform: translateY(-2px);
 }
 
@@ -1627,7 +1722,6 @@
 .gs-primary-btn:disabled {
   opacity: 0.52;
   cursor: not-allowed;
-  filter: grayscale(0.4);
 }
 
 .gs-secondary-btn {
@@ -1637,13 +1731,13 @@
   padding: 9px 15px;
   border-radius: 999px;
   border: 2px solid #7c471b;
-  background: rgba(255, 249, 236, 0.94);
+  background: #fff9ec;
   color: #4a240e;
   font-size: 12.5px;
   font-weight: 800;
   cursor: pointer;
   box-shadow: 0 2px 0 rgba(92, 49, 20, 0.35);
-  transition: transform 0.12s ease, background 0.15s ease;
+  transition: transform 0.12s ease;
 }
 
 .gs-secondary-btn:hover {
@@ -1652,7 +1746,7 @@
 }
 
 /* ==========================================================================
- * 8. Codex Gallery View inside Altar + 3D Card Inspector Modal
+ * 8. Codex Gallery View & 3D Card Inspector Modal (ZERO blur!)
  * ========================================================================== */
 
 .gs-codex-view {
@@ -1692,7 +1786,7 @@
   padding: 4px 11px;
   border-radius: 999px;
   border: 1.5px solid rgba(140, 82, 40, 0.32);
-  background: rgba(255, 251, 242, 0.90);
+  background: #fffbf2;
   color: var(--gs-sepia-mid);
   font-size: 11.5px;
   font-weight: 800;
@@ -1726,12 +1820,11 @@
   border: 2px solid var(--card-border, #b0a28d);
   background: linear-gradient(180deg, #fffcf5, #f5ead4);
   cursor: pointer;
-  transition: transform 0.14s ease, box-shadow 0.16s ease;
+  transition: transform 0.14s ease;
 }
 
 .gs-codex-item:hover:not(.locked) {
   transform: translateY(-3px);
-  box-shadow: 0 8px 18px rgba(59, 33, 22, 0.18);
 }
 
 .gs-codex-item.locked {
@@ -1740,10 +1833,10 @@
   cursor: default;
 }
 
-.gs-codex-item.rarity-R   { --card-border: #4ea867; }
-.gs-codex-item.rarity-SR  { --card-border: #4c86e8; }
-.gs-codex-item.rarity-SSR { --card-border: #a85ce0; }
-.gs-codex-item.rarity-UR  { --card-border: #f0b224; background: linear-gradient(180deg, #fffdf0, #fce6ab); }
+.gs-codex-item.rarity-R   { --card-border: #4d8fb0; }
+.gs-codex-item.rarity-SR  { --card-border: #7a52c7; }
+.gs-codex-item.rarity-SSR { --card-border: #d4921c; }
+.gs-codex-item.rarity-UR  { --card-border: #f2bd35; background: linear-gradient(180deg, #fffdf0, #fce6ab); }
 
 .gs-codex-thumb {
   width: 60px;
@@ -1782,7 +1875,6 @@
   color: #e03650;
 }
 
-/* 3D Card Inspector Modal (usable from Codex OR Roster!) */
 .gs-inspector-backdrop {
   position: fixed;
   inset: 0;
@@ -1793,25 +1885,23 @@
   justify-content: center;
   gap: 14px;
   padding: 16px;
-  background: rgba(24, 15, 10, 0.78);
-  backdrop-filter: blur(6px);
-  perspective: 1400px;
+  background: rgba(24, 15, 10, 0.86);
+  perspective: 1200px;
 }
 
 .gs-inspector-backdrop.open {
   display: flex;
-  animation: gs-overlay-in 0.2s ease-out;
+  animation: gs-overlay-in 0.18s ease-out;
 }
 
 .gs-inspector-hint {
   font-size: 12px;
   font-weight: 700;
   color: #f7e6c4;
-  opacity: 0.85;
 }
 
 /* ==========================================================================
- * 9. Flying Reward Pills (Animate to Top Altar Stats on Return!)
+ * 9. Flying Reward Pills (Pure GPU transform + opacity!)
  * ========================================================================== */
 
 .gs-fly-pill {
@@ -1825,8 +1915,8 @@
   color: #3b1c0a;
   font-size: 11.5px;
   font-weight: 900;
-  box-shadow: 0 4px 14px rgba(230, 158, 32, 0.5);
-  animation: gs-fly-to-target 0.88s cubic-bezier(0.22, 0.9, 0.32, 1) forwards;
+  will-change: transform, opacity;
+  animation: gs-fly-to-target 0.82s cubic-bezier(0.22, 0.9, 0.32, 1) forwards;
 }
 
 .gs-fly-pill.tone-emerald {
@@ -1837,15 +1927,15 @@
 @keyframes gs-fly-to-target {
   0% {
     opacity: 0;
-    transform: translate(-50%, -50%) scale(0.7);
+    transform: translate3d(-50%, -50%, 0) scale3d(0.7, 0.7, 1);
   }
   18% {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1.08);
+    transform: translate3d(-50%, -50%, 0) scale3d(1.06, 1.06, 1);
   }
   100% {
     opacity: 0;
-    transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, -220px))) scale(0.75);
+    transform: translate3d(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, -220px)), 0) scale3d(0.75, 0.75, 1);
   }
 }
 
@@ -1865,24 +1955,27 @@
     gap: 6px;
   }
   .gs-pack-wrapper {
-    width: 192px;
-    height: 268px;
+    width: 190px;
+    height: 266px;
   }
   .gs-card-viewport {
-    width: 296px;
-    height: 428px;
+    width: 304px;
+    height: 444px;
   }
   .gs-card-flip-wrap,
   .gc-card {
-    width: 284px;
-    height: 418px;
+    width: 292px;
+    height: 436px;
   }
   .gs-stack-card {
-    width: 272px;
-    height: 404px;
+    width: 280px;
+    height: 420px;
   }
   .gc-scene-box {
-    height: 116px;
+    height: 132px;
+  }
+  .gc-score-box {
+    top: 158px;
   }
   .gs-pack-tray {
     gap: 6px;

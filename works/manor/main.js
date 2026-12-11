@@ -84,14 +84,17 @@ if (engine.state.pendingOvernightSummary) {
 setInterval(() => engine.save(), 15000);
 window.addEventListener('beforeunload', () => engine.save());
 
-// 60 FPS Main Loop with real dt
+// 60 FPS Main Loop with real dt (skips heavy world canvas redraw while Gacha Altar/Inspector is fullscreen)
 let lastTime = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
   lastTime = now;
-  engine.update(dt);
-  renderer.render(now / 1000, dt);
-  hud.update(dt);
+  const gachaOpen = !!(hud.gachaStageUI && hud.gachaStageUI.isOpen());
+  if (!gachaOpen) {
+    engine.update(dt);
+    renderer.render(now / 1000, dt);
+    hud.update(dt);
+  }
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
