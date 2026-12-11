@@ -1,0 +1,1898 @@
+/* ============================================================================
+ * 星谷庄园物语 — Tactile 100bcards-Grade Gacha Altar & Collector Card Styles
+ * Warm cream linen-grid studio, 3D foil booster pack w/ drag-to-tear crimp,
+ * rarity spotlight theater, physical card stack, 3-layer linen collector card,
+ * holographic glare, 5-axis SVG radar morph, frosted popover & 3D inspector.
+ * ============================================================================ */
+
+:root {
+  --gs-cream: #f6efe0;
+  --gs-linen: #fbf5e8;
+  --gs-linen-dark: #ede1c9;
+  --gs-sepia: #3b2116;
+  --gs-sepia-mid: #6b432c;
+  --gs-sepia-soft: #967358;
+  --gs-oak: #8c5228;
+  --gs-oak-dark: #572e13;
+  --gs-gold: #e6a825;
+  --gs-gold-bright: #ffe169;
+  --gs-crimson: #d93f56;
+  --gs-emerald: #449654;
+}
+
+/* ==========================================================================
+ * 1. Fullscreen Cozy Linen-Grid Gacha Altar Overlay + Rarity Spotlight
+ * ========================================================================== */
+
+.gs-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 260;
+  display: none;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  color: var(--gs-sepia);
+  font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif;
+  background-color: var(--gs-cream);
+  background-image:
+    radial-gradient(circle at 50% 42%, rgba(255, 250, 236, 0.92) 0%, rgba(242, 231, 208, 0.72) 55%, rgba(218, 198, 165, 0.62) 100%),
+    linear-gradient(rgba(128, 86, 50, 0.065) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(128, 86, 50, 0.065) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px, 24px 24px;
+  transition: background-color 0.45s ease;
+}
+
+.gs-overlay.open {
+  display: flex;
+  animation: gs-overlay-in 0.24s ease-out;
+}
+
+@keyframes gs-overlay-in {
+  from { opacity: 0; transform: scale(0.985); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* Dramatic Rarity Spotlight Backdrop Veil */
+.gs-spotlight-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s ease, background 0.4s ease;
+  z-index: 1;
+}
+
+.gs-overlay.spotlight-SR .gs-spotlight-veil {
+  opacity: 1;
+  background: radial-gradient(circle at 50% 46%, rgba(128, 88, 224, 0.14) 0%, rgba(44, 30, 82, 0.56) 56%, rgba(22, 14, 46, 0.80) 100%);
+}
+
+.gs-overlay.spotlight-SSR .gs-spotlight-veil {
+  opacity: 1;
+  background: radial-gradient(circle at 50% 46%, rgba(255, 210, 74, 0.24) 0%, rgba(88, 46, 14, 0.62) 52%, rgba(34, 18, 6, 0.86) 100%);
+}
+
+.gs-overlay.spotlight-UR .gs-spotlight-veil {
+  opacity: 1;
+  background:
+    radial-gradient(circle at 50% 46%, rgba(255, 226, 120, 0.30) 0%, rgba(84, 34, 118, 0.64) 44%, rgba(16, 12, 38, 0.92) 86%);
+}
+
+.gs-overlay.spotlight-SR .gs-topbar,
+.gs-overlay.spotlight-SSR .gs-topbar,
+.gs-overlay.spotlight-UR .gs-topbar {
+  background: rgba(34, 22, 16, 0.68);
+  border-bottom-color: rgba(255, 216, 115, 0.28);
+  color: #fff5de;
+}
+
+.gs-overlay.spotlight-SR .gs-tab,
+.gs-overlay.spotlight-SSR .gs-tab,
+.gs-overlay.spotlight-UR .gs-tab {
+  color: #e8d8b8;
+  background: rgba(255, 248, 232, 0.10);
+  border-color: rgba(255, 224, 150, 0.22);
+}
+
+.gs-overlay.spotlight-SR .gs-tab.active,
+.gs-overlay.spotlight-SSR .gs-tab.active,
+.gs-overlay.spotlight-UR .gs-tab.active {
+  color: var(--gs-sepia);
+  background: linear-gradient(180deg, #ffe788, #e6a825);
+  border-color: #fff4b8;
+}
+
+/* ==========================================================================
+ * 2. Top Altar Header Bar (Tabs, Dual Pity Chips, Codex Pill, Gold & Close)
+ * ========================================================================== */
+
+.gs-topbar {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px;
+  background: rgba(251, 245, 232, 0.90);
+  backdrop-filter: blur(8px);
+  border-bottom: 2px solid rgba(140, 82, 40, 0.24);
+  box-shadow: 0 3px 12px rgba(59, 33, 22, 0.08);
+  transition: background 0.35s ease, color 0.35s ease;
+}
+
+.gs-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gs-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 2px solid rgba(140, 82, 40, 0.28);
+  background: rgba(255, 250, 238, 0.85);
+  color: var(--gs-sepia-mid);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.gs-tab:hover {
+  transform: translateY(-1px);
+  background: #fff9ec;
+}
+
+.gs-tab.active {
+  background: linear-gradient(180deg, #ffd966 0%, #e09c24 100%);
+  border-color: #7c471b;
+  color: #361c0f;
+  box-shadow: 0 2px 0 #7c471b, inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.gs-pity-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.gs-pity-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(246, 235, 212, 0.92);
+  border: 1.5px solid rgba(124, 71, 27, 0.34);
+  color: var(--gs-sepia);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.gs-pity-bar {
+  width: 56px;
+  height: 7px;
+  border-radius: 999px;
+  background: #dfd0b4;
+  border: 1px solid #8a572c;
+  overflow: hidden;
+  box-shadow: inset 0 1px 2px rgba(59, 33, 22, 0.28);
+}
+
+.gs-pity-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gs-pity-fill.sr {
+  background: linear-gradient(90deg, #5c8ef0, #9b66e8);
+}
+
+.gs-pity-fill.ssr {
+  background: linear-gradient(90deg, #f2a922, #ffdf5e);
+}
+
+.gs-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 250, 238, 0.92);
+  border: 1.5px solid rgba(124, 71, 27, 0.34);
+  color: var(--gs-sepia);
+  font-size: 12px;
+  font-weight: 700;
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+.gs-stat-pill.is-pulsing {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 3px rgba(245, 196, 66, 0.55);
+}
+
+.gs-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gs-gold-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fff4cc, #f2d488);
+  border: 2px solid #8c5228;
+  color: #4a240e;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.gs-gold-pill img {
+  width: 16px;
+  height: 16px;
+  image-rendering: pixelated;
+}
+
+.gs-close-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 2px solid #7c471b;
+  background: #f5e2c2;
+  color: #4a240e;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.15s ease;
+}
+
+.gs-close-btn:hover {
+  background: #ffeac6;
+  transform: translateY(-1px);
+}
+
+/* ==========================================================================
+ * 3. Center Altar Stage & Dramatic FX Layer (God Rays, Shockwave, Particles)
+ * ========================================================================== */
+
+.gs-stage {
+  position: relative;
+  z-index: 10;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 16px;
+  perspective: 1250px;
+}
+
+.gs-stage.is-shaking {
+  animation: gs-micro-shake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes gs-micro-shake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  18% { transform: translate3d(-5px, 3px, 0); }
+  36% { transform: translate3d(5px, -3px, 0); }
+  54% { transform: translate3d(-4px, -2px, 0); }
+  72% { transform: translate3d(3px, 2px, 0); }
+}
+
+.gs-fx-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  z-index: 2;
+}
+
+.gs-god-rays {
+  position: absolute;
+  width: 680px;
+  height: 680px;
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(0.45) rotate(0deg);
+  background: repeating-conic-gradient(
+    from 0deg,
+    var(--rarity-glow, rgba(255, 214, 92, 0.42)) 0deg 10deg,
+    transparent 10deg 22deg
+  );
+  -webkit-mask-image: radial-gradient(circle, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 45%, transparent 72%);
+  mask-image: radial-gradient(circle, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 45%, transparent 72%);
+  transition: opacity 0.35s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gs-god-rays.is-active {
+  opacity: 0.72;
+  transform: scale(1) rotate(0deg);
+  animation: gs-rays-spin 18s linear infinite;
+}
+
+.gs-god-rays.is-burst {
+  opacity: 1;
+  transform: scale(1.22);
+  animation: gs-rays-spin 12s linear infinite;
+}
+
+@keyframes gs-rays-spin {
+  from { transform: scale(1.04) rotate(0deg); }
+  to   { transform: scale(1.04) rotate(360deg); }
+}
+
+.gs-shockwave {
+  position: absolute;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  border: 4px solid var(--rarity-color, #ffd54a);
+  box-shadow: 0 0 28px var(--rarity-glow, rgba(255, 214, 92, 0.65));
+  opacity: 0;
+  pointer-events: none;
+}
+
+.gs-shockwave.is-active {
+  animation: gs-shockwave-expand 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes gs-shockwave-expand {
+  0%   { opacity: 0.95; transform: scale(0.45); border-width: 6px; }
+  100% { opacity: 0;    transform: scale(3.6);  border-width: 1px; }
+}
+
+.gs-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.gs-star-particle {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  width: var(--sz, 14px);
+  height: var(--sz, 14px);
+  background: var(--col, #ffe169);
+  clip-path: polygon(50% 0%, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0% 50%, 37% 37%);
+  filter: drop-shadow(0 0 6px var(--col, #ffe169));
+  animation: gs-particle-burst var(--dur, 0.85s) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.gs-confetti-particle {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 9px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--col, #ff7aa2);
+  animation: gs-particle-burst var(--dur, 1.15s) cubic-bezier(0.12, 0.92, 0.28, 1) forwards;
+}
+
+@keyframes gs-particle-burst {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) translate3d(0, 0, 0) scale(0.4) rotate(0deg);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate3d(var(--tx, 120px), var(--ty, -120px), 0) scale(1.05) rotate(var(--rot, 240deg));
+  }
+}
+
+/* ==========================================================================
+ * 4. Hero 3D Foil Booster Pack + Physical Drag-to-Tear Top Crimp Strip
+ * ========================================================================== */
+
+.gs-pack-arena {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.gs-pack-arena.is-hidden {
+  display: none;
+}
+
+.gs-pack-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(255, 250, 238, 0.92);
+  border: 1.5px solid rgba(140, 82, 40, 0.35);
+  color: var(--gs-sepia-mid);
+  font-size: 12.5px;
+  font-weight: 700;
+  box-shadow: 0 3px 10px rgba(59, 33, 22, 0.08);
+  animation: gs-hint-bob 2.4s ease-in-out infinite;
+  transition: opacity 0.2s ease;
+}
+
+.gs-pack-hint.is-faded {
+  opacity: 0;
+}
+
+@keyframes gs-hint-bob {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-3px); }
+}
+
+.gs-pack-wrapper {
+  position: relative;
+  width: 224px;
+  height: 312px;
+  cursor: grab;
+  touch-action: none;
+  transform-style: preserve-3d;
+  animation: gs-pack-float 3.4s ease-in-out infinite;
+  transition: transform 0.16s ease-out;
+}
+
+.gs-pack-wrapper:active,
+.gs-pack-wrapper.is-dragging {
+  cursor: grabbing;
+  animation: none;
+}
+
+@keyframes gs-pack-float {
+  0%, 100% { transform: rotate(-2.5deg) translateY(0px); }
+  50%      { transform: rotate(-1.5deg) translateY(-8px); }
+}
+
+.gs-pack-body {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 0.12s ease-out;
+  filter: drop-shadow(0 18px 22px rgba(59, 33, 22, 0.26));
+}
+
+.gs-pack-wrapper.is-tearing .gs-pack-body {
+  animation: gs-pack-open-pop 0.26s cubic-bezier(0.22, 1.3, 0.36, 1) forwards;
+}
+
+@keyframes gs-pack-open-pop {
+  0%   { transform: scale(1) rotate(0deg); }
+  45%  { transform: scale(1.07, 0.94) rotate(-2deg); }
+  100% { transform: scale(0.92) translateY(20px); opacity: 0; }
+}
+
+/* Top Serrated Foil Crimp Strip — Physically Curls Up as --tear goes 0 -> 1! */
+.gs-pack-top-strip {
+  position: relative;
+  z-index: 8;
+  height: 44px;
+  width: 100%;
+  border-radius: 8px 8px 0 0;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.28) 0 4px, rgba(60,30,10,0.16) 4px 8px),
+    linear-gradient(180deg, #ffe89a 0%, #e0a63a 65%, #b87c24 100%);
+  border: 2.5px solid #4a2614;
+  border-bottom: 2px dashed rgba(74, 38, 20, 0.65);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  transform-origin: right bottom;
+  transform:
+    translateX(calc(var(--tear, 0) * 32px))
+    translateY(calc(var(--tear, 0) * -22px))
+    rotate(calc(var(--tear, 0) * -15deg))
+    skewX(calc(var(--tear, 0) * -8deg));
+  transition: transform 0.08s linear;
+}
+
+.gs-pack-wrapper.is-snapback .gs-pack-top-strip {
+  transition: transform 0.34s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.gs-pack-wrapper.is-tearing .gs-pack-top-strip {
+  animation: gs-strip-flyoff 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes gs-strip-flyoff {
+  0%   { opacity: 1; transform: translateX(30px) translateY(-20px) rotate(-14deg); }
+  100% { opacity: 0; transform: translateX(185px) translateY(-110px) rotate(-36deg) scale(0.92); }
+}
+
+.gs-pack-handle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(59, 33, 22, 0.82);
+  color: #ffe996;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.24);
+}
+
+.gs-pack-handle-arrow {
+  display: inline-block;
+  animation: gs-arrow-nudge 1.2s ease-in-out infinite;
+}
+
+@keyframes gs-arrow-nudge {
+  0%, 100% { transform: translateX(0); }
+  50%      { transform: translateX(4px); }
+}
+
+.gs-pack-tear-pct {
+  font-size: 11px;
+  font-weight: 800;
+  color: #4a240e;
+  opacity: calc(0.35 + var(--tear, 0) * 0.65);
+}
+
+/* Golden Light Seam Leaking From Under Top Foil Strip! */
+.gs-pack-tear-seam {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 41px;
+  height: 7px;
+  z-index: 7;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #fffbe0, #ffd84a, #fffbe0);
+  box-shadow: 0 0 calc(8px + var(--tear, 0) * 28px) rgba(255, 222, 95, 0.95);
+  opacity: calc(var(--tear, 0) * 1.15);
+  transform: scaleX(calc(0.2 + var(--tear, 0) * 0.85));
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+/* Main Foil Pack Pouch */
+.gs-pack-pouch {
+  position: relative;
+  height: calc(100% - 44px);
+  width: 100%;
+  border-radius: 0 0 10px 10px;
+  border: 2.5px solid #4a2614;
+  border-top: none;
+  overflow: hidden;
+  background: #4e2b16;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gs-pack-foil {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  display: block;
+  pointer-events: none;
+}
+
+/* Mouse-Driven Holographic Specular Glare Sweep on Pack */
+.gs-pack-glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at var(--mx, 35%) var(--my, 30%),
+    rgba(255, 252, 225, 0.50) 0%,
+    rgba(255, 218, 120, 0.16) 28%,
+    transparent 62%
+  );
+  mix-blend-mode: screen;
+  opacity: var(--shine, 0.72);
+  transition: opacity 0.2s ease;
+}
+
+.gs-pack-count-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 4;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(48, 24, 12, 0.86);
+  border: 1.5px solid #ffd966;
+  color: #fff2b2;
+  font-size: 11.5px;
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.gs-pack-name-ribbon {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 30px;
+  z-index: 4;
+  text-align: center;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(44, 22, 10, 0.82);
+  border: 1.5px solid rgba(255, 216, 110, 0.65);
+  color: #fff6dc;
+  font-size: 13px;
+  font-weight: 800;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.gs-pack-rarity-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  height: 22px;
+  background: rgba(38, 20, 10, 0.90);
+  border-top: 1.5px solid rgba(255, 216, 110, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+}
+
+.gs-pack-rarity-bar span[data-r="N"]   { color: #cfc6b6; }
+.gs-pack-rarity-bar span[data-r="R"]   { color: #6be088; }
+.gs-pack-rarity-bar span[data-r="SR"]  { color: #75b4ff; }
+.gs-pack-rarity-bar span[data-r="SSR"] { color: #d59bff; }
+.gs-pack-rarity-bar span[data-r="UR"]  { color: #ffe05c; }
+
+.gs-pack-sparkle {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+  z-index: 9;
+  background: #fff4b2;
+  clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
+  filter: drop-shadow(0 0 6px #ffcf40);
+  animation: gs-sparkle-twinkle 2.2s ease-in-out infinite;
+}
+
+.gs-pack-sparkle.s1 { top: -8px; right: -8px; animation-delay: 0s; }
+.gs-pack-sparkle.s2 { bottom: 26px; left: -10px; width: 13px; height: 13px; animation-delay: 0.7s; }
+.gs-pack-sparkle.s3 { top: 58px; right: -12px; width: 11px; height: 11px; animation-delay: 1.3s; }
+
+@keyframes gs-sparkle-twinkle {
+  0%, 100% { transform: scale(0.55) rotate(0deg); opacity: 0.35; }
+  50%      { transform: scale(1.15) rotate(45deg); opacity: 1; }
+}
+
+.gs-pack-shadow {
+  width: 170px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(59, 33, 22, 0.28) 0%, transparent 72%);
+  margin-top: -6px;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+ * 5. Physical Multi-Card Stack & Staged Reveal Arena
+ * ========================================================================== */
+
+.gs-reveal-arena {
+  position: relative;
+  z-index: 8;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 520px;
+}
+
+.gs-reveal-arena.is-active {
+  display: flex;
+}
+
+.gs-counter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(255, 250, 238, 0.92);
+  border: 2px solid rgba(124, 71, 27, 0.38);
+  color: var(--gs-sepia);
+  font-size: 12.5px;
+  font-weight: 800;
+  box-shadow: 0 3px 10px rgba(59, 33, 22, 0.12);
+}
+
+.gs-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.gs-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d8c6a6;
+  border: 1px solid #967358;
+  transition: transform 0.22s ease, background 0.22s ease;
+}
+
+.gs-dot.done {
+  background: #4ea867;
+  border-color: #2c6e3e;
+}
+
+.gs-dot.current {
+  background: #f5b82e;
+  border-color: #7c471b;
+  transform: scale(1.3);
+}
+
+.gs-card-viewport {
+  position: relative;
+  width: 320px;
+  height: 452px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1400px;
+}
+
+/* Physical Remaining Card Stack Behind Active Card */
+.gs-card-stack {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.gs-stack-card {
+  position: absolute;
+  width: 288px;
+  height: 424px;
+  border-radius: 14px;
+  border: 2.5px solid #4a2614;
+  background: #3d2214;
+  overflow: hidden;
+  box-shadow: 0 6px 14px rgba(34, 18, 8, 0.24);
+  transform:
+    translate3d(calc(var(--stack-i, 1) * 7px), calc(var(--stack-i, 1) * 5px), calc(var(--stack-i, 1) * -18px))
+    rotate(calc(var(--stack-i, 1) * 2.1deg));
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+}
+
+.gs-stack-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+
+/* Active 3D Flip Container */
+.gs-card-flip-wrap {
+  position: relative;
+  z-index: 5;
+  width: 300px;
+  height: 440px;
+  transform-style: preserve-3d;
+  transition: transform 0.56s cubic-bezier(0.22, 1.15, 0.36, 1), opacity 0.25s ease;
+}
+
+.gs-card-flip-wrap.is-entering {
+  transform: translateY(36px) scale(0.84) rotateY(180deg);
+  opacity: 0;
+}
+
+.gs-card-flip-wrap.is-back {
+  transform: translateY(0) scale(0.96) rotateY(180deg);
+  opacity: 1;
+}
+
+.gs-card-flip-wrap.is-revealed {
+  transform: translateY(0) scale(1) rotateY(0deg);
+  opacity: 1;
+}
+
+.gs-card-flip-wrap.is-exiting {
+  transform: translateX(-240px) translateY(-18px) rotate(-12deg) scale(0.86);
+  opacity: 0;
+  transition: transform 0.24s ease-in, opacity 0.22s ease-in;
+}
+
+/* ==========================================================================
+ * 6. Museum-Grade Tactile Linen Collector Card (.gc-card)
+ *    3-layer cardstock edge thickness + woven linen + 3D tilt + holo glare
+ * ========================================================================== */
+
+.gc-card {
+  position: relative;
+  width: 300px;
+  height: 440px;
+  border-radius: 14px;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 0.14s ease-out;
+  box-shadow: 0 18px 36px rgba(42, 22, 10, 0.30);
+}
+
+/* 3-Layer Physical Cardstock Thickness Edges */
+.gc-edge {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  background: #c9b594;
+  border: 1.5px solid #7d5b3b;
+  transform: translateZ(var(--z, -1px));
+  pointer-events: none;
+}
+
+.gc-card.rarity-SSR .gc-edge { background: #d6a43e; border-color: #8c5c12; }
+.gc-card.rarity-UR  .gc-edge { background: #e8b83c; border-color: #964e0e; }
+
+.gc-card-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+}
+
+/* Back Face */
+.gc-card-back {
+  transform: rotateY(180deg);
+  border: 3px solid #4a2614;
+  background: #3d2214;
+}
+
+.gc-card-back img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  display: block;
+}
+
+/* Front Face: Woven Linen Cardstock Paper */
+.gc-card-front {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 11px 9px;
+  background-color: var(--gs-linen);
+  background-image:
+    repeating-linear-gradient(0deg, rgba(120, 84, 48, 0.03) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgba(120, 84, 48, 0.03) 0 1px, transparent 1px 4px),
+    linear-gradient(180deg, #fffbf2 0%, #f7eedc 100%);
+  border: 3px solid var(--card-border, #9e8d74);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 252, 240, 0.85),
+    inset 0 0 18px rgba(140, 96, 52, 0.12);
+}
+
+/* Rarity Frame Personalities */
+.gc-card.rarity-N   { --card-border: #9a8f7e; --rarity-color: #7c858e; --rarity-glow: rgba(140, 148, 158, 0.32); }
+.gc-card.rarity-R   { --card-border: #4ea867; --rarity-color: #388e52; --rarity-glow: rgba(78, 168, 103, 0.42); }
+.gc-card.rarity-SR  { --card-border: #4c86e8; --rarity-color: #356ec9; --rarity-glow: rgba(76, 134, 232, 0.52); }
+.gc-card.rarity-SSR { --card-border: #b366e8; --rarity-color: #8e3ec9; --rarity-glow: rgba(178, 102, 232, 0.62); }
+.gc-card.rarity-UR  { --card-border: #f0b224; --rarity-color: #c97b0c; --rarity-glow: rgba(245, 184, 46, 0.78); }
+
+.gc-card.rarity-SSR .gc-card-front {
+  box-shadow:
+    inset 0 0 0 2px #f6e1ff,
+    0 0 26px rgba(168, 92, 224, 0.48);
+}
+
+.gc-card.rarity-UR .gc-card-front {
+  background-image:
+    repeating-linear-gradient(0deg, rgba(190, 135, 35, 0.04) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgba(190, 135, 35, 0.04) 0 1px, transparent 1px 4px),
+    linear-gradient(160deg, #fffdf0 0%, #fff0c4 52%, #fbe4b2 100%);
+  box-shadow:
+    inset 0 0 0 2px #fff7b8,
+    0 0 34px rgba(245, 184, 46, 0.72);
+}
+
+/* Mouse-Driven Holographic Glare Overlay */
+.gc-holo-glare {
+  position: absolute;
+  inset: 0;
+  border-radius: 11px;
+  pointer-events: none;
+  z-index: 12;
+  opacity: 0.48;
+  mix-blend-mode: soft-light;
+  background: radial-gradient(
+    circle at var(--mx, 50%) var(--my, 35%),
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 240, 190, 0.25) 32%,
+    transparent 64%
+  );
+}
+
+.gc-card.rarity-SR .gc-holo-glare {
+  opacity: 0.62;
+  background:
+    radial-gradient(circle at var(--mx, 50%) var(--my, 35%), rgba(220, 238, 255, 0.85) 0%, rgba(120, 175, 255, 0.28) 34%, transparent 65%);
+}
+
+.gc-card.rarity-SSR .gc-holo-glare {
+  opacity: 0.72;
+  mix-blend-mode: color-dodge;
+  background:
+    radial-gradient(circle at var(--mx, 50%) var(--my, 35%), rgba(255, 240, 180, 0.75) 0%, rgba(188, 118, 255, 0.34) 35%, transparent 68%);
+}
+
+.gc-card.rarity-UR .gc-holo-glare {
+  opacity: 0.82;
+  mix-blend-mode: color-dodge;
+  background:
+    radial-gradient(circle at var(--mx, 50%) var(--my, 35%), rgba(255, 255, 230, 0.82) 0%, transparent 48%),
+    linear-gradient(
+      calc(115deg + var(--ry, 0deg) * 3),
+      rgba(255, 110, 155, 0.22),
+      rgba(255, 224, 96, 0.30),
+      rgba(102, 232, 188, 0.24),
+      rgba(125, 175, 255, 0.26),
+      rgba(210, 125, 255, 0.24)
+    );
+}
+
+/* --- Top Miniature Stardew Biome Postcard --- */
+.gc-scene-box {
+  position: relative;
+  width: 100%;
+  height: 130px;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 2px solid #6b432c;
+  background: #9ecce0;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.18);
+}
+
+.gc-scene-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  display: block;
+}
+
+.gc-serial {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 3;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(44, 24, 14, 0.78);
+  color: #f7e6c4;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gc-badge-new,
+.gc-badge-starup {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  z-index: 4;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.34);
+}
+
+.gc-badge-new {
+  background: linear-gradient(180deg, #ff7a59, #d93f32);
+  color: #fff8ea;
+  border: 1.5px solid #ffe08a;
+}
+
+.gc-badge-starup {
+  background: linear-gradient(180deg, #ffe26a, #e09518);
+  color: #3b1c0a;
+  border: 1.5px solid #fff8cc;
+}
+
+.gc-stamp-bounce {
+  animation: gs-stamp-in 0.42s cubic-bezier(0.22, 1.45, 0.36, 1) forwards;
+}
+
+@keyframes gs-stamp-in {
+  0%   { opacity: 0; transform: scale(2.2) rotate(-14deg); }
+  70%  { opacity: 1; transform: scale(0.92) rotate(3deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-2deg); }
+}
+
+.gc-fav-btn {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  z-index: 5;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 248, 232, 0.75);
+  background: rgba(44, 24, 14, 0.62);
+  color: #fff3dc;
+  font-size: 14px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.gc-fav-btn:hover {
+  transform: scale(1.12);
+  background: rgba(44, 24, 14, 0.85);
+}
+
+.gc-fav-btn.is-fav {
+  background: rgba(255, 245, 246, 0.94);
+  border-color: #d93f56;
+  color: #e03650;
+  animation: gs-heart-pop 0.3s cubic-bezier(0.22, 1.5, 0.36, 1);
+}
+
+@keyframes gs-heart-pop {
+  0%   { transform: scale(0.7); }
+  60%  { transform: scale(1.28); }
+  100% { transform: scale(1); }
+}
+
+.gc-portrait-medallion {
+  position: absolute;
+  right: 7px;
+  bottom: 6px;
+  z-index: 4;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 2.5px solid var(--card-border, #c9a66b);
+  background: #f7ebd2;
+  overflow: hidden;
+  box-shadow: 0 3px 8px rgba(34, 18, 8, 0.42);
+}
+
+.gc-portrait-medallion img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  image-rendering: pixelated;
+  display: block;
+}
+
+/* --- Identity Header (Rarity Pill + Name + Stars + Score) --- */
+.gc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.gc-header-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.gc-name-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.gc-rarity-pill {
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  color: #ffffff;
+  background: var(--rarity-color, #7c858e);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+.gc-name {
+  font-size: 16.5px;
+  font-weight: 900;
+  color: var(--gs-sepia);
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gc-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-size: 12px;
+  color: #e6a21e;
+  letter-spacing: 1px;
+}
+
+.gc-stars .star-empty {
+  color: #c9ba9e;
+}
+
+.gc-stars .star-new {
+  color: #ffcf2e;
+  text-shadow: 0 0 8px rgba(255, 196, 20, 0.85);
+  animation: gs-star-pop 0.5s cubic-bezier(0.22, 1.5, 0.36, 1);
+}
+
+@keyframes gs-star-pop {
+  0%   { transform: scale(0.2) rotate(-40deg); opacity: 0; }
+  70%  { transform: scale(1.45) rotate(12deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+.gc-score-box {
+  text-align: right;
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: rgba(140, 82, 40, 0.09);
+  border: 1px solid rgba(140, 82, 40, 0.2);
+}
+
+.gc-score-num {
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1.05;
+  color: var(--rarity-color, #6b432c);
+  font-variant-numeric: tabular-nums;
+}
+
+.gc-score-label {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--gs-sepia-soft);
+}
+
+/* --- Subtitle & Left-Bordered Soul Quote --- */
+.gc-subtitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--gs-sepia-mid);
+}
+
+.gc-station-tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(140, 82, 40, 0.12);
+  color: #5c3318;
+  font-size: 10.5px;
+}
+
+.gc-quote {
+  margin: 5px 0 6px;
+  padding: 4px 8px;
+  border-left: 3px solid var(--card-border, #b8986a);
+  background: rgba(235, 221, 195, 0.45);
+  border-radius: 0 6px 6px 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #5a3822;
+  font-style: italic;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* --- Interactive 5-Axis SVG Radar Chart + Trait Panel --- */
+.gc-body-split {
+  display: grid;
+  grid-template-columns: 132px 1fr;
+  gap: 8px;
+  align-items: center;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.gc-radar-wrap {
+  position: relative;
+  width: 132px;
+  height: 122px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gc-radar-svg {
+  width: 128px;
+  height: 120px;
+  overflow: visible;
+}
+
+.gc-radar-grid {
+  fill: none;
+  stroke: rgba(124, 78, 42, 0.22);
+  stroke-width: 1;
+}
+
+.gc-radar-axis {
+  stroke: rgba(124, 78, 42, 0.22);
+  stroke-width: 1;
+}
+
+.gc-radar-poly {
+  fill: var(--rarity-glow, rgba(230, 168, 37, 0.35));
+  stroke: var(--rarity-color, #c97b0c);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  transform-box: fill-box;
+  transform-origin: center center;
+  transform: scale(1);
+  transition: transform 0.56s cubic-bezier(0.22, 1.28, 0.36, 1), opacity 0.35s ease;
+}
+
+.gc-radar-poly.is-collapsed {
+  transform: scale(0.06);
+  opacity: 0.2;
+}
+
+.gc-radar-dot {
+  fill: var(--rarity-color, #c97b0c);
+  stroke: #fffaf0;
+  stroke-width: 1.2;
+  cursor: pointer;
+}
+
+.gc-radar-label {
+  font-size: 9.5px;
+  font-weight: 800;
+  fill: var(--gs-sepia-mid);
+  cursor: pointer;
+  transition: fill 0.14s ease;
+}
+
+.gc-radar-label:hover {
+  fill: var(--rarity-color, #c97b0c);
+}
+
+.gc-stat-tag {
+  font-size: 7.5px;
+  font-weight: 900;
+}
+
+.gc-stat-tag.ur  { fill: #c97b0c; }
+.gc-stat-tag.ssr { fill: #8e3ec9; }
+.gc-stat-tag.sr  { fill: #356ec9; }
+
+.gc-trait-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.gc-trait-chip {
+  width: 100%;
+  text-align: left;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(140, 82, 40, 0.28);
+  background: rgba(255, 251, 242, 0.92);
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.gc-trait-chip:hover {
+  transform: translateY(-1px);
+  border-color: var(--rarity-color, #c97b0c);
+  background: #fffdf6;
+}
+
+.gc-trait-name {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: var(--rarity-color, #7c471b);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.gc-trait-desc {
+  margin-top: 2px;
+  font-size: 10px;
+  line-height: 1.3;
+  color: var(--gs-sepia-mid);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.gc-mini-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.gc-mini-stat-btn {
+  padding: 2px 5px;
+  border-radius: 5px;
+  border: 1px solid rgba(140, 82, 40, 0.24);
+  background: rgba(244, 232, 208, 0.78);
+  color: var(--gs-sepia);
+  font-size: 9.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.gc-mini-stat-btn:hover {
+  background: #ffe9b3;
+}
+
+.gc-mini-stat-btn.is-standout {
+  background: linear-gradient(180deg, #fff0ba, #f2cc68);
+  border-color: #b87c1e;
+  color: #4a240e;
+}
+
+.gc-dup-note {
+  font-size: 10px;
+  font-weight: 800;
+  color: #9c5a12;
+  background: rgba(255, 224, 118, 0.35);
+  border-radius: 5px;
+  padding: 2px 6px;
+}
+
+/* --- Card Footer Quick Dispatch --- */
+.gc-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px dashed rgba(140, 82, 40, 0.26);
+}
+
+.gc-dispatch-btn {
+  flex: 1 1 auto;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1.5px solid #5c3114;
+  background: linear-gradient(180deg, #74c45c, #499438);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 2px 0 #356928;
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+
+.gc-dispatch-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.gc-dispatch-btn.is-dispatched {
+  background: linear-gradient(180deg, #e8d8ba, #d4be96);
+  color: #5c3a20;
+  text-shadow: none;
+  box-shadow: none;
+  border-color: #9e7d58;
+}
+
+/* --- Frosted-Glass Interactive Stat / Trait Detail Popover --- */
+.gc-popover {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 46px;
+  z-index: 25;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 250, 238, 0.94);
+  backdrop-filter: blur(10px);
+  border: 2px solid #8c5228;
+  box-shadow: 0 10px 26px rgba(42, 22, 10, 0.34);
+  color: var(--gs-sepia);
+  opacity: 0;
+  transform: translateY(8px) scale(0.96);
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+
+.gc-popover.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.gc-popover-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: var(--gs-sepia);
+  margin-bottom: 4px;
+}
+
+.gc-popover-close {
+  border: none;
+  background: transparent;
+  color: var(--gs-sepia-soft);
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.gc-popover-body {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--gs-sepia-mid);
+}
+
+/* ==========================================================================
+ * 7. Bottom Pack Switcher Tray & Zero-Friction Reveal CTA Bar
+ * ========================================================================== */
+
+.gs-bottom-bar {
+  position: relative;
+  z-index: 20;
+  padding: 10px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(180deg, rgba(246, 239, 224, 0) 0%, rgba(246, 239, 224, 0.92) 32%);
+}
+
+.gs-overlay.spotlight-SR .gs-bottom-bar,
+.gs-overlay.spotlight-SSR .gs-bottom-bar,
+.gs-overlay.spotlight-UR .gs-bottom-bar {
+  background: linear-gradient(180deg, rgba(20, 12, 8, 0) 0%, rgba(20, 12, 8, 0.72) 45%);
+}
+
+.gs-pack-tray {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  max-width: 780px;
+}
+
+.gs-pack-tray.is-hidden {
+  display: none;
+}
+
+.gs-pack-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 11px;
+  border-radius: 11px;
+  border: 2px solid rgba(140, 82, 40, 0.30);
+  background: rgba(255, 251, 240, 0.92);
+  color: var(--gs-sepia);
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.gs-pack-option:hover {
+  transform: translateY(-2px);
+  border-color: #b8732a;
+}
+
+.gs-pack-option.active {
+  border-color: #c97b0c;
+  background: linear-gradient(180deg, #fff8dc, #fae3a2);
+  box-shadow: 0 3px 0 #8c5228, 0 6px 16px rgba(180, 115, 25, 0.24);
+  transform: translateY(-2px);
+}
+
+.gs-pack-option img {
+  width: 28px;
+  height: 38px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+
+.gs-pack-opt-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.gs-pack-opt-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--gs-sepia);
+}
+
+.gs-pack-opt-sub {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #8c5522;
+}
+
+.gs-pack-cta-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gs-reveal-actions {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.28s ease, transform 0.3s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+
+.gs-reveal-actions.is-active {
+  display: flex;
+}
+
+.gs-reveal-actions.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.gs-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 196px;
+  padding: 10px 24px;
+  border-radius: 999px;
+  border: 2.5px solid #5e2e0e;
+  background: linear-gradient(180deg, #ffe26a 0%, #eca222 100%);
+  color: #3b1c0a;
+  font-size: 14.5px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #703b14, 0 8px 18px rgba(140, 82, 20, 0.28), inset 0 1.5px 0 rgba(255, 255, 255, 0.72);
+  transition: transform 0.12s ease, filter 0.14s ease;
+}
+
+.gs-primary-btn:hover:not(:disabled) {
+  filter: brightness(1.05);
+  transform: translateY(-2px);
+}
+
+.gs-primary-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #703b14;
+}
+
+.gs-primary-btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+  filter: grayscale(0.4);
+}
+
+.gs-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 15px;
+  border-radius: 999px;
+  border: 2px solid #7c471b;
+  background: rgba(255, 249, 236, 0.94);
+  color: #4a240e;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(92, 49, 20, 0.35);
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.gs-secondary-btn:hover {
+  background: #fff4da;
+  transform: translateY(-1px);
+}
+
+/* ==========================================================================
+ * 8. Codex Gallery View inside Altar + 3D Card Inspector Modal
+ * ========================================================================== */
+
+.gs-codex-view {
+  position: relative;
+  z-index: 10;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: none;
+  flex-direction: column;
+  padding: 12px 22px 18px;
+  max-width: 980px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.gs-codex-view.is-active {
+  display: flex;
+}
+
+.gs-codex-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.gs-filter-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.gs-filter-pill {
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(140, 82, 40, 0.32);
+  background: rgba(255, 251, 242, 0.90);
+  color: var(--gs-sepia-mid);
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.gs-filter-pill.active {
+  background: #6b432c;
+  border-color: #3b2116;
+  color: #fff6e0;
+}
+
+.gs-codex-grid {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(134px, 1fr));
+  gap: 10px;
+  padding-right: 4px;
+  align-content: start;
+}
+
+.gs-codex-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 9px 8px 8px;
+  border-radius: 11px;
+  border: 2px solid var(--card-border, #b0a28d);
+  background: linear-gradient(180deg, #fffcf5, #f5ead4);
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.16s ease;
+}
+
+.gs-codex-item:hover:not(.locked) {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 18px rgba(59, 33, 22, 0.18);
+}
+
+.gs-codex-item.locked {
+  opacity: 0.56;
+  filter: grayscale(0.75);
+  cursor: default;
+}
+
+.gs-codex-item.rarity-R   { --card-border: #4ea867; }
+.gs-codex-item.rarity-SR  { --card-border: #4c86e8; }
+.gs-codex-item.rarity-SSR { --card-border: #a85ce0; }
+.gs-codex-item.rarity-UR  { --card-border: #f0b224; background: linear-gradient(180deg, #fffdf0, #fce6ab); }
+
+.gs-codex-thumb {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: 2px solid var(--card-border, #b0a28d);
+  background: #f2e4c8;
+  overflow: hidden;
+}
+
+.gs-codex-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  image-rendering: pixelated;
+}
+
+.gs-codex-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--gs-sepia);
+}
+
+.gs-codex-meta {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--gs-sepia-soft);
+}
+
+.gs-codex-fav {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  font-size: 12px;
+  color: #e03650;
+}
+
+/* 3D Card Inspector Modal (usable from Codex OR Roster!) */
+.gs-inspector-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 320;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 16px;
+  background: rgba(24, 15, 10, 0.78);
+  backdrop-filter: blur(6px);
+  perspective: 1400px;
+}
+
+.gs-inspector-backdrop.open {
+  display: flex;
+  animation: gs-overlay-in 0.2s ease-out;
+}
+
+.gs-inspector-hint {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f7e6c4;
+  opacity: 0.85;
+}
+
+/* ==========================================================================
+ * 9. Flying Reward Pills (Animate to Top Altar Stats on Return!)
+ * ========================================================================== */
+
+.gs-fly-pill {
+  position: fixed;
+  z-index: 360;
+  pointer-events: none;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe680, #e69e20);
+  border: 1.5px solid #5c3114;
+  color: #3b1c0a;
+  font-size: 11.5px;
+  font-weight: 900;
+  box-shadow: 0 4px 14px rgba(230, 158, 32, 0.5);
+  animation: gs-fly-to-target 0.88s cubic-bezier(0.22, 0.9, 0.32, 1) forwards;
+}
+
+.gs-fly-pill.tone-emerald {
+  background: linear-gradient(180deg, #8ae08a, #449654);
+  color: #ffffff;
+}
+
+@keyframes gs-fly-to-target {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.7);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, -220px))) scale(0.75);
+  }
+}
+
+/* ==========================================================================
+ * 10. Mobile & Compact Viewport Polish
+ * ========================================================================== */
+
+@media (max-width: 680px) {
+  .gs-topbar {
+    padding: 8px 10px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .gs-pity-strip {
+    order: 3;
+    width: 100%;
+    gap: 6px;
+  }
+  .gs-pack-wrapper {
+    width: 192px;
+    height: 268px;
+  }
+  .gs-card-viewport {
+    width: 296px;
+    height: 428px;
+  }
+  .gs-card-flip-wrap,
+  .gc-card {
+    width: 284px;
+    height: 418px;
+  }
+  .gs-stack-card {
+    width: 272px;
+    height: 404px;
+  }
+  .gc-scene-box {
+    height: 116px;
+  }
+  .gs-pack-tray {
+    gap: 6px;
+  }
+  .gs-pack-option {
+    padding: 5px 8px;
+  }
+  .gs-primary-btn {
+    min-width: 164px;
+    padding: 9px 18px;
+    font-size: 13.5px;
+  }
+}

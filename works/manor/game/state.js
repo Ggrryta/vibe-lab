@@ -252,6 +252,7 @@ export function createInitialState() {
       pitySSR: 0,
       totalPulls: 0,
       legacyPoints: 0,
+      favorites: [],
       codex: {
         [starterWorker.workerId]: {
           obtained: true,
@@ -671,6 +672,9 @@ export function deserializeState(raw) {
         pitySSR: Math.max(0, Math.floor(raw.gacha?.pitySSR || 0)),
         totalPulls: Math.max(0, Math.floor(raw.gacha?.totalPulls || 0)),
         legacyPoints: Math.max(0, Math.floor(raw.gacha?.legacyPoints || 0)),
+        favorites: Array.isArray(raw.gacha?.favorites)
+          ? [...new Set(raw.gacha.favorites.filter((id) => typeof id === 'string' && WORKER_MAP[id]))]
+          : [],
         codex: raw.gacha?.codex && typeof raw.gacha.codex === 'object'
           ? deepCloneJson(raw.gacha.codex)
           : fresh.gacha.codex,

@@ -3,6 +3,7 @@
 // ============================================================================
 
 import './style.css';
+import './ui/gachaStage.css';
 import { initWork } from '../../src/shared/transition.js';
 import { SoundEngine } from './audio/soundEngine.js';
 import { SpriteAtlas } from './art/spriteAtlas.js';
@@ -29,7 +30,8 @@ const hud = new ManorHUD(engine, renderer, atlas, sound);
 if (typeof atlas.onReady === 'function') {
   atlas.onReady(() => {
     hud._syncHotbar(true);
-    if (hud.activeModal && !(hud.activeModal === 'gacha_tavern' && hud.gachaStage)) {
+    hud.gachaStageUI?.refreshOnAtlasReady();
+    if (hud.activeModal && hud.activeModal !== 'gacha_tavern') {
       hud._rerenderCurrentModal();
     }
   });
@@ -101,8 +103,10 @@ window.__manor = {
   atlas,
   hud,
   sound,
+  gachaStage: hud.gachaStageUI,
   openModal: (name, data) => hud.openModal(name, data),
   closeModal: () => hud.closeModal(),
+  inspectWorker: (workerId) => hud.inspectWorker(workerId),
   skipDay: () => {
     engine.sleepAndAdvanceDay();
     return engine.state.pendingOvernightSummary;

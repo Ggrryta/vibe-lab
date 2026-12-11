@@ -31,6 +31,7 @@ import {
   getItemSellPrice,
   formatGameTime,
 } from '../core/config.js';
+import { GachaStage } from './gachaStage.js';
 
 function escHtml(str) {
   return String(str ?? '')
@@ -77,6 +78,20 @@ export class ManorHUD {
     this.lastHotbarSig = '';
 
     this._cacheElements();
+    this.gachaStageUI = new GachaStage(engine, atlas, sound, {
+      onClose: () => {
+        if (this.activeModal === 'gacha_tavern') {
+          this.activeModal = null;
+          this.modalData = null;
+        }
+        this._syncHUD(true);
+      },
+      onOpenRoster: () => {
+        this.openModal('roster');
+      },
+      onToast: (msg, tone) => this.showToast(msg, tone || 'info'),
+      onStateSync: () => this._syncHUD(true),
+    });
     this._buildHotbarSlots();
     this._bindHudEvents();
     this._bindWorldInput();
@@ -429,7 +444,7 @@ export class ManorHUD {
   }
 
   _updateMoveVector() {
-    if (this.activeModal) {
+    if (this.activeModal || this.gachaStageUI?.isOpen()) {
       this.engine.setMoveInput(0, 0);
       return;
     }
@@ -448,6 +463,11 @@ export class ManorHUD {
         return;
       }
       this.sound?.unlock();
+
+      // Delegate keyboard shortcuts to tactile Gacha Altar / 3D Card Inspector when active
+      if (this.gachaStageUI && this.gachaStageUI.isOpen()) {
+        if (this.gachaStageUI.handleKeydown(e)) return;
+      }
 
       if (e.code === 'Escape') {
         if (this.activeModal && this.activeModal !== 'shipping_summary') {
@@ -945,6 +965,15 @@ export class ManorHUD {
     this.modalData = data;
     this.gachaStage = null;
 
+    if (modalName === 'gacha_tavern') {
+      this.gachaStageUI.open((data && data.tab) || 'altar');
+      return;
+    }
+
+    if (this.gachaStageUI?.opened) {
+      this.gachaStageUI.close();
+    }
+
     if (modalName === 'villager') {
       this._openVillagerDialogue(data);
       return;
@@ -1000,6 +1029,8 @@ export class ManorHUD {
   }
 
   closeModal() {
+    if (this._closingModal) return;
+    this._closingModal = true;
     this._hideTooltip();
     this.activeModal = null;
     this.modalData = null;
@@ -1009,7 +1040,15 @@ export class ManorHUD {
     this.el.modalBackdrop.classList.add('hidden');
     this.el.dialogueOverlay.classList.add('hidden');
     this.el.overnightOverlay.classList.add('hidden');
+    if (this.gachaStageUI?.opened) {
+      this.gachaStageUI.close();
+    }
+    this._closingModal = false;
     this._syncHUD(true);
+  }
+
+  inspectWorker(workerId) {
+    this.gachaStageUI?.inspectWorker(workerId);
   }
 
   _setModalChrome(title, subtitle, tabs = null) {
@@ -1362,7 +1401,7 @@ export class ManorHUD {
       return `
         <div class="worker-card" style="border-color:${rar.border}">
           <div class="worker-card-top">
-            <div class="worker-avatar" style="background:${rar.bg}">
+            <div class="worker-avatar" style="background:${rar.bg};cursor:pointer" data-inspect-card="${escHtml(w.workerId)}" title="点击 3D 检视名士典藏卡">
               ${pUrl ? `<img class="pixel-img" src="${pUrl}" alt="${escHtml(def.name)}" />` : '👤'}
             </div>
             <div class="worker-head">
@@ -1391,6 +1430,7 @@ export class ManorHUD {
           </div>
           <div class="worker-controls">
             <select class="station-select" data-worker-uid="${w.uid}">${stationOptions}</select>
+            <button type="button" class="parch-btn parch-btn-sm" data-inspect-card="${escHtml(w.workerId)}" title="3D 检视典藏卡面与五维战力">🔍</button>
             ${s.workers.length > 1 ? `<button type="button" class="parch-btn parch-btn-sm" data-retire-uid="${w.uid}" title="荣休可获 ${rar.retireGold}G 抚恤金与 +2% 永久传承收益">荣休</button>` : ''}
           </div>
         </div>
@@ -1431,6 +1471,13 @@ export class ManorHUD {
       });
     });
 
+    this.el.modalBody.querySelectorAll('[data-inspect-card]').forEach((el) => {
+      el.addEventListener('click', () => {
+        this.sound?.play('uiClick');
+        this.inspectWorker(el.dataset.inspectCard);
+      });
+    });
+
     this.el.modalBody.querySelectorAll('[data-retire-uid]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const uid = btn.dataset.retireUid;
@@ -1465,7 +1512,7 @@ export class ManorHUD {
       const pUrl = this._portraitUrl(def.id, 'worker');
       const st = WORK_STATIONS[def.station];
       return `
-        <div class="codex-card ${unlocked ? '' : 'is-locked'}" style="border-color:${unlocked ? rar.border : ''}">
+        <div class="codex-card ${unlocked ? '' : 'is-locked'}" style="border-color:${unlocked ? rar.border : ''};${unlocked ? 'cursor:pointer' : ''}" ${unlocked ? `data-inspect-codex="${escHtml(def.id)}" title="点击 3D 检视典藏卡面"` : ''}>
           <span class="rarity-pill" style="background:${rar.color}">${def.rarity} · ${rar.label}</span>
           <div class="worker-avatar" style="margin-top:4px;background:${unlocked ? rar.bg : '#d8c5a0'}">
             ${pUrl ? `<img class="pixel-img" src="${pUrl}" alt="${escHtml(def.name)}" />` : '👤'}
@@ -1482,6 +1529,12 @@ export class ManorHUD {
     }).join('');
 
     this.el.modalBody.innerHTML = `<div class="codex-grid">${cards}</div>`;
+    this.el.modalBody.querySelectorAll('[data-inspect-codex]').forEach((el) => {
+      el.addEventListener('click', () => {
+        this.sound?.play('uiClick');
+        this.inspectWorker(el.dataset.inspectCodex);
+      });
+    });
   }
 
   // ==========================================================================

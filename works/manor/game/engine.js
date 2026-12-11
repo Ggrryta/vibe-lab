@@ -2612,6 +2612,9 @@ export class ManorEngine {
       const picked = pickRandom(pool) || WORKERS[0];
       const existing = this.state.workers.find((w) => w.workerId === picked.id);
       const prevCodex = this.state.gacha.codex[picked.id];
+      const serialIdx = WORKERS.findIndex((w) => w.id === picked.id);
+      const serial = serialIdx >= 0 ? serialIdx + 1 : 1;
+      const serialText = `NO. ${String(serial).padStart(3, '0')}`;
 
       if (!existing) {
         // Recruit new worker
@@ -2653,16 +2656,24 @@ export class ManorEngine {
 
         results.push({
           workerId: picked.id,
+          def: picked,
           rarity,
           isNew: !prevCodex?.obtained,
+          isDuplicate: false,
           isStarUp: false,
+          prevStars: 0,
           newStars: 1,
           isMaxDup: false,
           refundGold: 0,
+          legacyGain: 0,
+          score: this.getWorkerScore(picked, 1),
+          serial,
+          serialText,
           uid,
         });
       } else if (existing.stars < GACHA_PITY.MAX_STARS) {
         // Duplicate Star-Up (1★ -> 5★)
+        const prevStars = existing.stars;
         existing.stars += 1;
         existing.stamina = existing.maxStamina;
         existing.mood = 100;
@@ -2677,12 +2688,19 @@ export class ManorEngine {
 
         results.push({
           workerId: picked.id,
+          def: picked,
           rarity,
           isNew: false,
+          isDuplicate: true,
           isStarUp: true,
+          prevStars,
           newStars: existing.stars,
           isMaxDup: false,
           refundGold: 0,
+          legacyGain: 0,
+          score: this.getWorkerScore(picked, existing.stars),
+          serial,
+          serialText,
           uid: existing.uid,
         });
       } else {
@@ -2698,12 +2716,19 @@ export class ManorEngine {
 
         results.push({
           workerId: picked.id,
+          def: picked,
           rarity,
           isNew: false,
+          isDuplicate: true,
           isStarUp: false,
-          newStars: 5,
+          prevStars: GACHA_PITY.MAX_STARS,
+          newStars: GACHA_PITY.MAX_STARS,
           isMaxDup: true,
           refundGold,
+          legacyGain: 1,
+          score: this.getWorkerScore(picked, GACHA_PITY.MAX_STARS),
+          serial,
+          serialText,
           uid: existing.uid,
         });
       }
@@ -2713,6 +2738,110 @@ export class ManorEngine {
     this.save();
 
     return { ok: true, results };
+  }
+
+  isFavoriteWorker(workerId) {
+    const favs = this.state?.gacha?.favorites;
+    return Array.isArray(favs) && favs.includes(workerId);
+  }
+
+  toggleFavoriteWorker(workerId) {
+    if (!WORKER_MAP[workerId]) {
+      return { ok: false, error: '未知打工人', favorited: false };
+    }
+    if (!Array.isArray(this.state.gacha.favorites)) {
+      this.state.gacha.favorites = [];
+    }
+    const favs = this.state.gacha.favorites;
+    const idx = favs.indexOf(workerId);
+    let favorited = false;
+    if (idx >= 0) {
+      favs.splice(idx, 1);
+      favorited = false;
+      this._emit('sfx', 'uiClick');
+    } else {
+      favs.push(workerId);
+      favorited = true;
+      this._emit('sfx', 'heart');
+    }
+    this._emit('stateChange', this.state);
+    this.save();
+    return { ok: true, workerId, favorited, favorites: [...favs] };
+  }
+
+  getWorkerScore(workerOrId, stars = null) {
+    const def = typeof workerOrId === 'string'
+      ? WORKER_MAP[workerOrId]
+      : workerOrId?.stats
+        ? workerOrId
+        : WORKER_MAP[workerOrId?.workerId];
+    if (!def) return 0;
+    const owned = this.state?.workers?.find((w) => w.workerId === def.id);
+    const effectiveStars = stars != null ? stars : (owned?.stars || 1);
+    const s = def.stats || {};
+    const statSum = (s.frm || 0) + (s.crf || 0) + (s.fsh || 0) + (s.biz || 0) + (s.lck || 0);
+    const rarityBonus = { N: 8, R: 12, SR: 16, SSR: 22, UR: 28 }[def.rarity] || 8;
+    const starBonus = Math.max(0, effectiveStars - 1) * 8;
+    return Math.round(statSum * 0.45) + rarityBonus + starBonus;
+  }
+
+  getWorkerArchiveRank(workerId, statKey = null) {
+    const def = WORKER_MAP[workerId];
+    if (!def) return null;
+    const total = WORKERS.length;
+    const serialIdx = WORKERS.findIndex((w) => w.id === workerId);
+    const serial = serialIdx >= 0 ? serialIdx + 1 : 1;
+    const serialText = `NO. ${String(serial).padStart(3, '0')}`;
+    const statBadge = (val) => (val >= 95 ? 'UR' : val >= 85 ? 'SSR' : val >= 72 ? 'SR' : null);
+
+    if (statKey) {
+      const val = def.stats?.[statKey] ?? 0;
+      const higherCount = WORKERS.filter((w) => (w.stats?.[statKey] ?? 0) > val).length;
+      const rank = higherCount + 1;
+      const topPct = Math.max(1, Math.round((rank / total) * 100));
+      return {
+        workerId,
+        statKey,
+        value: val,
+        rank,
+        total,
+        topPct,
+        tierBadge: statBadge(val),
+        serial,
+        serialText,
+      };
+    }
+
+    const sumOf = (w) => {
+      const st = w.stats || {};
+      return (st.frm || 0) + (st.crf || 0) + (st.fsh || 0) + (st.biz || 0) + (st.lck || 0);
+    };
+    const mySum = sumOf(def);
+    const overallRank = WORKERS.filter((w) => sumOf(w) > mySum).length + 1;
+    const overallTopPct = Math.max(1, Math.round((overallRank / total) * 100));
+    const statKeys = ['frm', 'crf', 'fsh', 'biz', 'lck'];
+    const stats = {};
+    for (const k of statKeys) {
+      const val = def.stats?.[k] ?? 0;
+      const r = WORKERS.filter((w) => (w.stats?.[k] ?? 0) > val).length + 1;
+      stats[k] = {
+        value: val,
+        rank: r,
+        total,
+        topPct: Math.max(1, Math.round((r / total) * 100)),
+        tierBadge: statBadge(val),
+      };
+    }
+    return {
+      workerId,
+      rank: overallRank,
+      total,
+      topPct: overallTopPct,
+      score: this.getWorkerScore(def),
+      serial,
+      serialText,
+      stats,
+    };
   }
 
   getWorkerCap() {

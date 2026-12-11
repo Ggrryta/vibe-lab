@@ -639,45 +639,85 @@ export class SoundEngine {
 
   // ===== 抽卡与派工专属触感音效 =====
 
+  foilCrinkle(progressOrOpts = 0.5) {
+    // 拖拽铝箔封口时随进度 (0..1) 变化的清脆铝箔揉搓颗粒音
+    const p = typeof progressOrOpts === 'number'
+      ? progressOrOpts
+      : (progressOrOpts && typeof progressOrOpts.progress === 'number' ? progressOrOpts.progress : 0.5);
+    const clamped = Math.max(0, Math.min(1, p));
+    const freqStart = 2200 + clamped * 1900;
+    const freqEnd = 1100 + clamped * 900;
+    this._noise(0.042, 0.048 + clamped * 0.028, 'bandpass', freqStart, freqEnd, 0);
+    this._tone(640 + clamped * 520, 0.026, 'triangle', 0.024, 0.004, 780 + clamped * 560);
+  }
+
+  packRip() {
+    // 封口彻底撕裂瞬间：清脆铝箔撕开 + 绷断微弹 + 金光溢出泛音
+    this._noise(0.26, 0.125, 'bandpass', 3600, 920, 0);
+    this._noise(0.14, 0.07, 'highpass', 2400, 1400, 0.03);
+    this._tone(280, 0.09, 'triangle', 0.085, 0.02, 740);
+    this._tone(880, 0.16, 'sine', 0.055, 0.09, 1318.5);
+    this._tone(1174.66, 0.22, 'sine', 0.04, 0.13);
+  }
+
+  cardSlide() {
+    // 卡片从牌堆滑出：细腻麻纹厚卡纸摩擦滑声
+    this._noise(0.095, 0.055, 'bandpass', 1550, 680, 0);
+    this._tone(360, 0.055, 'triangle', 0.042, 0.01, 560);
+  }
+
+  radarFill() {
+    // 五维能力雷达图由中心展开时的轻灵晶莹竖琴滑音
+    const notes = [523.25, 659.25, 783.99, 987.77, 1174.66];
+    notes.forEach((n, i) => {
+      this._tone(n, 0.14, 'sine', 0.032, i * 0.032);
+    });
+  }
+
   tear() {
-    // 撕开火漆招募信封：脆爽羊皮纸撕裂 + 火漆碎裂轻音
-    this._noise(0.24, 0.1, 'bandpass', 2400, 620, 0);
-    this._tone(340, 0.11, 'triangle', 0.06, 0.04, 680);
-    this._tone(780, 0.06, 'sine', 0.045, 0.14, 1040);
+    this.packRip();
   }
 
   flip() {
-    // 翻开名士卡面：轻盈卡片拂动
-    this._noise(0.065, 0.045, 'bandpass', 1700, 900, 0);
-    this._tone(520, 0.05, 'triangle', 0.05, 0, 760);
+    // 翻开名士卡面：厚卡纸清脆翻转
+    this._noise(0.07, 0.052, 'bandpass', 1900, 880, 0);
+    this._tone(520, 0.055, 'triangle', 0.055, 0, 820);
   }
 
   rarity(tierOrOpts) {
     if (this._suppressRarityUntil && performance.now() < this._suppressRarityUntil) return;
-    // 稀有度揭晓音乐（兼容字符串或 { rarity: 'SSR' }）
+    // 电影级稀有度揭晓和弦（兼容字符串或 { rarity: 'SSR' }）
     const tier = typeof tierOrOpts === 'string'
       ? tierOrOpts
       : (tierOrOpts && tierOrOpts.rarity ? tierOrOpts.rarity : 'N');
     if (tier === 'UR') {
-      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
+      // 传说 UR：暖金九和弦宽广上升 + 晶莹星辰泛音
+      this._tone(130.81, 0.85, 'sine', 0.075, 0);
+      this._tone(196.00, 0.78, 'triangle', 0.05, 0.04);
+      const notes = [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98, 2093.0];
       notes.forEach((n, i) => {
-        this._tone(n, 0.22, 'triangle', 0.085, i * 0.065);
-        this._tone(n * 0.5, 0.26, 'sine', 0.06, i * 0.065);
-        this._tone(n * 2, 0.14, 'sine', 0.025, i * 0.065 + 0.015);
+        this._tone(n, 0.34, 'triangle', 0.075, i * 0.062);
+        this._tone(n * 0.5, 0.38, 'sine', 0.045, i * 0.062);
+        this._tone(n * 2, 0.18, 'sine', 0.022, i * 0.062 + 0.02);
       });
     } else if (tier === 'SSR') {
-      const notes = [587.33, 739.99, 880.0, 1174.66];
+      // 史诗 SSR：琥珀金华彩三和弦上扬 + 闪耀泛音
+      this._tone(146.83, 0.62, 'sine', 0.068, 0);
+      const notes = [587.33, 739.99, 880.0, 1174.66, 1479.98];
       notes.forEach((n, i) => {
-        this._tone(n, 0.18, 'triangle', 0.08, i * 0.068);
-        this._tone(n * 0.5, 0.2, 'sine', 0.045, i * 0.068);
+        this._tone(n, 0.25, 'triangle', 0.075, i * 0.062);
+        this._tone(n * 0.5, 0.26, 'sine', 0.045, i * 0.062);
       });
     } else if (tier === 'SR') {
-      this._tone(523.25, 0.11, 'triangle', 0.07, 0);
-      this._tone(659.25, 0.12, 'triangle', 0.07, 0.065);
-      this._tone(783.99, 0.16, 'sine', 0.075, 0.13);
+      // 稀有 SR：星紫竖琴四连清音
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((n, i) => {
+        this._tone(n, 0.18, 'triangle', 0.065, i * 0.058);
+        this._tone(n * 1.5, 0.12, 'sine', 0.022, i * 0.058 + 0.015);
+      });
     } else if (tier === 'R') {
-      this._tone(523.25, 0.09, 'triangle', 0.06, 0);
-      this._tone(659.25, 0.11, 'sine', 0.06, 0.06);
+      this._tone(523.25, 0.1, 'triangle', 0.06, 0);
+      this._tone(659.25, 0.14, 'sine', 0.065, 0.06);
     } else {
       this.flip();
     }
