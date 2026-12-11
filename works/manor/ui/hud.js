@@ -1114,7 +1114,8 @@ export class ManorHUD {
           <div class="pack-tag">${escHtml(guarantee)}</div>
           <p class="pack-desc">${escHtml(p.desc)}</p>
           <div class="pack-rates">
-            UR ${p.weights.UR}% · SSR ${p.weights.SSR}% · SR ${p.weights.SR}% · R ${p.weights.R}%
+            <div>UR ${p.weights.UR}% · SSR ${p.weights.SSR}%</div>
+            <div>SR ${p.weights.SR}% · R ${p.weights.R}%</div>
           </div>
           <button type="button" class="parch-btn ${canAfford ? 'parch-btn-wax' : ''} pack-pull-btn" data-pull-pack="${p.id}" ${canAfford ? '' : 'disabled'}>
             🎴 ${p.cost}G · 拆开${p.count > 1 ? ` ${p.count} 封` : '招募函'}

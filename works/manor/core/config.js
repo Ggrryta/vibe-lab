@@ -1701,10 +1701,10 @@ export const VILLAGERS = [
       desc: '每日清晨赠送8份木材，且所有建筑建造费享9折优惠。',
     },
     schedule: [
-      { hour: 6,  tx: 30, ty: 6,  facing: 'down' },
-      { hour: 12, tx: 27, ty: 11, facing: 'left' },
-      { hour: 17, tx: 23, ty: 13, facing: 'down' },
-      { hour: 21, tx: 30, ty: 6,  facing: 'down' },
+      { hour: 6,  tx: 31, ty: 7,  facing: 'down' },
+      { hour: 12, tx: 31, ty: 10, facing: 'left' },
+      { hour: 17, tx: 31, ty: 7,  facing: 'down' },
+      { hour: 21, tx: 31, ty: 7,  facing: 'down' },
     ],
     dialogues: {
       low: [
@@ -1754,10 +1754,10 @@ export const VILLAGERS = [
       desc: '每日清晨顺路帮你浇灌最多6格农田，种子铺购种享9折优惠。',
     },
     schedule: [
-      { hour: 6,  tx: 25, ty: 6,  facing: 'down' },
-      { hour: 13, tx: 26, ty: 12, facing: 'right' },
-      { hour: 18, tx: 28, ty: 10, facing: 'up' },
-      { hour: 21, tx: 25, ty: 6,  facing: 'down' },
+      { hour: 6,  tx: 25, ty: 7,  facing: 'down' },
+      { hour: 13, tx: 24, ty: 11, facing: 'right' },
+      { hour: 18, tx: 25, ty: 7,  facing: 'down' },
+      { hour: 21, tx: 25, ty: 7,  facing: 'down' },
     ],
     dialogues: {
       low: [
@@ -1807,10 +1807,10 @@ export const VILLAGERS = [
       desc: '钓鱼控竿绿条加宽20%，且每日有几率赠送一条新鲜渔获。',
     },
     schedule: [
-      { hour: 6,  tx: 11, ty: 18, facing: 'left' },
+      { hour: 6,  tx: 10, ty: 18, facing: 'left' },
       { hour: 13, tx: 12, ty: 16, facing: 'left' },
-      { hour: 17, tx: 23, ty: 16, facing: 'left' },
-      { hour: 20, tx: 11, ty: 18, facing: 'left' },
+      { hour: 17, tx: 13, ty: 17, facing: 'right' },
+      { hour: 20, tx: 10, ty: 18, facing: 'left' },
     ],
     dialogues: {
       low: [
@@ -1860,10 +1860,10 @@ export const VILLAGERS = [
       desc: '作物收获银星/金星高品质概率+12%，每日清晨分享心得获得农耕经验。',
     },
     schedule: [
-      { hour: 6,  tx: 27, ty: 10, facing: 'up' },
+      { hour: 6,  tx: 29, ty: 11, facing: 'down' },
       { hour: 12, tx: 19, ty: 8,  facing: 'left' },
-      { hour: 16, tx: 26, ty: 18, facing: 'right' },
-      { hour: 20, tx: 27, ty: 10, facing: 'down' },
+      { hour: 16, tx: 29, ty: 11, facing: 'down' },
+      { hour: 20, tx: 29, ty: 11, facing: 'down' },
     ],
     dialogues: {
       low: [
@@ -1913,10 +1913,10 @@ export const VILLAGERS = [
       desc: '每日清晨为你准备一份暖心点心（+20体力上限加成并偶赠食材）。',
     },
     schedule: [
-      { hour: 6,  tx: 25, ty: 17, facing: 'down' },
-      { hour: 12, tx: 28, ty: 12, facing: 'down' },
-      { hour: 17, tx: 25, ty: 17, facing: 'down' },
-      { hour: 21, tx: 25, ty: 17, facing: 'down' },
+      { hour: 6,  tx: 25, ty: 18, facing: 'down' },
+      { hour: 12, tx: 25, ty: 19, facing: 'down' },
+      { hour: 17, tx: 25, ty: 18, facing: 'down' },
+      { hour: 21, tx: 25, ty: 18, facing: 'down' },
     ],
     dialogues: {
       low: [
@@ -1966,10 +1966,10 @@ export const VILLAGERS = [
       desc: '每日清晨赠送6份石料，且使用工具时体力消耗降低1点（最低1点）。',
     },
     schedule: [
-      { hour: 6,  tx: 30, ty: 16, facing: 'down' },
-      { hour: 13, tx: 31, ty: 10, facing: 'left' },
-      { hour: 17, tx: 30, ty: 16, facing: 'down' },
-      { hour: 21, tx: 30, ty: 16, facing: 'down' },
+      { hour: 6,  tx: 31, ty: 17, facing: 'down' },
+      { hour: 13, tx: 31, ty: 18, facing: 'left' },
+      { hour: 17, tx: 31, ty: 17, facing: 'down' },
+      { hour: 21, tx: 31, ty: 17, facing: 'down' },
     ],
     dialogues: {
       low: [

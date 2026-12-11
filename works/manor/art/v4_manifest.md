@@ -15,6 +15,7 @@
 | `v4_trees_4season` | `../../assets/manor/v4/trees_4season.png` | `384×384` | `2×2` | `192×192` | `6px` (trunk base at `y = 186`) |
 | `v4_crops_16` | `../../assets/manor/v4/crops_16.png` | `256×256` | `4×4` | `64×64` | `3px` (root base at `y = 61`) |
 | `v4_props_9` | `../../assets/manor/v4/props_9.png` | `384×384` | `3×3` | `128×128` | `4px` (groundline at `y = 124`) |
+| `v4_nature_props_9` | `../../assets/manor/v4/nature_props_9.png` | `384×384` | `3×3` | `128×128` | `4px` (groundline at `y = 124`) |
 
 ---
 
@@ -95,9 +96,22 @@
 | `[1, 2]` | `shipping_bin` | `(128, 256, 128, 128)` | `(4, 30, 120, 94)` | Draw ~`56×44` on `2×1` footprint — Sturdy iron-banded wooden shipping chest |
 | `[2, 2]` | `arch_bridge` | `(256, 256, 128, 128)` | `(4, 48, 120, 76)` | **Hero Arched Wooden-and-Stone Footbridge!** Draw spanning `3×2` bridge tiles (`96×64` or `104×68` centered over `(20..22, 6..7)` & `(20..22, 16..17)` above the autotiled creek!) |
 
+### `nature_props_9.png` (`384×384`, `cell = 128×128`)
+| Cell `[col, row]` | Nature / Prop ID | Pixel Slice `(sx, sy, sw, sh)` | Tight Content `(x, y, w, h)` | Render Size & Notes |
+|---|---|---|---|---|
+| `[0, 0]` | `green_pine` | `(0, 0, 128, 128)` | `(24, 4, 79, 120)` | Lush snow-free emerald pine tree for Spring/Summer/Autumn (`pine` & `pine_cluster`)! |
+| `[1, 0]` | `water_well` | `(128, 0, 128, 128)` | `(16, 4, 96, 120)` | Cobblestone & terracotta-roofed well w/ hanging bucket (`well` & `village_well`, `2×2` footprint) |
+| `[2, 0]` | `wood_fence` | `(256, 0, 128, 128)` | `(4, 69, 120, 55)` | Warm honey-wood post-and-rail fence (`fence`, spans tile cleanly at `36×18` anchored bottom-center) |
+| `[0, 1]` | `mossy_rock` | `(0, 128, 128, 128)` | `(4, 42, 120, 82)` | Smooth mossy farm boulder (`rock`, draw ~`30×22` anchored bottom-center) |
+| `[1, 1]` | `tree_stump` | `(128, 128, 128, 128)` | `(4, 19, 120, 105)` | Rustic tree stump + firewood log (`stump` full cell, or log crop for `twig`!) |
+| `[2, 1]` | `berry_bush` | `(256, 128, 128, 128)` | `(4, 21, 120, 103)` | Lush wildflower & berry bush (`weed` / `forage` / lush farm shrub, draw ~`32×28`) |
+| `[0, 2]` | `mailbox` | `(0, 256, 128, 128)` | `(28, 4, 71, 120)` | Country wooden mailbox w/ red flag (`mailbox`, draw ~`28×44` anchored bottom-center) |
+| `[1, 2]` | `tilled_soil` | `(128, 256, 128, 128)` | `(4, 25, 120, 99)` | Organic rounded 3-furrow tilled soil bed (slice exact content `(132, 281, 120, 99)` centered into `30×28` tile; multiply dark moist tint for watered soil!) |
+| `[2, 2]` | `fishing_pier` | `(256, 256, 128, 128)` | `(4, 12, 120, 112)` | Wooden plank fishing pier deck w/ corner pilings (slice `(260, 268, 120, 112)` spanning `PIER` tiles cleanly over pond water!) |
+
 ---
 
 ## 3. Lean Boot Budget Summary
 - **Tier 1 (Core Terrain & Crops — 8 sheets)**: 6 `cc0/` sheets + `tiny-farm/Tilemap/tilemap_packed.png` + `v4/crops_16.png`
 - **Tier 2 (V4 Buildings, Trees, Props, Characters, Animals — 9 sheets)**: `v4/buildings_1.png`, `v4/buildings_2.png`, `v4/buildings_3.png`, `v4/trees_4season.png`, `v4/props_9.png`, `v2/workers/worker_sheet.png`, `v2/terrain/animal_{chicken,cow,sheep}_sheet.png`
-- **TOTAL CANVAS PRELOAD = ONLY 17 SHEETS** (down from 66 → 21 → **17!**) — replacing all 10 old individual `v2/buildings/*.png` files with just 3 packed V4 sheets!
+- **TOTAL CANVAS PRELOAD = ONLY 18 SHEETS** (7 packed V4 master sheets + 6 CC0 terrain sheets + Tiny-Farm + worker_sheet + 3 animal sheets) — zero mis-sliced CC0 props!

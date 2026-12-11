@@ -2918,31 +2918,52 @@ export class ManorEngine {
 
   _getRestSpot() {
     const coffee = this.state.buildings.find((b) => b.type === 'coffee_house');
-    if (coffee) return { x: coffee.tx + coffee.w * 0.5, y: coffee.ty + coffee.h + 0.5 };
+    if (coffee) return { x: coffee.tx + coffee.w * 0.5, y: coffee.ty + coffee.h + 0.6 };
     const dorm = this.state.buildings.find((b) => b.type === 'dormitory');
-    if (dorm) return { x: dorm.tx + dorm.w * 0.5, y: dorm.ty + dorm.h + 0.5 };
-    return { x: 26.5, y: 17.5 };
+    if (dorm) return { x: dorm.tx + dorm.w * 0.5, y: dorm.ty + dorm.h + 0.6 };
+    return { x: 26.5, y: 18.0 };
   }
 
   _stepNpcToward(entity, tx, ty, speed, dt) {
-    // Creek bridge routing: creek is around x = 20..22, bridges at y = 6.5 and y = 16.5
+    // 1. Creek bridge routing: bridges span x = 20..22, plank deck centered at y = 7.15 and y = 17.15
     let goalX = tx;
     let goalY = ty;
     const crossingWestToEast = entity.x < 19.6 && tx > 22.4;
     const crossingEastToWest = entity.x > 22.4 && tx < 19.6;
 
     if (crossingWestToEast || crossingEastToWest) {
-      const northDist = Math.abs(entity.y - 6.5) + Math.abs(ty - 6.5);
-      const southDist = Math.abs(entity.y - 16.5) + Math.abs(ty - 16.5);
-      const bridgeY = northDist <= southDist ? 6.5 : 16.5;
+      const northDist = Math.abs(entity.y - 7.15) + Math.abs(ty - 7.15);
+      const southDist = Math.abs(entity.y - 17.15) + Math.abs(ty - 17.15);
+      const bridgeY = northDist <= southDist ? 7.15 : 17.15;
       const entryX = crossingWestToEast ? 19.7 : 22.3;
       const exitX = crossingWestToEast ? 22.4 : 19.5;
-      if (Math.abs(entity.y - bridgeY) > 0.75) {
+      if (Math.abs(entity.y - bridgeY) > 0.6) {
         goalX = entryX;
         goalY = bridgeY;
       } else {
         goalX = exitX;
         goalY = bridgeY;
+      }
+    } else if (entity.x >= 19.6 && entity.x <= 22.4 && (tx < 19.6 || tx > 22.4)) {
+      // Mid-bridge: stay aligned on wooden plank deck
+      const bridgeY = Math.abs(entity.y - 7.15) <= Math.abs(entity.y - 17.15) ? 7.15 : 17.15;
+      goalX = tx > 21 ? 22.5 : 19.5;
+      goalY = bridgeY;
+    } else if (entity.x > 22.4 && tx > 22.4) {
+      // 2. Village plaza routing: never walk through/behind Tavern (x=24..27, y=14..16) or Forge (x=29..31, y=14..15)
+      const goingSouthAcrossRow = entity.y < 13.7 && ty > 16.6;
+      const goingNorthAcrossRow = entity.y > 16.6 && ty < 13.7;
+      if (goingSouthAcrossRow || goingNorthAcrossRow) {
+        const distWestLane = Math.abs(entity.x - 23.5) + Math.abs(tx - 23.5);
+        const distMidLane = Math.abs(entity.x - 28.5) + Math.abs(tx - 28.5);
+        const laneX = distWestLane <= distMidLane ? 23.5 : 28.5;
+        if (Math.abs(entity.x - laneX) > 0.45) {
+          goalX = laneX;
+          goalY = goingSouthAcrossRow ? 13.2 : 17.6;
+        } else {
+          goalX = laneX;
+          goalY = goingSouthAcrossRow ? 17.6 : 13.2;
+        }
       }
     }
 
@@ -2992,8 +3013,10 @@ export class ManorEngine {
             w.workTimer = randRange(3, 6);
           }
         } else if (w.workTimer <= 0) {
+          // Stroll cleanly on open village plaza promenades (never inside Tavern/Forge/Well footprints)
+          const useSouthPromenade = Math.random() < 0.5;
           w.targetX = randRange(23.5, 31.5);
-          w.targetY = randRange(8.5, 17.5);
+          w.targetY = useSouthPromenade ? randRange(17.5, 18.6) : randRange(12.2, 13.2);
           w.aiState = 'walking';
         }
         continue;

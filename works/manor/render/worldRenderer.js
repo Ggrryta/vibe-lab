@@ -141,7 +141,7 @@ export class WorldRenderer {
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.viewW = 960;
     this.viewH = 600;
-    this.zoom = typeof window !== 'undefined' && window.innerWidth < 768 ? 1.55 : 2.0;
+    this.zoom = typeof window !== 'undefined' && window.innerWidth < 768 ? 1.4 : 1.65;
 
     // Camera center in world pixels
     this.camX = MAP_PX_W * 0.5;
@@ -271,7 +271,7 @@ export class WorldRenderer {
   }
 
   setZoom(zoom) {
-    this.zoom = clamp(Number(zoom) || 2.0, MIN_ZOOM, MAX_ZOOM);
+    this.zoom = clamp(Number(zoom) || 1.65, MIN_ZOOM, MAX_ZOOM);
     this._clampCamera();
   }
 
@@ -279,17 +279,26 @@ export class WorldRenderer {
     this.setZoom(this.zoom + delta);
   }
 
+  _getCameraTarget(player) {
+    // Gently bias camera upward near Farmhouse so its full V4 roof & chimney smoke are framed on load!
+    const nearFarmhouse = player.y < 9.0 && player.x < 14.5;
+    const yBias = nearFarmhouse ? -1.25 : -0.4;
+    return {
+      x: player.x * TILE,
+      y: (player.y + yBias) * TILE,
+    };
+  }
+
   centerOnPlayer(instant = false) {
     const p = this.engine?.state?.player;
     if (!p) return;
-    const tx = p.x * TILE;
-    const ty = p.y * TILE;
+    const tgt = this._getCameraTarget(p);
     if (instant) {
-      this.camX = tx;
-      this.camY = ty;
+      this.camX = tgt.x;
+      this.camY = tgt.y;
     } else {
-      this.camX = lerp(this.camX, tx, 0.25);
-      this.camY = lerp(this.camY, ty, 0.25);
+      this.camX = lerp(this.camX, tgt.x, 0.25);
+      this.camY = lerp(this.camY, tgt.y, 0.25);
     }
     this._clampCamera();
   }
@@ -423,11 +432,10 @@ export class WorldRenderer {
 
   _updateCamera(dt, player) {
     if (!player) return;
-    const targetX = player.x * TILE;
-    const targetY = player.y * TILE;
+    const tgt = this._getCameraTarget(player);
     const k = 1 - Math.exp(-8.5 * dt);
-    this.camX = lerp(this.camX, targetX, k);
-    this.camY = lerp(this.camY, targetY, k);
+    this.camX = lerp(this.camX, tgt.x, k);
+    this.camY = lerp(this.camY, tgt.y, k);
     this._clampCamera();
   }
 
@@ -613,6 +621,21 @@ export class WorldRenderer {
       for (let i = 0; i < this._bridgeSpans.length; i++) {
         const sp = this._bridgeSpans[i];
         if (sp.tx + sp.w < minTx - 1 || sp.tx > maxTx + 1 || sp.ty + sp.h < minTy - 1 || sp.ty > maxTy + 1) continue;
+        // Soft dark-teal water reflection shadow beneath the arched bridge
+        ctx.save();
+        ctx.fillStyle = 'rgba(14, 46, 58, 0.24)';
+        ctx.beginPath();
+        ctx.ellipse(
+          (sp.tx + sp.w * 0.5) * TILE,
+          (sp.ty + sp.h) * TILE + 2,
+          sp.w * TILE * 0.46,
+          7,
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+        ctx.restore();
         this.atlas.drawBridge(ctx, sp.tx * TILE, sp.ty * TILE, sp.w, sp.h);
       }
     }
@@ -642,31 +665,65 @@ export class WorldRenderer {
     const baseY = 16 * TILE;
     const width = 2 * TILE;
 
-    // Subtle rocky lip at north edge of waterfall
-    ctx.fillStyle = MATERIALS.stone.dark;
-    ctx.fillRect(baseX + 4, baseY - 3, width - 8, 5);
-    ctx.fillStyle = MATERIALS.stone.light;
-    ctx.fillRect(baseX + 6, baseY - 2, width - 12, 2);
+    // Organic mossy bank boulders framing the waterfall crest (zero flat grey bar!)
+    const boulders = [
+      { cx: baseX + 10, cy: baseY + 2, rx: 10, ry: 5 },
+      { cx: baseX + 26, cy: baseY + 1, rx: 12, ry: 5.5 },
+      { cx: baseX + 43, cy: baseY + 2, rx: 11, ry: 5 },
+      { cx: baseX + 55, cy: baseY + 3, rx: 8, ry: 4.5 },
+    ];
+    ctx.save();
+    for (let i = 0; i < boulders.length; i++) {
+      const b = boulders[i];
+      // Warm sepia stone shadow
+      ctx.fillStyle = '#5c4b3c';
+      ctx.beginPath();
+      ctx.ellipse(b.cx, b.cy + 1, b.rx, b.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Sunlit warm sandstone body
+      ctx.fillStyle = '#9c8c78';
+      ctx.beginPath();
+      ctx.ellipse(b.cx, b.cy, b.rx - 1.5, b.ry - 1.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Seasonal mossy cap blending seamlessly into north pond bank
+      ctx.fillStyle = season === 'winter' ? '#e8f4fa' : pal.grass[1];
+      ctx.beginPath();
+      ctx.ellipse(b.cx - 1, b.cy - 2, b.rx * 0.65, b.ry * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
-    // Falling shimmering water curtains
+    // Soft translucent turquoise cascade veil + shimmering falling foam curtains
+    ctx.fillStyle = 'rgba(130, 218, 232, 0.34)';
+    ctx.fillRect(baseX + 12, baseY + 4, width - 24, 21);
+
     const scroll = Math.floor(animTime * 28) % 16;
     for (let i = 0; i < 6; i++) {
-      const sx = baseX + 8 + i * 8;
-      ctx.fillStyle = i % 2 === 0 ? pal.water[3] : pal.waterFoam;
-      for (let seg = -1; seg < 3; seg++) {
-        const sy = baseY + ((scroll + seg * 12 + i * 5) % 28);
-        ctx.fillRect(sx, sy, 3, 5);
+      const sx = baseX + 12 + i * 7;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(182, 240, 248, 0.72)' : 'rgba(244, 253, 255, 0.85)';
+      for (let seg = 0; seg < 2; seg++) {
+        const sy = baseY + 5 + ((scroll + seg * 10 + i * 4) % 19);
+        ctx.fillRect(sx, sy, 2, 5);
       }
     }
 
-    // Bubbling splash foam at base of waterfall
-    const bob = Math.sin(animTime * 7) * 1.5;
-    ctx.fillStyle = pal.waterFoam;
-    for (let i = 0; i < 8; i++) {
-      const fx = baseX + 6 + i * 7 + Math.sin(animTime * 5 + i) * 1.2;
-      const fy = baseY + 25 + ((i % 2) * 2) + bob * ((i % 2) ? 1 : -1);
-      ctx.fillRect(Math.round(fx), Math.round(fy), 4, 2);
+    // Expanding oval splash ripples & sparkling mist droplets at base of falls
+    for (let i = 0; i < 2; i++) {
+      const rp = (animTime * 1.4 + i * 0.5) % 1;
+      const rx = 10 + rp * 16;
+      const ry = 3 + rp * 4;
+      ctx.strokeStyle = `rgba(235, 252, 255, ${((1 - rp) * 0.62).toFixed(2)})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(baseX + width * 0.5, baseY + 26, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
     }
+    ctx.fillStyle = 'rgba(242, 252, 255, 0.82)';
+    for (let i = 0; i < 7; i++) {
+      const fx = baseX + 11 + i * 7 + Math.sin(animTime * 5.2 + i) * 1.4;
+      const fy = baseY + 24 + Math.cos(animTime * 6.5 + i * 1.3) * 1.5;
+      ctx.fillRect(Math.round(fx), Math.round(fy), 3, 2);
+    }
+    ctx.restore();
   }
 
   // --------------------------------------------------------------------------
@@ -1099,7 +1156,7 @@ export class WorldRenderer {
           }
 
           // Subtle wooden sign nameplate floating cleanly above real 16-bit PNG roof peak
-          if (s.name && (isHovered || distPlayer < 4.2)) {
+          if (s.name && (isHovered || distPlayer < 3.2)) {
             const label = s.type === 'recruitment_tavern' ? `🎴 ${s.name}` : s.name;
             const roofOff = s.type === 'mailbox' || s.type === 'shipping_bin' ? -14 : -38;
             this._drawMicroPill(
@@ -1217,8 +1274,8 @@ export class WorldRenderer {
             ctx.fillRect(Math.round(vx + 2), by - 2, 2, 2);
           }
 
-          // Clean warm nameplate when near
-          if (distPlayer < 5.0) {
+          // Clean warm nameplate when near (compact radius avoids plaza label overlap)
+          if (distPlayer < 3.6) {
             const heartTag = v.hearts > 0 ? ` ♥${v.hearts}` : '';
             this._drawMicroPill(
               ctx,
